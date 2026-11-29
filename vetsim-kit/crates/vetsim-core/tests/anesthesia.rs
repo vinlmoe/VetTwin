@@ -659,3 +659,81 @@ fn agent_toxicity_follows_declared_site() {
         "effect {effect:.1} / plasma {plasma:.1}"
     );
 }
+
+/// Session sans les termes toxiques des opioïdes (témoin des contrôles d'échec).
+fn session_without_opioid_toxicity() -> Session {
+    let model =
+        AnesthesiaModel::from_json(&read("modules/anesthesia/anesthesia_model.json"), "m").unwrap();
+    let agents = dir("modules/anesthesia/agents")
+        .iter()
+        .map(|s| {
+            let mut a = DrugModule::from_json(s, "a").unwrap();
+            if a.id == "fentanyl" || a.id == "methadone" {
+                a.pd.toxicity.clear();
+            }
+            a
+        })
+        .collect();
+    Session::new(base(), agents, vec![], model, None, 1).unwrap()
+}
+
+/// PaCO2 maximale et durée d'apnée (s) sur `secs` secondes.
+fn max_paco2(s: &mut Session, secs: f64, dt: f64) -> (f64, f64) {
+    let (mut p, mut apnea) = (0.0_f64, 0.0);
+    for _ in 0..(secs / dt).round() as usize {
+        let sn = s.step(dt).unwrap();
+        p = p.max(sn.paco2);
+        if sn.apnea {
+            apnea += dt;
+        }
+    }
+    (p, apnea)
+}
+
+/// Dépression respiratoire toxique des opioïdes (25/11/2026, terme du module opioide) : fentanyl
+/// 3 mg/kg IV chez le chien vigile, PaCO2 nettement augmentée sans apnée ni dépassement de 67 mmHg
+/// (Bailey 1987 : 125 à 3000 µg/kg, ni apnée ni PaCO2 > 67) ; méthadone 1 mg/kg IV sans hausse
+/// notable (Maiante 2009). Contrôle d'échec : sans le terme, plateau thérapeutique (< 46 mmHg).
+#[test]
+fn opioid_overdose_depresses_ventilation_without_apnea() {
+    let mut s = session();
+    s.apply(bolus("fentanyl", 3.0, AdminRoute::Iv)).unwrap();
+    let (p, apnea) = max_paco2(&mut s, 600.0, 10.0);
+    assert!(
+        (50.0..=67.0).contains(&p),
+        "fentanyl 3 mg/kg : PaCO2 {p:.1}"
+    );
+    assert_eq!(apnea, 0.0, "fentanyl 3 mg/kg : apnée {apnea} s");
+    let mut s = session_without_opioid_toxicity();
+    s.apply(bolus("fentanyl", 3.0, AdminRoute::Iv)).unwrap();
+    let (p0, _) = max_paco2(&mut s, 600.0, 10.0);
+    assert!(p0 < 46.0, "sans terme toxique : PaCO2 {p0:.1}");
+    let mut s = session();
+    s.apply(bolus("methadone", 1.0, AdminRoute::Iv)).unwrap();
+    let (pm, _) = max_paco2(&mut s, 600.0, 10.0);
+    assert!(pm < 44.0, "méthadone 1 mg/kg : PaCO2 {pm:.1}");
+}
+
+/// La naloxone lève la dépression respiratoire toxique : l'antagonisme compétitif décale aussi
+/// l'EC50 des termes toxiques. Méthadone 10 mg/kg IV, naloxone 0,04 mg/kg IV à 10 min.
+/// Contrôle d'échec : sans le décalage des termes toxiques, la naloxone ne levait que la part
+/// thérapeutique (≈ 2 mmHg) et la PaCO2 restait au-dessus de 55 mmHg.
+#[test]
+fn naloxone_reverses_toxic_respiratory_depression() {
+    let run_case = |naloxone: bool| {
+        let mut s = session();
+        s.apply(bolus("methadone", 10.0, AdminRoute::Iv)).unwrap();
+        let before = run(&mut s, 600.0, 10.0).paco2;
+        if naloxone {
+            s.apply(bolus("naloxone", 0.04, AdminRoute::Iv)).unwrap();
+        }
+        (before, run(&mut s, 300.0, 10.0).paco2)
+    };
+    let (before, control) = run_case(false);
+    let (_, reversed) = run_case(true);
+    assert!(before > 50.0, "méthadone 10 mg/kg : PaCO2 {before:.1}");
+    assert!(
+        reversed < control - 8.0 && reversed < 47.0,
+        "naloxone : {reversed:.1} contre {control:.1} sans antagoniste"
+    );
+}

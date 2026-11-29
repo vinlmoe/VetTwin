@@ -66,6 +66,34 @@
      ]
     }
    }
+  ],
+  "toxicity": [
+   {
+    "id": "respiratory_depression",
+    "emax": 1.0,
+    "ec50_mg_L": 0.2433,
+    "hill": 3.0,
+    "site": "effect",
+    "evidence": "D",
+    "source": "Forme et amplitude du module opioide 1.2.0 (Hill 3, vent_drive × (1 − 0,9 T)). EC50 toxique = 1,0 mg/L × 0,00365/0,015 = 0,2433 mg/L : rapport toxique/thérapeutique de la méthadone conservé (hypothèse de puissance relative, D). Contrôle : Bailey 1987 (résumé), 125 à 3000 µg/kg IV chez le chien vigile, ni apnée ni PaCO2 > 67 mmHg. Site d'effet. Ne jamais utiliser pour une dose réelle.",
+    "effects": [
+     {
+      "param": "vent_drive",
+      "op": "mul",
+      "expr": {
+       "add": [
+        1,
+        {
+         "mul": [
+          -0.9,
+          "T"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
   ]
  },
  "anesthesia": {
@@ -94,7 +122,8 @@
  "refs": [
   "Sano T et al. 2006, Vet Anaesth Analg, doi:10.1111/j.1467-2995.2005.00266.x (résumé)",
   "Machado ML et al. 2022, Vet Anaesth Analg, doi:10.1016/j.vaa.2021.09.001 (résumé)",
-  "Ueyama Y et al. 2009, Am J Vet Res 70:1459, doi:10.2460/ajvr.70.12.1459 (résumé)"
+  "Ueyama Y et al. 2009, Am J Vet Res 70:1459, doi:10.2460/ajvr.70.12.1459 (résumé)",
+  "Bailey PL et al. 1987, Anesth Analg 66:542 (résumé)"
  ],
- "notes": "Effets hémodynamiques et ventilatoires : forme et amplitudes du module opioide (classe, D pour le fentanyl), EC50 propre."
+ "notes": "Effets hémodynamiques et ventilatoires : forme et amplitudes du module opioide (classe, D pour le fentanyl), EC50 propre. Dépression respiratoire toxique (25/11/2026) : terme du module opioide, EC50 mise à l'échelle par la puissance (D)."
 }

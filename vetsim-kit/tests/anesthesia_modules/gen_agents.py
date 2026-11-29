@@ -19,6 +19,14 @@ def mod(id, name, ev, pk, pd, an, refs, notes):
 def pk(vc, vp, cl, q, renal=0.0, hep=1.0):
     return {"vc_L_kg": vc, "vp_L_kg": vp, "cl_mL_min_kg": cl, "q_mL_min_kg": q, "ka_per_h": 1.0, "f": 0.0, "renal_exp": renal, "hep_exp": hep}
 OPIOID_EFFECTS = [lin("vent_drive", "mul", -0.25), lin("vagal_add", "add", 0.27), lin("r_sys", "mul", 0.36)]
+# Dépression respiratoire toxique : terme du module opioide 1.2.0 (modules/drugs/opioide.json), même forme et même
+# amplitude ; EC50 1,0 mg/L pour la méthadone (même PK), mise à l'échelle par la puissance pour le fentanyl.
+OPIOID_TOX_EC50 = 1.0        # mg/L, méthadone (opioide.json, placeholder D borné par Maiante 2009 et Bailey 1987)
+OPIOID_THER_EC50 = 0.015     # mg/L, EC50 thérapeutique de la méthadone
+def resp_depression(ec50, source):
+    return {"id": "respiratory_depression", "emax": 1.0, "ec50_mg_L": ec50, "hill": 3.0, "site": "effect",
+            "evidence": "D", "source": source,
+            "effects": [{"param": "vent_drive", "op": "mul", "expr": {"add": [1, {"mul": [-0.9, "T"]}]}}]}
 M = []
 M.append(mod("dexmedetomidine", "Dexmédétomidine", "C",
   pk(0.12, 0.25, 8.0, 30.0),
@@ -47,23 +55,33 @@ M.append(mod("acepromazine", "Acépromazine", "D",
   "Blocage α1 : veinodilatation (ven_cap × (1 + 2·E), borne du balayage) pour une PAM −12 % chez le vigile (cible −17 % sans changement de RVS, Rangel 2020 : écart signalé) ; hémoglobine −21 % à effet maximal (CaO2 −21 %, Rangel 2020 ; séquestration splénique, Sutil 2017). Pas d'analgésie."))
 M.append(mod("methadone", "Méthadone", "C",
   pk(3.0, 4.0, 25.0, 30.0),
-  {"type": "emax", "emax": 1.0, "ec50_mg_L": 0.015, "hill": 1.3, "effects": OPIOID_EFFECTS},
+  {"type": "emax", "emax": 1.0, "ec50_mg_L": OPIOID_THER_EC50, "hill": 1.3, "effects": OPIOID_EFFECTS,
+   "toxicity": [resp_depression(OPIOID_TOX_EC50,
+     "Terme du module opioide 1.2.0 repris tel quel (même PK de méthadone) : EC50 1,0 mg/L, Hill 3, vent_drive × (1 − 0,9 T). "
+     "Placeholder D borné par la littérature : pas de hausse de PaCO2 à 1 mg/kg IV chez le chien vigile (Maiante 2009, résumé ; C ≈ 0,33 mg/L) "
+     "et plateau sans apnée ≤ 67 mmHg (Bailey 1987, fentanyl, résumé). Site d'effet (dépression centrale μ) au lieu du plasma du module "
+     "opioide sans ke0 : seule la cinétique d'installation diffère. Ne jamais utiliser pour une dose réelle.")]},
   {"classes": ["opioid"], "ke0_per_min": 0.1, "im": {"f": 0.79, "ka_per_h": 2.16}, "sc": {"f": 0.79, "ka_per_h": 2.16},
    "sedation": sat(0.4, 0.015, 1.3), "mac_reduction": sat(k("meth_macmax", 0.6), k("meth_macec50", 0.02), 1.3), "antinociception": sat(0.8, 0.017, 1.3),
    "evidence": "C", "source": "SC : F 79 % et ka 2,16 h⁻¹ calculé sur le Tmax de 1,26 h (Ingvast-Larsson 2010, résumé) ; IM non publiée : valeurs SC reprises (D). Épargne de MAC calée sur Credie 2010 (1 mg/kg : −48 % à 2,5 h et −30 % à 5 h ; 0,5 mg/kg : −35 % et −15 %, résumé, voie supposée IV). Antinociception : EC50 17 ng/mL (antinociception au-delà de 17 ng/mL, Amon 2021) ; plafond D. Sédation et ke0 : placeholders D."},
   ["Ingvast-Larsson C et al. 2010, Vet Anaesth Analg, doi:10.1111/j.1467-2995.2009.00476.x (résumé)", "Credie RG et al. 2010, Vet Anaesth Analg 37:240 (résumé)",
-   "Amon T et al. 2021, BMC Vet Res (PMC7814539, lu)", "Mills T et al. 2025, J Vet Pharmacol Ther (PMC12415812, lu)"],
-  "PK et PD hémodynamique reprises du module opioide 1.1.0 (méthadone, chien vigile). Sous halogéné, la dépression ventilatoire s'additionne à celle de l'agent inhalé (pas de terme de synergie)."))
+   "Amon T et al. 2021, BMC Vet Res (PMC7814539, lu)", "Mills T et al. 2025, J Vet Pharmacol Ther (PMC12415812, lu)",
+   "Maiante AA et al. 2009, J Vet Pharmacol Ther 32:317 (résumé)", "Bailey PL et al. 1987, Anesth Analg 66:542 (résumé)"],
+  "PK et PD hémodynamique reprises du module opioide 1.1.0 (méthadone, chien vigile) ; dépression respiratoire toxique du module opioide 1.2.0 (25/11/2026). Sous halogéné, la dépression ventilatoire s'additionne à celle de l'agent inhalé (pas de terme de synergie)."))
 fa_vc, fa_vp, fa_q = 4.05, 0.95, 116.0
 M.append(mod("fentanyl", "Fentanyl", "C",
   pk(fa_vc, fa_vp, 77.9, fa_q),
-  {"type": "emax", "emax": 1.0, "ec50_mg_L": 0.00365, "hill": 1.3, "effects": OPIOID_EFFECTS},
+  {"type": "emax", "emax": 1.0, "ec50_mg_L": 0.00365, "hill": 1.3, "effects": OPIOID_EFFECTS,
+   "toxicity": [resp_depression(round(OPIOID_TOX_EC50 * 0.00365 / OPIOID_THER_EC50, 4),
+     "Forme et amplitude du module opioide 1.2.0 (Hill 3, vent_drive × (1 − 0,9 T)). EC50 toxique = 1,0 mg/L × 0,00365/0,015 = 0,2433 mg/L : "
+     "rapport toxique/thérapeutique de la méthadone conservé (hypothèse de puissance relative, D). Contrôle : Bailey 1987 (résumé), "
+     "125 à 3000 µg/kg IV chez le chien vigile, ni apnée ni PaCO2 > 67 mmHg. Site d'effet. Ne jamais utiliser pour une dose réelle.")]},
   {"classes": ["opioid"], "ke0_per_min": 0.15,
    "sedation": sat(0.4, 0.00264, 1.3), "mac_reduction": sat(0.84, 0.00264, 1.0), "antinociception": sat(0.9, 0.00264, 1.3),
    "evidence": "C", "source": "PK : Sano 2006 (résumé) : Cl 77,9 mL/min/kg, Vd 5 L/kg, t½α 4,5 min, t½β 45,7 min ; Vc 4,05, Vp 0,95 L/kg et Q 116 mL/min/kg calculés (seule solution bicompartimentale compatible avec ces quatre valeurs). Épargne de MAC : plafond 84 % et EC50 2,64 ng/mL (Machado 2022, résumé) ; pente 1 placeholder D. EC50 hémodynamique 3,65 ng/mL (FC, Machado 2022). Antinociception et sédation : EC50 reprises de la MAC, plafonds D ; ke0 D."},
   ["Sano T et al. 2006, Vet Anaesth Analg, doi:10.1111/j.1467-2995.2005.00266.x (résumé)", "Machado ML et al. 2022, Vet Anaesth Analg, doi:10.1016/j.vaa.2021.09.001 (résumé)",
-   "Ueyama Y et al. 2009, Am J Vet Res 70:1459, doi:10.2460/ajvr.70.12.1459 (résumé)"],
-  "Effets hémodynamiques et ventilatoires : forme et amplitudes du module opioide (classe, D pour le fentanyl), EC50 propre."))
+   "Ueyama Y et al. 2009, Am J Vet Res 70:1459, doi:10.2460/ajvr.70.12.1459 (résumé)", "Bailey PL et al. 1987, Anesth Analg 66:542 (résumé)"],
+  "Effets hémodynamiques et ventilatoires : forme et amplitudes du module opioide (classe, D pour le fentanyl), EC50 propre. Dépression respiratoire toxique (25/11/2026) : terme du module opioide, EC50 mise à l'échelle par la puissance (D)."))
 M.append(mod("propofol", "Propofol", "C",
   pk(0.8, 4.1, 58.6, 60.0),
   {"type": "emax", "emax": 1.0, "ec50_mg_L": 3.0, "hill": 2.0, "effects": [
