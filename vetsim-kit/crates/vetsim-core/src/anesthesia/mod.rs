@@ -973,8 +973,12 @@ impl Session {
                     crate::modules::ConcSite::Plasma => cp,
                     crate::modules::ConcSite::Effect => ce,
                 };
+                // antagonisme compétitif : l'EC50 toxique est décalée comme toutes les courbes de
+                // l'agent (1 + C/Ki) ; la naloxone lève ainsi la dépression respiratoire des opioïdes
+                let x = math::pow(ct.max(0.0), t.hill);
+                let tox = t.emax * x / (math::pow(t.ec50_mg_l * sh, t.hill) + x);
                 let mut env = Env::new();
-                env.set_num("T", crate::pkpd::toxic_effect(t, ct));
+                env.set_num("T", tox);
                 apply(q, &t.effects, &env, &a.id)?;
             }
         }
