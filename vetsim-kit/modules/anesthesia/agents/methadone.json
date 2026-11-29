@@ -66,6 +66,34 @@
      ]
     }
    }
+  ],
+  "toxicity": [
+   {
+    "id": "respiratory_depression",
+    "emax": 1.0,
+    "ec50_mg_L": 1.0,
+    "hill": 3.0,
+    "site": "effect",
+    "evidence": "D",
+    "source": "Terme du module opioide 1.2.0 repris tel quel (même PK de méthadone) : EC50 1,0 mg/L, Hill 3, vent_drive × (1 − 0,9 T). Placeholder D borné par la littérature : pas de hausse de PaCO2 à 1 mg/kg IV chez le chien vigile (Maiante 2009, résumé ; C ≈ 0,33 mg/L) et plateau sans apnée ≤ 67 mmHg (Bailey 1987, fentanyl, résumé). Site d'effet (dépression centrale μ) au lieu du plasma du module opioide sans ke0 : seule la cinétique d'installation diffère. Ne jamais utiliser pour une dose réelle.",
+    "effects": [
+     {
+      "param": "vent_drive",
+      "op": "mul",
+      "expr": {
+       "add": [
+        1,
+        {
+         "mul": [
+          -0.9,
+          "T"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
   ]
  },
  "anesthesia": {
@@ -103,7 +131,9 @@
   "Ingvast-Larsson C et al. 2010, Vet Anaesth Analg, doi:10.1111/j.1467-2995.2009.00476.x (résumé)",
   "Credie RG et al. 2010, Vet Anaesth Analg 37:240 (résumé)",
   "Amon T et al. 2021, BMC Vet Res (PMC7814539, lu)",
-  "Mills T et al. 2025, J Vet Pharmacol Ther (PMC12415812, lu)"
+  "Mills T et al. 2025, J Vet Pharmacol Ther (PMC12415812, lu)",
+  "Maiante AA et al. 2009, J Vet Pharmacol Ther 32:317 (résumé)",
+  "Bailey PL et al. 1987, Anesth Analg 66:542 (résumé)"
  ],
- "notes": "PK et PD hémodynamique reprises du module opioide 1.1.0 (méthadone, chien vigile). Sous halogéné, la dépression ventilatoire s'additionne à celle de l'agent inhalé (pas de terme de synergie)."
+ "notes": "PK et PD hémodynamique reprises du module opioide 1.1.0 (méthadone, chien vigile) ; dépression respiratoire toxique du module opioide 1.2.0 (25/11/2026). Sous halogéné, la dépression ventilatoire s'additionne à celle de l'agent inhalé (pas de terme de synergie)."
 }

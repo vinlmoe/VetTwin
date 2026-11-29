@@ -962,13 +962,23 @@ impl Session {
                 pd.emax * x / (math::pow(pd.ec50_mg_l * sh, pd.hill) + x)
             };
             let cp = self.cp(j);
+            let ce = self.ce(j);
             let mut env = Env::new();
-            env.set_num("E", emax(self.ce(j)));
+            env.set_num("E", emax(ce));
             env.set_num("EP", emax(cp));
             apply(q, &a.pd.effects, &env, &a.id)?;
             for t in &a.pd.toxicity {
+                // site déclaré par le terme (comme `pkpd::apply_drug_effects_sites`)
+                let ct = match t.site {
+                    crate::modules::ConcSite::Plasma => cp,
+                    crate::modules::ConcSite::Effect => ce,
+                };
+                // antagonisme compétitif : l'EC50 toxique est décalée comme toutes les courbes de
+                // l'agent (1 + C/Ki) ; la naloxone lève ainsi la dépression respiratoire des opioïdes
+                let x = math::pow(ct.max(0.0), t.hill);
+                let tox = t.emax * x / (math::pow(t.ec50_mg_l * sh, t.hill) + x);
                 let mut env = Env::new();
-                env.set_num("T", crate::pkpd::toxic_effect(t, cp));
+                env.set_num("T", tox);
                 apply(q, &t.effects, &env, &a.id)?;
             }
         }
