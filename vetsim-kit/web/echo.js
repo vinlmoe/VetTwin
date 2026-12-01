@@ -160,6 +160,8 @@ function buildScene(r) {
     origin0: origin.slice(), epiLmax: Math.max(...E.series.lv_l.map((x, i) => x + E.series.lv_w[i])),
     zLo: center[2] - heartLen * 0.75, zHi: center[2] + heartLen * 0.75, tis,
     geo: E.geometry, st, mesh, Smm, heartLen,
+    // profondeur utile pour cadrer les repères d'une coupe : 92 % de la profondeur d'image par défaut
+    keyDepth: mesh ? 0.92 * Math.min(18, Math.max(5, 4.2 * k13)) : 9.5,
   };
   if (mesh) {
     // anneau tricuspide : il doit tenir dans la cavité du VD à tout instant, donc au plus petit volume
@@ -171,22 +173,19 @@ function buildScene(r) {
   }
   return sc;
 }
-// Mouvement des feuillets (affichage seulement ; les vitesses Doppler gardent l'aire du moteur).
-// Le moteur ouvre la valve en entier dès 25 % du débit maximal, en un pas de temps : à l'image, la
-// valve claquait et restait grande ouverte toute la diastole. Ici l'écartement des feuillets suit
-// la racine du débit rapporté à son maximum (grande ouverture à l'onde E, demi-fermeture en diastasis,
-// réouverture à l'onde A), lissé sur 60 ms (durée d'ouverture et de fermeture). Cusps aortiques :
-// ouverture du moteur, même lissage. Placeholders (evidence D).
+// Mouvement des feuillets : écartement mitral et tricuspide calculé par le moteur (API `echo`,
+// séries mi_leaflet et tr_leaflet : grande ouverture à l'onde E en 45 ms, demi-fermeture en
+// diastasis, réouverture à l'onde A ; Laniado 1975, Yellin 1981). Cusps aortiques : ouverture du
+// moteur, lissée sur la même durée (affichage).
 function leafletMotion(r) {
-  const S = r.series, fs = r.fs, hw = Math.max(1, Math.round(0.03 * fs));
+  const S = r.echo.series, fs = r.fs, hw = Math.max(1, Math.round(0.0225 * fs));
   const smooth = (a) => {
     const n = a.length, c = new Float64Array(n + 1), o = new Float32Array(n);
     for (let i = 0; i < n; i++) c[i + 1] = c[i] + a[i];
     for (let i = 0; i < n; i++) { const lo = Math.max(0, i - hw), hi = Math.min(n, i + hw + 1); o[i] = (c[hi] - c[lo]) / (hi - lo); }
     return o;
   };
-  const byFlow = (q) => { const mx = q.reduce((m, x) => Math.max(m, x), 1e-9); return smooth(q.map((x) => Math.sqrt(Math.max(0, x) / mx))); };
-  return { mi: byFlow(S.q_mi), tr: byFlow(S.q_tr), ao: smooth(r.echo.series.ao_open.map((x) => Math.pow(x, 0.7))) };
+  return { mi: S.mi_leaflet, tr: S.tr_leaflet, ao: smooth(S.ao_open.map((x) => Math.pow(x, 0.7))) };
 }
 // Mise en place vérifiée aux instants de plus grand volume (VG, OG, OD) : tout point du cœur (y
 // compris ses vaisseaux) doit rester à 4 mm de la paroi thoracique. On cherche le plus petit
@@ -830,7 +829,7 @@ function solveView(sc, G, v, t) {
       let miss = 0;
       for (const kp of v.keys || []) {
         const q = sub(kp, P), zb = dot(q, b), xl = dot(q, L);
-        if (zb <= 0 || Math.abs(Math.atan2(xl, zb)) > 36 * D2R || Math.hypot(zb, xl) > 9.5) miss += 1;
+        if (zb <= 0 || Math.abs(Math.atan2(xl, zb)) > 36 * D2R || Math.hypot(zb, xl) > sc.keyDepth) miss += 1;
       }
       let best1 = null;
       // orientation dans le plan : la cible peut être décalée de l'axe pour cadrer les repères
@@ -840,7 +839,7 @@ function solveView(sc, G, v, t) {
         let m2 = 0;
         for (const kp of v.keys || []) {
           const q = sub(kp, P), zb = dot(q, bb), xl = dot(q, LL);
-          if (zb <= 0 || Math.abs(Math.atan2(xl, zb)) > 36 * D2R || Math.hypot(zb, xl) > 9.5) m2 += 1;
+          if (zb <= 0 || Math.abs(Math.atan2(xl, zb)) > 36 * D2R || Math.hypot(zb, xl) > sc.keyDepth) m2 += 1;
         }
         if (!best1 || m2 < best1.m) best1 = { m: m2, b: bb, L: LL, tilt };
       }

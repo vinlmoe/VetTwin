@@ -71,8 +71,10 @@
   "mitral_annulus_ratio": 0.78,
   "leaflet_ratio": 0.42,
   "open_ref_fraction": 0.25,
+  "leaflet_flow_exponent": 0.5,
+  "leaflet_transit_ms": 45.0,
   "annulus_dilation_exponent": 1.0,
-  "source": "annulus_dilation_exponent : l'anneau mitral se dilate avec le VG dans la MMVD (dilatation annulaire) ; diamètre proportionnel au diamètre télédiastolique du VG rapporté à sa référence (exposant 1, placeholder). Diamètre de l'anneau mitral et longueur des feuillets rapportés au diamètre de référence du VG : placeholders. Ouverture des valves = min(1, débit antérograde / (open_ref_fraction × débit antérograde maximal)) : la valve suit le débit du modèle (fermeture partielle en diastasis, fermeture en systole).",
+  "source": "annulus_dilation_exponent : l'anneau mitral se dilate avec le VG dans la MMVD (dilatation annulaire) ; diamètre proportionnel au diamètre télédiastolique du VG rapporté à sa référence (exposant 1, placeholder). Diamètre de l'anneau mitral et longueur des feuillets rapportés au diamètre de référence du VG : placeholders. Ouverture des valves = min(1, débit antérograde / (open_ref_fraction × débit antérograde maximal)) : la valve suit le débit du modèle (fermeture partielle en diastasis, fermeture en systole). Écartement des feuillets mitraux et tricuspides (affichage ; les aires du Doppler gardent la loi ci-dessus) = (débit / débit maximal)^leaflet_flow_exponent, en moyenne glissante centrée de leaflet_transit_ms. Chez le chien : pleine excursion 44 ± 2 ms avant le pic du débit, excursion peu liée au débit (Laniado et al. 1975, Circulation 51:104-113, 17 chiens à thorax ouvert, résumé lu) ; point E 46 ± 7 ms après l'ouverture, toujours avant le pic du débit, variation de l'excursion 12 % pour 41 % sur le débit maximal (Yellin et al. 1981, Am J Physiol 241:H389-400, résumé lu) ; fermeture diastolique dès la fin de l'ouverture (Tsakiris et al. 1975, J Appl Physiol 39:359-366, marqueurs radio-opaques, 5 chiens, résumé lu) ; réouverture large à la contraction atriale (Meisner et al. 1985, Am J Physiol 249:H604-619, résumé lu). leaflet_transit_ms = 45 d'après ces deux mesures ; leaflet_flow_exponent = 0,5 : placeholder (compression de l'excursion par rapport au débit ; aucune mesure d'excursion en diastasis lue).",
   "evidence": "D",
   "calibre_sur": "non calé"
  },

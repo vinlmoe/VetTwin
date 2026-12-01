@@ -420,13 +420,22 @@ tricuspide variait d'un facteur 2,4 ; il est constant, fixé à l'instant du plu
 traversait ; il est attaché au tissu (coordonnées normalisées pour le VD, coordonnées du maillage pour la base), comme
 celui du VG.
 \item \emph{Valves.} Le moteur ouvre une valve en entier dès 25\,\% du débit maximal, en un pas de temps : à l'image, la
-mitrale claquait et restait grande ouverte toute la diastole. À l'affichage, l'écartement des feuillets mitraux et
-tricuspides suit $\sqrt{Q/Q_\mathrm{max}}$, lissé sur \SI{60}{ms} : écart des pointes mitrales \SI{1,86}{cm} à l'onde E,
-\SI{0,93}{cm} en diastasis, \SI{1,57}{cm} à l'onde A. Affichage seulement (evidence D) : les vitesses Doppler gardent
-l'aire calculée par le moteur ; une loi d'ouverture commune serait à porter dans le moteur.
+mitrale claquait et restait grande ouverte toute la diastole. Chez le chien, la valve atteint sa pleine excursion en
+\SI{45}{ms} environ, avant le pic du débit, se referme à demi dès le début de la diastole et se rouvre à la contraction
+de l'oreillette ; l'excursion varie peu avec le débit maximal (Laniado et al.\ 1975, Circulation 51:104 ; Yellin et al.\
+1981, Am J Physiol 241:H389 ; Tsakiris et al.\ 1975, J Appl Physiol 39:359 ; Meisner et al.\ 1985, Am J Physiol 249:H604).
+Le moteur calcule désormais l'écartement des feuillets mitraux et tricuspides (séries \texttt{mi\_leaflet} et
+\texttt{tr\_leaflet}) : $(Q/Q_\mathrm{max})^{0{,}5}$ en moyenne glissante centrée de \SI{45}{ms}. Écart des pointes mitrales :
+\SI{1,86}{cm} à l'onde E, \SI{0,93}{cm} en diastasis, \SI{1,57}{cm} à l'onde A. L'exposant est un placeholder (aucune mesure
+d'excursion en diastasis lue). Les aires du Doppler gardent l'ancienne loi : les vitesses, calées sur l'onde E, ne changent
+pas.
+\item \emph{VD.} Le VD simulé se vidait à 72\,\% (86 → \SI{24}{mL} à \SI{30}{kg}) : sa cavité devenait une fente en
+télésystole. Publié chez le chien sain : $53 \pm 10$\,\% en IRM (Baumwart et al.\ 2009), 41 à 63\,\% en échographie 3D
+(Feldhütter et al.\ 2022, $n=116$). Le volume de repos du VD passe de $6\,s$ à $30\,s$~mL : FE de 51\,\%, pressions et
+débits inchangés (\texttt{docs/PROVENANCE.md}).
 \end{itemize}
-Restent : pas de torsion ni de rotation ; le VD simulé se vide à 72\,\% (86 → \SI{24}{mL}), d'où une cavité presque
-virtuelle en télésystole ; l'onde E du modèle atteint son maximum en un pas de temps (pas de phase d'accélération).
+Restent : pas de torsion ni de rotation ; l'onde E du modèle atteint son maximum en un pas de temps (pas de phase
+d'accélération), alors que la valve réelle finit de s'ouvrir pendant que le débit accélère encore.
 
 \paragraph{Contrôle au cours du cycle.} Sur 24 instants (\SI{2}{s}), grille de \SI{2}{mm} dans la boîte du cœur : volume de
 la base pénétrant les ventricules, volume du cœur hors du thorax, vides au-dessus de l'anneau mitral (144 points dans

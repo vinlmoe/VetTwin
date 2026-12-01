@@ -17,7 +17,7 @@ def healthy_params(bw=20.0):
         # --- cardiovasculaire (unités : mmHg, mL, s) ---
         hr=87.0 * s ** -0.25,          # Haskins 2005 : 87/min (97 chiens éveillés)
         ees_lv=4.4915 / s, v0_lv=4.0 * s, a_lv=1.0, b_lv=0.028137 / s,   # calage Haskins 2005 (recalé le 18/11/2026 avec la chronologie systolique)
-        ees_rv=1.6 / s, v0_rv=6.0 * s, a_rv=0.4, b_rv=0.05 / s,
+        ees_rv=1.6 / s, v0_rv=30.0 * s, a_rv=0.4, b_rv=0.05 / s,
         c_ao=1.4 * s, c_sv=55.0 * s, ven_cap=1.0, c_pa=2.5 * s, c_pv=5.0 * s,   # ven_cap : capacitance veineuse relative (pression seulement)
         v0_ao=150.0 * s, v0_sv=900.0 * s, v0_pa=60.0 * s, v0_pv=120.0 * s,
         r_sys=1.7925 / fq, r_pul=0.15626 / fq, r_valve=0.03 / fq,
