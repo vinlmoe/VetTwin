@@ -161,8 +161,32 @@ function buildScene(r) {
     zLo: center[2] - heartLen * 0.75, zHi: center[2] + heartLen * 0.75, tis,
     geo: E.geometry, st, mesh, Smm, heartLen,
   };
-  if (mesh) fitDynamic(r, sc);
+  if (mesh) {
+    // anneau tricuspide : il doit tenir dans la cavité du VD à tout instant, donc au plus petit volume
+    const v = r.series.v_rv, imin = v.reduce((b, x, i) => (x < v[b] ? i : b), 0);
+    sc.vopen = leafletMotion(r);
+    sc.place = {};
+    sc.place.rt = frameGeometry(r, sc, Math.min(imin, v.length - 2) / r.fs).rt;
+    fitDynamic(r, sc);
+  }
   return sc;
+}
+// Mouvement des feuillets (affichage seulement ; les vitesses Doppler gardent l'aire du moteur).
+// Le moteur ouvre la valve en entier dès 25 % du débit maximal, en un pas de temps : à l'image, la
+// valve claquait et restait grande ouverte toute la diastole. Ici l'écartement des feuillets suit
+// la racine du débit rapporté à son maximum (grande ouverture à l'onde E, demi-fermeture en diastasis,
+// réouverture à l'onde A), lissé sur 60 ms (durée d'ouverture et de fermeture). Cusps aortiques :
+// ouverture du moteur, même lissage. Placeholders (evidence D).
+function leafletMotion(r) {
+  const S = r.series, fs = r.fs, hw = Math.max(1, Math.round(0.03 * fs));
+  const smooth = (a) => {
+    const n = a.length, c = new Float64Array(n + 1), o = new Float32Array(n);
+    for (let i = 0; i < n; i++) c[i + 1] = c[i] + a[i];
+    for (let i = 0; i < n; i++) { const lo = Math.max(0, i - hw), hi = Math.min(n, i + hw + 1); o[i] = (c[hi] - c[lo]) / (hi - lo); }
+    return o;
+  };
+  const byFlow = (q) => { const mx = q.reduce((m, x) => Math.max(m, x), 1e-9); return smooth(q.map((x) => Math.sqrt(Math.max(0, x) / mx))); };
+  return { mi: byFlow(S.q_mi), tr: byFlow(S.q_tr), ao: smooth(r.echo.series.ao_open.map((x) => Math.pow(x, 0.7))) };
 }
 // Mise en place vérifiée aux instants de plus grand volume (VG, OG, OD) : tout point du cœur (y
 // compris ses vaisseaux) doit rester à 4 mm de la paroi thoracique. On cherche le plus petit
@@ -220,12 +244,12 @@ function frameGeometry(r, sc, t) {
     d, l, w, epiD, epiL, rvt, lr, rvw: st.rv_wall, cosCov: Math.cos(g.rv_coverage_deg * D2R),
     // anneau mitral (repère cardiaque, plan de la base)
     M: [-0.18 * d, 0], rm: 0.5 * st.mitral_annulus_d, lfm: st.leaflet_l,
-    am: Math.pow(at(S.mi_open), 0.7) * sc.geo.mitral_open_deg * D2R,
+    am: (sc.vopen ? at(sc.vopen.mi) : Math.pow(at(S.mi_open), 0.7)) * sc.geo.mitral_open_deg * D2R,
     // racine aortique
     A: [0.42 * d, 0.28 * d, -0.15], ao: norm([0.1, 0.25, -1]), rao: st.ao_d / 2, aoLen: 3.2 * st.ao_d,
-    aa: Math.pow(at(S.ao_open), 0.7) * 80 * D2R,
+    aa: (sc.vopen ? at(sc.vopen.ao) : Math.pow(at(S.ao_open), 0.7)) * 80 * D2R,
     // tricuspide (base du croissant du VD)
-    Tc: [epiD / 2 + rvt / 2, 0], rt: Math.max(0.3, 0.55 * rvt + 0.3), at: Math.pow(at(S.tr_open), 0.7) * sc.geo.tricuspid_open_deg * D2R,
+    Tc: [epiD / 2 + rvt / 2, 0], rt: Math.max(0.3, 0.55 * rvt + 0.3), at: (sc.vopen ? at(sc.vopen.tr) : Math.pow(at(S.tr_open), 0.7)) * sc.geo.tricuspid_open_deg * D2R,
     la, ra,
   };
   { const ax = G.A[0] - G.M[0], ay = G.A[1] - G.M[1], an = Math.hypot(ax, ay) || 1; G.aoDir = [ax / an, ay / an]; }
@@ -266,9 +290,16 @@ function znOf(G, h3) {
   const m = G.mesh;
   return h3 <= G.l ? Math.max(0, h3) / G.l * m.zc : Math.min(1, m.zc + (h3 - G.l) / Math.max(1e-6, G.epiL - G.l) * (1 - m.zc));
 }
+// Le raccourcissement radial n'est pas uniforme le long du cœur : la base, tenue par le squelette
+// fibreux (anneaux), bouge peu ; l'amplitude croît jusqu'au tiers de la longueur, puis reste entière.
+// BASE_MOTION : part de l'excursion radiale conservée dans le plan de la base (placeholder).
+const BASE_MOTION = 0.35, BASE_ZONE = 0.3;
+const lvl = (zn) => { const u = Math.min(1, Math.max(0, zn / BASE_ZONE)); return BASE_MOTION + (1 - BASE_MOTION) * u * u * (3 - 2 * u); };
+const kaAt = (G, zn) => G.kaRef * Math.pow(G.ka / G.kaRef, lvl(zn));   // endocarde du VG
+const krvAt = (G, zn) => G.S * Math.pow(G.srv, lvl(zn));               // cavité du VD
 function radii(G, ph, zn) {
   const m = G.mesh, a = polarAt(m, m.a, ph, zn), b = polarAt(m, m.b, ph, zn), c = polarAt(m, m.c, ph, zn), d = polarAt(m, m.d, ph, zn);
-  RAD[0] = a * G.ka; RAD[1] = RAD[0] + (b - a) * G.kw; RAD[2] = RAD[1] + (c - b) * G.krv; RAD[3] = RAD[2] + (d - c) * G.kd;
+  RAD[0] = a * kaAt(G, zn); RAD[1] = RAD[0] + (b - a) * G.kw; RAD[2] = RAD[1] + (c - b) * krvAt(G, zn); RAD[3] = RAD[2] + (d - c) * G.kd;
 }
 function meshGeometry(sc, G, laV, raV, rvV) {
   const m = sc.mesh, S = sc.Smm, pl = (sc.place ??= {});
@@ -280,27 +311,35 @@ function meshGeometry(sc, G, laV, raV, rvV) {
   G.periW = 0.08 * fw; G.envW = 0.2 * fw;
   G.tunV = 0.9 * fw; G.tunA = 0.6 * fw; // cm : hauteurs des entonnoirs valvulaires (placeholders)
   G.ka = (G.d / 2) / m.a0; G.kw = G.w / m.w0; G.kd = G.rvw / m.rw0;
-  // VD : dilatation radiale de la cavité pour contenir le volume simulé (bissection)
+  G.kaRef = (sc.st.lv_ref.d / 2) / m.a0; // échelle au volume de référence : la base s'en écarte peu
+  // VD : dilatation radiale de la cavité pour contenir le volume simulé (bissection sur `srv`,
+  // rapport à l'échelle du maillage ; l'excursion est réduite près de la base, comme pour le VG)
   {
     const dz = G.epiL / (m.nz - 1), dph = 2 * Math.PI / m.np, row = Math.round(0.02 * (m.nz - 1));
-    const vol = (krv) => {
+    const kaR = [], lv = [];
+    for (let i = 0; i < m.nz; i++) { kaR.push(kaAt(G, i / (m.nz - 1))); lv.push(lvl(i / (m.nz - 1))); }
+    const vol = (srv) => {
       let v = 0;
-      for (let i = row; i < m.nz; i++) for (let q = 0; q < m.np; q++) {
-        const k = i * m.np + q, ex = (m.c[k] - m.b[k]) * krv;
-        if (ex <= 0) continue;
-        const B = m.a[k] * G.ka + (m.b[k] - m.a[k]) * G.kw;
-        v += 0.5 * ((B + ex) ** 2 - B * B) * dph * dz;
+      for (let i = row; i < m.nz; i++) {
+        const kr = S * Math.pow(srv, lv[i]);
+        for (let q = 0; q < m.np; q++) {
+          const k = i * m.np + q, ex = (m.c[k] - m.b[k]) * kr;
+          if (ex <= 0) continue;
+          const B = m.a[k] * kaR[i] + (m.b[k] - m.a[k]) * G.kw;
+          v += 0.5 * ((B + ex) ** 2 - B * B) * dph * dz;
+        }
       }
       return v;
     };
-    let lo = 0, hi = 4 * S;
-    for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (vol(mid) < rvV) lo = mid; else hi = mid; }
-    G.krv = (lo + hi) / 2;
+    let lo = 0, hi = 4;
+    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (vol(mid) < rvV) lo = mid; else hi = mid; }
+    G.srv = (lo + hi) / 2; G.krv = S * G.srv;
   }
   // anneaux : mitral et aortique solidaires de l'endocarde du VG, tricuspide dans la cavité du VD
   // (même fraction de son épaisseur que dans le maillage) ; ramenés dans le plan de la base
   const R = m.rings;
-  G.M = [R.mitral.c[0] * G.ka, R.mitral.c[1] * G.ka];
+  const kaB = kaAt(G, 0); // échelle radiale dans le plan de la base
+  G.M = [R.mitral.c[0] * kaB, R.mitral.c[1] * kaB];
   {
     const ph = Math.atan2(R.tricuspid.c[1], R.tricuspid.c[0]), z0 = 0.05, k0 = Math.round(z0 * (m.nz - 1)) * m.np;
     pl.tf ??= Math.min(0.75, Math.max(0.25, (Math.hypot(R.tricuspid.c[0], R.tricuspid.c[1]) - polarAt(m, m.b, ph, z0)) / Math.max(1, polarAt(m, m.c, ph, z0) - polarAt(m, m.b, ph, z0))));
@@ -308,9 +347,10 @@ function meshGeometry(sc, G, laV, raV, rvV) {
     radii(G, ph, z0);
     const rr = RAD[1] + pl.tf * (RAD[2] - RAD[1]);
     G.Tc = [rr * Math.cos(ph), rr * Math.sin(ph)];
-    G.rt = Math.max(0.3, Math.min(R.tricuspid.r * S, 0.48 * (RAD[2] - RAD[1])));
+    // rayon de l'anneau tricuspide : constant au cours du cycle (fixé à l'instant du plus petit VD)
+    G.rt = pl.rt ?? Math.max(0.3, Math.min(R.tricuspid.r * S, 0.48 * (RAD[2] - RAD[1])));
   }
-  G.A = [R.aortic.c[0] * G.ka, R.aortic.c[1] * G.ka, R.aortic.c[2] * S];
+  G.A = [R.aortic.c[0] * kaB, R.aortic.c[1] * kaB, R.aortic.c[2] * S];
   { // les anneaux du modèle sont plus larges que ceux du maillage : la racine aortique s'écarte de
     // l'anneau mitral jusqu'à lui être accolée sans le recouvrir
     const ux = G.A[0] - G.M[0], uy = G.A[1] - G.M[1], ul = Math.hypot(ux, uy) || 1, dA = Math.max(ul, 0.95 * (G.rm + G.rao));
@@ -389,7 +429,11 @@ function meshVentricles(G, h1, h2, h3, t, g) {
     return T.MYO;
   }
   if (rho < rC && fun & 2) { matBlood(h1, h2, h3, t, RG.RV); return T.BLOOD; }
-  matHeart(h1, h2, h3, 3); return T.MYO;
+  // paroi du VD (et toit des cavités) : coordonnées matérielles normalisées, le speckle suit la paroi
+  { const nu = rho < rC ? (rho - rB) / Math.max(1e-6, rC - rB) : 1 + (rho - rC) / Math.max(1e-6, rD - rC), rr = 5 + nu * 0.9;
+    MAT[0] = 2300 + rr * Math.cos(ph) * 1.6; MAT[1] = rr * Math.sin(ph) * 1.6; MAT[2] = zn * 8;
+    if (rho >= rC) BST = 1 + 1.2 * Math.exp(-(nu - 1) / 0.08); }
+  return T.MYO;
 }
 // Entonnoirs valvulaires à la distance `z` (≥ 0) de la base : bit 1 = du côté gauche (orifice mitral, et
 // aortique si `ao`), bit 2 = du côté droit (tricuspide) ; le rayon admis croît de l'anneau à toute la cavité
@@ -421,7 +465,7 @@ function meshBase(G, h1, h2, h3, t, g) {
     if (Math.hypot(h1, h2) < RAD[3] + 0.02) return 0;
   }
   const up = Math.min(1, Math.max(0, -h3 / 0.8));
-  let best = 30, lobe = -1, wall = 0;
+  let best = 30, lobe = -1, wall = 0, mx = 0, my = 0, mz = 0;
   for (let L = 0; L < 3; L++) {
     const an = G.anchor[L], k = L === 2 ? an.k : 1 + (an.k - 1) * up, ks = k * G.S;
     let d = sdfAt(m.lobes[L], an.cm[0] + (h1 - an.cd[0]) / ks, an.cm[1] + (h2 - an.cd[1]) / ks, an.cm[2] + (h3 - an.cd[2]) / ks) * ks;
@@ -432,7 +476,7 @@ function meshBase(G, h1, h2, h3, t, g) {
       d = Math.min(d, Math.hypot(h1 - cx, h2 - cy) - an.ring * (1 - 0.3 * u));
     }
     d -= an.wall;
-    if (d < best) { best = d; lobe = L; wall = an.wall; }
+    if (d < best) { best = d; lobe = L; wall = an.wall; mx = an.cm[0] + (h1 - an.cd[0]) / ks; my = an.cm[1] + (h2 - an.cd[1]) / ks; mz = an.cm[2] + (h3 - an.cd[2]) / ks; }
   }
   if (g !== 0) return best < g ? T.MYO : 0;
   if (best >= 0) return 0;
@@ -440,7 +484,8 @@ function meshBase(G, h1, h2, h3, t, g) {
   let open = best < -wall;
   if (open && lobe < 2) open = !!(funnel(G, h1, h2, -h3, G.tunA, false) & (lobe === 0 ? 1 : 2));
   if (open) { matBlood(h1, h2, h3, t, lobe === 0 ? RG.LA : lobe === 1 ? RG.RA : RG.AO); return T.BLOOD; }
-  matHeart(h1, h2, h3, lobe === 0 ? 4 : lobe === 1 ? 5 : 0);
+  // coordonnées matérielles = celles du maillage (à son échelle) : le speckle suit la paroi qui se dilate
+  matHeart(mx * G.S, my * G.S, mz * G.S, lobe === 0 ? 4 : lobe === 1 ? 5 : 0);
   if (lobe < 2) BST = 1.5; else { BST = 2.2; return T.PERI; } // paroi aortique : fibreuse, échogène
   return T.MYO;
 }
@@ -1711,4 +1756,4 @@ function probeLine(r, pose, set, t, theta) {
 }
 // heartTissueAt : tissu cardiaque (valves, ventricules, base) en un point du repère cardiaque.
 const heartTissueAt = (G, h1, h2, h3, t) => heartTissue(G, h1, h2, h3, t, 0);
-export const _internals = { region: () => REGION, meshVentricles, meshBase, polarAt, radii, znOf, RAD, heartTissueAt, buildScene, frameGeometry, classify, probeFrame, solveView, views, toHeart, T, grayStats, projectHeart, probeLine, flowAt, dopplerFrame, FLOW, RG };
+export const _internals = { kaAt, region: () => REGION, meshVentricles, meshBase, polarAt, radii, znOf, RAD, heartTissueAt, buildScene, frameGeometry, classify, probeFrame, solveView, views, toHeart, T, grayStats, projectHeart, probeLine, flowAt, dopplerFrame, FLOW, RG };
