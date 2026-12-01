@@ -82,6 +82,10 @@ pub struct EchoConfig {
     pub mitral_annulus_ratio: f64,
     pub leaflet_ratio: f64,
     pub open_ref_fraction: f64,
+    /// Écartement des feuillets atrio-ventriculaires : (Q/Qmax)^exposant.
+    pub leaflet_flow_exponent: f64,
+    /// Durée d'ouverture et de fermeture des feuillets (ms).
+    pub leaflet_transit_ms: f64,
     /// Dilatation de l'anneau mitral avec le VG : diamètre ∝ (LVIDd / D_ref)^exposant.
     pub annulus_dilation_exponent: f64,
     /// Doppler (bloc `doppler`).
@@ -218,6 +222,8 @@ impl EchoConfig {
             mitral_annulus_ratio: r.num(&["valves", "mitral_annulus_ratio"], true),
             leaflet_ratio: r.num(&["valves", "leaflet_ratio"], true),
             open_ref_fraction: r.num(&["valves", "open_ref_fraction"], true),
+            leaflet_flow_exponent: r.num(&["valves", "leaflet_flow_exponent"], true),
+            leaflet_transit_ms: r.num(&["valves", "leaflet_transit_ms"], true),
             annulus_dilation_exponent: r.num(&["valves", "annulus_dilation_exponent"], false),
             doppler: DopplerConfig {
                 mitral_open_deg: r.num(&["doppler", "mitral_open_deg"], true),
@@ -406,6 +412,8 @@ pub struct EchoInputs<'a> {
     pub q_ao: &'a [f64],
     pub q_tr: &'a [f64],
     pub q_pu: &'a [f64],
+    /// Pas de la grille (s).
+    pub dt: f64,
 }
 
 /// Séries géométriques (cm, mL ; ouvertures dans [0, 1]).
@@ -423,6 +431,9 @@ pub struct EchoSeries {
     pub ao_open: Vec<f64>,
     pub tr_open: Vec<f64>,
     pub pu_open: Vec<f64>,
+    /// Écartement des feuillets mitraux et tricuspides (affichage), dans [0, 1].
+    pub mi_leaflet: Vec<f64>,
+    pub tr_leaflet: Vec<f64>,
 }
 
 /// Dimensions constantes du patient (cm).
@@ -442,6 +453,40 @@ fn opening(q: &[f64], frac: f64) -> Vec<f64> {
     }
     let qr = frac * qmax;
     q.iter().map(|&x| (x / qr).clamp(0.0, 1.0)).collect()
+}
+
+/// Écartement des feuillets d'une valve atrio-ventriculaire (affichage), dans [0, 1].
+///
+/// Chez le chien, la valve mitrale atteint sa pleine excursion en 45 ms environ, avant le pic du
+/// débit ; elle se referme à demi dès le début de la diastole et se rouvre à la contraction de
+/// l'oreillette ; l'excursion varie peu avec le débit maximal (Laniado et al. 1975 ; Yellin et al.
+/// 1981 ; Tsakiris et al. 1975). Loi : `(Q/Qmax)^exposant`, puis moyenne glissante centrée de
+/// largeur `transit_s` (ouverture et fermeture en rampe sur cette durée).
+pub fn leaflet_motion(q: &[f64], exponent: f64, transit_s: f64, dt: f64) -> Vec<f64> {
+    let qmax = q.iter().copied().fold(0.0, f64::max);
+    if qmax <= 0.0 {
+        return vec![0.0; q.len()];
+    }
+    let raw: Vec<f64> = q
+        .iter()
+        .map(|&x| math::pow((x / qmax).max(0.0), exponent))
+        .collect();
+    let hw = if dt > 0.0 {
+        (0.5 * transit_s / dt).round() as usize
+    } else {
+        0
+    };
+    let n = raw.len();
+    let mut acc = vec![0.0; n + 1];
+    for k in 0..n {
+        acc[k + 1] = acc[k] + raw[k];
+    }
+    (0..n)
+        .map(|k| {
+            let (a, b) = (k.saturating_sub(hw), (k + hw + 1).min(n));
+            (acc[b] - acc[a]) / (b - a) as f64
+        })
+        .collect()
 }
 
 /// Géométrie du patient au cours du temps.
@@ -480,6 +525,9 @@ pub fn echo_series(cfg: &EchoConfig, p: &Params, i: &EchoInputs) -> (EchoStatic,
     s.ao_open = opening(i.q_ao, f);
     s.tr_open = opening(i.q_tr, f);
     s.pu_open = opening(i.q_pu, f);
+    let (ex, tr) = (cfg.leaflet_flow_exponent, 1e-3 * cfg.leaflet_transit_ms);
+    s.mi_leaflet = leaflet_motion(i.q_mi, ex, tr, i.dt);
+    s.tr_leaflet = leaflet_motion(i.q_tr, ex, tr, i.dt);
     (st, s)
 }
 
@@ -895,6 +943,41 @@ mod tests {
         let n = c.lv_geometry(&rf, 68.0);
         let big = c.lv_geometry(&rf, 140.0);
         assert!(big.l / big.d < n.l / n.d);
+    }
+
+    #[test]
+    fn leaflets_open_fast_half_close_and_reopen() {
+        // débit mitral schématique à 200 Hz : onde E (pic 1), diastasis (0,25), onde A (0,7), systole (0)
+        let dt = 0.005;
+        let mut q = vec![0.0; 20];
+        q.extend((0..30).map(|k| 1.0 - 0.75 * k as f64 / 29.0)); // E puis décélération
+        q.extend(vec![0.25; 30]); // diastasis
+        q.extend(vec![0.7; 16]); // A
+        q.extend(vec![-0.05; 40]); // systole (fuite minime)
+        let o = leaflet_motion(&q, 0.5, 0.045, dt);
+        assert!(o.iter().all(|&x| (0.0..=1.0).contains(&x)));
+        let peak_e = o[20..50].iter().copied().fold(0.0, f64::max);
+        let dias = o[65];
+        let peak_a = o[80..96].iter().copied().fold(0.0, f64::max);
+        assert!(peak_e > 0.9, "pleine ouverture à l'onde E : {peak_e}");
+        assert!(
+            (0.4..0.6).contains(&dias),
+            "demi-fermeture en diastasis : {dias}"
+        );
+        assert!(
+            peak_a > dias + 0.2 && peak_a < peak_e,
+            "réouverture à l'onde A : {peak_a}"
+        );
+        assert!(o[110] < 1e-9, "fermée en systole");
+        // ouverture en rampe : de moins de 10 % à plus de 90 % en 45 ms au plus (9 pas), et pas en un seul
+        let (a, b) = (
+            o.iter().position(|&x| x > 0.1).unwrap(),
+            o.iter().position(|&x| x > 0.9).unwrap(),
+        );
+        assert!(b > a + 2 && b - a <= 9, "ouverture en {} pas", b - a);
+        assert!(leaflet_motion(&[0.0; 8], 0.5, 0.045, dt)
+            .iter()
+            .all(|&x| x == 0.0));
     }
 
     #[test]

@@ -322,7 +322,9 @@
     "mitral_annulus_ratio",
     "leaflet_ratio",
     "open_ref_fraction",
-    "annulus_dilation_exponent"
+    "annulus_dilation_exponent",
+    "leaflet_flow_exponent",
+    "leaflet_transit_ms"
    ],
    "properties": {
     "source": {
@@ -354,6 +356,14 @@
     "annulus_dilation_exponent": {
      "type": "number",
      "minimum": 0
+    },
+    "leaflet_flow_exponent": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "leaflet_transit_ms": {
+     "type": "number",
+     "exclusiveMinimum": 0
     }
    }
   },
