@@ -1,300 +1,249 @@
 #!/usr/bin/env python3
-"""Prétraitement du cœur canin segmenté sur scanner pour l'échocardiographie virtuelle (web/echo.js).
+"""Prétraitement d'un cœur à quatre cavités étiqueté pour l'échocardiographie virtuelle (web/echo.js).
 
-Source : « Normal Canine Heart Anatomy », Pixelbeaker, Sketchfab, licence CC BY 4.0
-(https://sketchfab.com/3d-models/normal-canine-heart-anatomy-5b4dec17040248948059e998b46f0b86),
-segmenté sur le scanner d'un chien de grande race. Surface externe pleine (épicarde, oreillettes,
-gros vaisseaux, coronaires) : les cavités ne sont pas segmentées ; echo.js les creuse dans
-l'enveloppe à partir des dimensions du modèle.
+Source : Rodero C. et al., « Virtual cohort of adult healthy four-chamber heart meshes from CT
+images », Zenodo, doi 10.5281/zenodo.4590294, licence CC BY 4.0 (Rodero et al. 2021, PLoS Comput
+Biol 17:e1008851). Cœur n° 18 : maillage tétraédrique issu d'un scanner en télédiastole d'un adulte
+sans cardiopathie, étiqueté (myocarde des quatre cavités, parois de l'aorte et du tronc pulmonaire,
+plans des quatre valves, abouchements veineux).
 
-Coordonnées du maillage : millimètres du scanner, x vers la gauche, y dorsal, z crânial (repère
-vérifié sur l'anatomie : apex ventral, caudal et à gauche ; aorte descendante dorsale) — le même
-repère que la scène de echo.js.
+ANATOMIE HUMAINE : aucune segmentation canine ouverte à cavités étiquetées n'a été trouvée. Seule
+la forme est reprise ; toutes les dimensions affichées restent celles du modèle canin (echo.js).
 
-Produit web/heart_mesh.json :
-- repère cardiaque (origine au centre de la base du VG, e3 base → apex, e1 vers le VD) ;
-- profil polaire de l'enveloppe des ventricules autour de l'axe du VG, R(zn, φ) en mm ;
-- champ de distance signée (négatif dedans) de l'enveloppe complète dans le repère cardiaque.
+Produit web/heart_mesh.json (mm, repère cardiaque : origine sur l'axe du VG dans le plan de l'anneau
+mitral, e3 de la base vers l'apex, e1 vers le VD) :
+- profils polaires des ventricules autour de l'axe du VG : endocarde et épicarde du VG (septum
+  compris), face externe de la cavité et de la paroi du VD ;
+- lumières de la base (distance signée, négative dans le sang) : OG, OD, aorte (avec la chambre de
+  chasse du VG au-dessus du plan de la base), chambre de chasse du VD ;
+- anneaux mitral, tricuspide et aortique (centre, rayon, axe) ; volumes des oreillettes.
+Les anneaux atrio-ventriculaires sont ramenés dans le plan de la base (valves paramétriques).
 
-Usage : python3 tools/heart_mesh.py [maillage.obj(.gz)]   (depuis vetsim-kit/)
-Dépendances : numpy, scipy, scikit-image, trimesh.
+Usage (depuis vetsim-kit/) :
+    curl -L -o 18.tar.gz https://zenodo.org/api/records/4590294/files/18.tar.gz/content
+    tar xzf 18.tar.gz && python3 tools/heart_mesh.py 18.vtk
+Dépendances : numpy, scipy.
 """
 import base64
-import gzip
+import itertools
 import json
 import sys
 
 import numpy as np
-import trimesh
 from scipy import ndimage as ndi
-from skimage.draw import polygon
-from skimage.feature import peak_local_max
-from skimage.segmentation import watershed
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else 'assets/heart/canine_heart_ct.obj.gz'
+SRC = sys.argv[1] if len(sys.argv) > 1 else '18.vtk'
 OUT = 'web/heart_mesh.json'
-H = 1.0           # mm : voxel de travail
-# Plan atrio-ventriculaire : distance apex → sillon coronaire le long de l'axe, lue sur les coupes
-# grand axe du maillage (fin du massif ventriculaire, début des oreillettes et des gros vaisseaux).
-S_BASE = 68.0     # mm
-RV_ANGLE_RANGE = (20, 40)  # mm depuis l'apex : niveaux où le débord du VD est lisible
-SDF_H = 1.5       # mm : pas du champ de distance exporté
-SDF_Q = 0.25      # mm : quantification (int8)
+H = 0.75           # mm : voxel de travail
 NZ, NPHI = 41, 72
-CORE_R = 5        # voxels : rayon de l'ouverture (troncs de moins de ~1 cm de diamètre)
-STUB_MM = 15.0    # mm : longueur de vaisseau conservée au-delà du massif
-CLOSE_MM = 6.0    # mm : rayon de la fermeture qui lisse les oreillettes
-BODY_MM = 7.5     # mm : rayon de l'ouverture qui isole le corps des oreillettes
-HUG_MM = 12.0     # mm : distance à l'enveloppe ventriculaire en deçà de laquelle une structure adhère au cœur
+SDF_H = 1.5        # mm : pas des champs de distance exportés
+SDF_Q = 0.25       # mm : quantification (int8)
+BODY_MM = 7.5      # mm : rayon de l'ouverture qui isole le corps des oreillettes (sans auricule ni veines)
+LV, RV, LA, RA, AO, PA, MV, TV, AV, PV = range(1, 11)  # étiquettes de la source
 
 
 def load(path):
-    op = gzip.open if path.endswith('.gz') else open
-    V, F = [], []
-    with op(path, 'rt') as f:
+    f = open(path)
+
+    def skip(tag):
         for line in f:
-            if line.startswith('v '):
-                V.append([float(x) for x in line.split()[1:4]])
-            elif line.startswith('f '):
-                F.append([int(t.split('/')[0]) - 1 for t in line.split()[1:]])
-    return np.array(V), np.array(F)
+            if line.startswith(tag):
+                return line
+    n = int(skip('POINTS').split()[1])
+    P = np.loadtxt(itertools.islice(f, n))
+    nc = int(skip('CELL_TYPES').split()[1])
+    skip('CELLS')
+    C = np.loadtxt(itertools.islice(f, nc), dtype=np.int32)[:, 1:]
+    skip('SCALARS ID')
+    f.readline()
+    L = np.loadtxt(itertools.islice(f, nc), dtype=np.int16)
+    return P, C, L
 
 
-def voxelize(V, F):
-    m = trimesh.Trimesh(V, F, process=False)
-    lo = np.floor(V.min(0)) - 6
-    n = ((np.ceil(V.max(0)) + 6 - lo) / H).astype(int) + 1
-    vol = np.zeros(n, bool)
-    zs = lo[2] + np.arange(n[2]) * H
-    for k, s in enumerate(m.section_multiplane([0, 0, 0], [0, 0, 1], list(zs))):
-        if s is None:
+def voxelize(P, C, L):
+    lo = P.min(0) - 6
+    n = np.ceil((P.max(0) + 6 - lo) / H).astype(int)
+    lab = np.zeros(n, np.uint8)
+    T = P[C]
+    W = [np.full(4, .25)]
+    for a in range(4):
+        w = np.zeros(4); w[a] = 1; W.append(w)
+        w = np.full(4, .125); w[a] = .625; W.append(w)
+        for b in range(a + 1, 4):
+            w = np.zeros(4); w[a] = w[b] = .5; W.append(w)
+    order = np.argsort(-(L <= 6).astype(int), kind='stable')  # parois d'abord, plans valvulaires ensuite
+    for w in W:
+        i = np.floor((np.einsum('a,nad->nd', w, T) - lo) / H).astype(int)
+        lab[i[order, 0], i[order, 1], i[order, 2]] = L[order]
+    return lab, lo
+
+
+def cavities(lab):
+    """Sang : composantes fermées du complément (VG, VD, OG, OD) et lumière de l'aorte (tube ouvert)."""
+    tis = lab > 0
+    closed = ndi.binary_closing(np.pad(tis, 3))[3:-3, 3:-3, 3:-3]
+    comp, nc = ndi.label(~closed)
+    sizes = ndi.sum(~closed, comp, range(1, nc + 1))
+    blood = np.zeros(lab.shape, np.uint8)
+    for k in np.argsort(-sizes)[:12] + 1:
+        if k == comp[0, 0, 0] or sizes[k - 1] * H ** 3 < 300:
             continue
-        M = np.zeros(n[:2], bool)
-        for loop in s.to_3D().discrete:  # règle pair-impair
-            rr, cc = polygon((loop[:, 0] - lo[0]) / H, (loop[:, 1] - lo[1]) / H, shape=M.shape)
-            T = np.zeros_like(M)
-            T[rr, cc] = True
-            M ^= T
-        vol[:, :, k] = M
-    return vol, lo
+        m = comp == k
+        ring = ndi.binary_dilation(m, iterations=3) & tis
+        blood[m] = np.bincount(lab[ring], minlength=25)[1:7].argmax() + 1
+    # aorte : remplissage des anneaux de paroi, coupe par coupe, dans les trois directions
+    w = ndi.binary_closing(np.pad((lab == AO) | (lab == AV), 2))[2:-2, 2:-2, 2:-2]
+    cnt = np.zeros(w.shape, bool)
+    for ax in range(3):
+        for i in range(w.shape[ax]):
+            sl = [slice(None)] * 3; sl[ax] = i; sl = tuple(sl)
+            if w[sl].any():
+                cnt[sl] |= ndi.binary_fill_holes(w[sl]) & ~w[sl]
+    lum = ndi.binary_opening(cnt & ~tis & (blood == 0))
+    c, n = ndi.label(lum)
+    blood[c == 1 + np.argmax(ndi.sum(lum, c, range(1, n + 1)))] = AO
+    for k, nm in ((LV, 'VG'), (RV, 'VD'), (LA, 'OG'), (RA, 'OD'), (AO, 'aorte')):
+        print(f'sang {nm} : {(blood == k).sum() * H ** 3 / 1000:.1f} mL')
+    return blood
+
+
+def b64(a):
+    return base64.b64encode(np.clip(np.round(a / SDF_Q), -127, 127).astype(np.int8).tobytes()).decode()
 
 
 def main():
-    V, F = load(SRC)
-    vol, lo = voxelize(V, F)
-    print(f'volume : {vol.sum() * H ** 3 / 1000:.1f} mL')
-    # Vaisseaux pulmonaires coupés au bord du segment (troncs partis dans les poumons) : ils seraient
-    # noyés dans le poumon, invisibles à l'écho. On garde ce qui est à moins de STUB_MM du massif
-    # principal (ouverture morphologique : ventricules, oreillettes, gros troncs).
-    ball = np.linalg.norm(np.mgrid[-CORE_R:CORE_R + 1, -CORE_R:CORE_R + 1, -CORE_R:CORE_R + 1], axis=0) <= CORE_R
-    core = ndi.binary_opening(vol, structure=ball)
-    lab, n = ndi.label(core)
-    core = lab == 1 + np.argmax(ndi.sum(core, lab, range(1, n + 1)))
-    vol &= ndi.distance_transform_edt(~core) * H <= STUB_MM
-    lab, n = ndi.label(vol)
-    vol = lab == 1 + np.argmax(ndi.sum(vol, lab, range(1, n + 1)))
-    print(f'après retrait des troncs pulmonaires : {vol.sum() * H ** 3 / 1000:.1f} mL')
-    edt_in = ndi.distance_transform_edt(vol) * H
-    sdf = ndi.distance_transform_edt(~vol) * H - edt_in  # négatif dedans
-    idx = np.argwhere(vol)
-    P = lo + idx * H
-    E = edt_in[vol]
-    volf = vol.astype(np.float32)
+    P, C, L = load(SRC)
+    lab, lo = voxelize(P, C, L)
+    blood = cavities(lab)
+    pts = lambda m: lo + (np.argwhere(m) + 0.5) * H
 
-    # Axe du massif ventriculaire : ligne des points les plus profonds de coupes successives.
-    thick = edt_in > 6
-    lab, n = ndi.label(thick)
-    big = lab == 1 + np.argmax(ndi.sum(thick, lab, range(1, n + 1)))
-    Q = lo + np.argwhere(big) * H
-    ap = Q[Q[:, 2].argmin()]  # point épais le plus caudal : départ de la recherche
-    ax = Q.mean(0) - ap
-    ax /= np.linalg.norm(ax)
-    for _ in range(4):
-        s = (P - ap) @ ax
-        pts = []
-        for s0 in range(15, 56, 5):
-            m = np.abs(s - s0) < 1.0
-            pts.append(P[m][E[m].argmax()])
-        pts = np.array(pts)
-        c = pts.mean(0)
-        ax2 = np.linalg.svd(pts - c)[2][0]
-        ax = ax2 * np.sign(ax2 @ ax)
-        s = (P - c) @ ax
-        near = np.linalg.norm((P - c) - np.outer(s, ax), axis=1) < 8
-        ap = c + ax * s[near].min()
-    # Coupes petit axe (repère provisoire u1 ≈ droite du patient, u2 = ax × u1).
-    u1 = np.cross(ax, [0, 1, 0.0])
-    u1 /= np.linalg.norm(u1)
-    u2 = np.cross(ax, u1)
-    g = np.linspace(-70, 70, 281)
-    S2, T2 = np.meshgrid(g, g, indexing='ij')
-
-    def section(s0):
-        X = (ap + ax * s0)[None, None, :] + S2[..., None] * u1 + T2[..., None] * u2
-        I = (X - lo) / H
-        im = ndi.map_coordinates(volf, [I[..., 0], I[..., 1], I[..., 2]], order=1) > 0.5
-        lab, n = ndi.label(im)
-        m = lab == 1 + np.argmax(ndi.sum(im, lab, range(1, n + 1)))
-        return ndi.binary_fill_holes(m)
-
-    # Direction du VD : décalage du centre de la section par rapport à son point le plus profond
-    # (le VG, épais, porte le point le plus profond ; le croissant du VD déplace le centre).
-    off, deep = [], []
-    for s0 in range(RV_ANGLE_RANGE[0], RV_ANGLE_RANGE[1] + 1, 5):
-        m = section(s0)
-        e = ndi.distance_transform_edt(m)
-        i = np.unravel_index(e.argmax(), e.shape)
-        k = np.argwhere(m)
-        off.append([g[k[:, 0]].mean() - g[i[0]], g[k[:, 1]].mean() - g[i[1]]])
-        deep.append([g[i[0]], g[i[1]]])
-    off = np.mean(off, 0)
-    deep = np.mean(deep, 0)
-    e1 = off[0] * u1 + off[1] * u2
+    # Repère cardiaque.
+    lvb = pts(blood == LV)
+    cl = lvb.mean(0)
+    e3 = np.linalg.svd(lvb - cl, full_matrices=False)[2][0]
+    mv = pts(lab == MV)
+    if (mv.mean(0) - cl) @ e3 > 0:
+        e3 = -e3  # e3 : de la base vers l'apex
+    e1 = pts(blood == RV).mean(0) - cl
+    e1 -= e3 * (e1 @ e3)
     e1 /= np.linalg.norm(e1)
-    e3 = -ax  # base → apex
     e2 = np.cross(e3, e1)
-    apex_lv = ap + deep[0] * u1 + deep[1] * u2  # apex sur l'axe du VG
-    origin = apex_lv + ax * S_BASE
-    print('apex', apex_lv.round(1), 'origine (base)', origin.round(1))
-    print('e1', e1.round(3), 'e2', e2.round(3), 'e3', e3.round(3))
+    origin = cl + e3 * ((mv.mean(0) - cl) @ e3)  # sur l'axe, dans le plan de l'anneau mitral
+    E = np.stack([e1, e2, e3], 1)
+    toh = lambda X: (X - origin) @ E
+    L_lv = toh(pts(lab == LV))[:, 2].max()          # apex épicardique
+    L_cav = toh(lvb)[:, 2].max()                    # apex de la cavité
+    print(f'longueur du VG : {L_lv:.1f} mm (cavité {L_cav:.1f} mm)')
 
-    def to_mesh(h):  # repère cardiaque (mm) → maillage (mm)
-        return origin + h[..., 0:1] * e1 + h[..., 1:2] * e2 + h[..., 2:3] * e3
+    def sample(vol, hc, order=0):
+        I = ((origin + hc @ E.T) - lo) / H - 0.5
+        return ndi.map_coordinates(vol, [I[..., 0], I[..., 1], I[..., 2]], order=order, mode='constant', cval=0)
 
-    def sdf_at(X):
-        I = (X - lo) / H
-        return ndi.map_coordinates(sdf, [I[..., 0], I[..., 1], I[..., 2]], order=1, mode='nearest')
+    # Sang ramené au plan de la base : au-dessus (h3 < 0), le sang ventriculaire appartient à
+    # l'oreillette ou à la chambre de chasse la plus proche ; au-dessous, le sang atrial au ventricule.
+    idx = np.argwhere(blood > 0)
+    hh = toh(lo + (idx + 0.5) * H)
+    bl = blood[tuple(idx.T)]
+    cen = {k: toh(pts(lab == k).mean(0)) for k in (MV, TV, AV, PV)}
+    side = np.zeros(len(idx), np.uint8)  # 1 VG, 2 VD, 3 OG, 4 OD, 5 aorte + chambre de chasse VG, 6 chambre de chasse VD
+    up = hh[:, 2] < 0
+    near = lambda a, b: np.linalg.norm(hh - cen[a], axis=1) < np.linalg.norm(hh - cen[b], axis=1)
+    side[(bl == LV) & ~up] = 1
+    side[(bl == LA) & ~up] = 1
+    side[(bl == RV) & ~up] = 2
+    side[(bl == RA) & ~up] = 2
+    side[(bl == LA) & up] = 3
+    side[(bl == LV) & up & ~near(AV, MV)] = 3
+    side[(bl == LV) & up & near(AV, MV)] = 5
+    side[bl == AO] = 5
+    side[(bl == RA) & up] = 4
+    side[(bl == RV) & up & ~near(PV, TV)] = 4
+    side[(bl == RV) & up & near(PV, TV)] = 6
+    print('centres valves', {k: v.round(1).tolist() for k, v in cen.items()}, 'VD au-dessus du plan :', int(((bl == RV) & up).sum() * H ** 3), 'mm3, h3 min du VD', hh[bl == RV][:, 2].min().round(1))
+    reg = np.zeros(lab.shape, np.uint8)
+    reg[tuple(idx.T)] = side
 
-    # Profil polaire : premier point de sortie de l'enveloppe le long de rayons issus de l'axe du VG.
+    # Profils polaires des ventricules (rayons le long de demi-droites issues de l'axe du VG).
     zn = np.linspace(0, 1, NZ)
     ph = np.arange(NPHI) * 2 * np.pi / NPHI
     r = np.arange(0, 90, 0.25)
-    ZZ, PP, RR = np.meshgrid(zn * S_BASE, ph, r, indexing='ij')
+    ZZ, PP, RR = np.meshgrid(zn * L_lv, ph, r, indexing='ij')
     hc = np.stack([RR * np.cos(PP), RR * np.sin(PP), ZZ], -1)
-    inside = sdf_at(to_mesh(hc)) < 0
-    out = ~inside
-    out[..., -1] = True
-    first = np.argmax(out, axis=-1)
-    R = r[first].astype(float)
-    R[first == 0] = 0.0
-    # sillons étroits (coronaires, sillon interventriculaire) : le rayon sort trop tôt sur une ou deux
-    # cases ; filtre médian (3 niveaux × 5 angles, périodique en angle)
-    Rw = np.concatenate([R[:, -2:], R, R[:, :2]], 1)
-    R = ndi.median_filter(Rw, size=(3, 5), mode='nearest')[:, 2:-2]
-    # sillon atrio-ventriculaire : dans le dixième basal, l'enveloppe se creuse et le croissant du VD
-    # disparaît par endroits ; le massif ventriculaire y prolonge son contour à 10 % de la longueur
-    # (les anneaux valvulaires s'appuient sur un toit complet)
-    i0 = int(round(0.1 * (NZ - 1)))
-    R[:i0] = R[i0]
-    print('rayon équatorial moyen (zn 0,3–0,6) :', R[int(0.3 * NZ):int(0.6 * NZ)].mean().round(1), 'mm')
+    sreg, slab = sample(reg, hc), sample(lab, hc)
+    last = lambda m: np.where(m.any(-1), r[m.shape[-1] - 1 - np.argmax(m[..., ::-1], -1)] + 0.25, 0.0)
+    a = np.where(sreg[..., 0] == 1, r[np.argmax(sreg != 1, -1)], 0.0)   # endocarde du VG
+    b = np.maximum(last(slab == LV), a)                                 # épicarde du VG (septum compris)
+    c = np.maximum(last(sreg == 2), b)                                  # face externe de la cavité du VD
+    d = np.maximum(last(slab == RV), c)                                 # épicarde du VD
+    tabs = []
+    for t in (a, b, c, d):
+        tw = np.concatenate([t[:, -2:], t, t[:, :2]], 1)
+        tabs.append(ndi.median_filter(tw, size=(3, 5), mode='nearest')[:, 2:-2])
+    a, b, c, d = tabs
+    # plan de la base : les deux premiers niveaux touchent les plans valvulaires et les oreillettes
+    # (contour débordant) ; ils reprennent le contour du troisième
+    for t in (a, b, c, d):
+        t[:2] = t[2]
+    b = np.maximum(b, a); c = np.maximum(c, b); d = np.maximum(d, c)
+    eq = slice(int(0.3 * NZ), int(0.6 * NZ))
+    print(f'VG équatorial : rayon endocardique {a[eq].mean():.1f} mm, paroi {(b - a)[eq].mean():.1f} mm ; '
+          f'VD : cavité max {(c - b)[eq].max():.1f} mm')
 
-    # Vaisseaux qui longent les ventricules sans y adhérer (aorte descendante, veine cave caudale,
-    # parallèles au grand axe dans le scanner) : retirés, car le cœur est réorienté dans la scène.
-    # On garde, sous le plan de la base, ce qui est à moins de HUG_MM de l'enveloppe ventriculaire.
-    hv = (P - origin) @ np.stack([e1, e2, e3], 1)
-    below = hv[:, 2] > 5
-    znv = np.clip(hv[:, 2] / S_BASE, 0, 1) * (NZ - 1)
-    phv = np.mod(np.arctan2(hv[:, 1], hv[:, 0]), 2 * np.pi) / (2 * np.pi) * NPHI
-    Rv = ndi.map_coordinates(np.concatenate([R, R[:, :1]], 1), [znv, phv], order=1)
-    drop = below & ((np.hypot(hv[:, 0], hv[:, 1]) > Rv + HUG_MM) | (hv[:, 2] > S_BASE + 5))
-    vol[tuple(idx[drop].T)] = False
-    lab, n = ndi.label(vol)
-    vol = lab == 1 + np.argmax(ndi.sum(vol, lab, range(1, n + 1)))
-    print(f'après retrait des vaisseaux non adhérents : {vol.sum() * H ** 3 / 1000:.1f} mL')
-    sdf = ndi.distance_transform_edt(~vol) * H - ndi.distance_transform_edt(vol) * H
-
-    # Champ de distance dans le repère cardiaque.
-    hm = (V - origin) @ np.stack([e1, e2, e3], 1)
-    blo = np.floor(hm.min(0)) - 8
-    bhi = np.ceil(hm.max(0)) + 8
+    # Lumières de la base (champs de distance dans le repère cardiaque).
+    hall = toh(lo + (np.argwhere(lab > 0) + 0.5) * H)
+    blo = np.floor(hall.min(0)) - 8
+    bhi = np.ceil(hall.max(0)) + 8
     n = ((bhi - blo) / SDF_H).astype(int) + 1
-    gx, gy, gz = (blo[i] + np.arange(n[i]) * SDF_H for i in range(3))
-    HX = np.stack(np.meshgrid(gx, gy, gz, indexing='ij'), -1)
-    D = sdf_at(to_mesh(HX))
-    q = np.clip(np.round(D / SDF_Q), -127, 127).astype(np.int8)
+    HX = np.stack(np.meshgrid(*(blo[i] + np.arange(n[i]) * SDF_H for i in range(3)), indexing='ij'), -1)
+    rg = sample(reg, HX)
+    masks = {'la': rg == 3, 'ra': rg == 4, 'ao': rg == 5, 'rvot': rg == 6}
+    anyb = np.argwhere(masks['la'] | masks['ra'] | masks['ao'] | masks['rvot'])
+    c0 = np.maximum(anyb.min(0) - 6, 0)
+    c1 = np.minimum(anyb.max(0) + 7, n)
+    crop = lambda m: m[c0[0]:c1[0], c0[1]:c1[1], c0[2]:c1[2]]
+    lum, vols, cent = {}, {}, {}
+    for nm, m in masks.items():
+        if m.sum() * SDF_H ** 3 < 500:
+            continue  # dans ce cœur, le VD ne dépasse pas le plan de la base
+        m = ndi.binary_opening(m) | ndi.binary_erosion(m)  # retire les voxels isolés
+        mm = crop(m)
+        lum[nm] = b64((ndi.distance_transform_edt(~mm) - ndi.distance_transform_edt(mm)) * SDF_H)
+        v = float(m.sum() * SDF_H ** 3)
+        cent[nm] = HX[m].mean(0).round(2).tolist()
+        r_open = int(round(BODY_MM / SDF_H))
+        ball = np.linalg.norm(np.mgrid[-r_open:r_open + 1, -r_open:r_open + 1, -r_open:r_open + 1], axis=0) <= r_open
+        vols[nm] = {'volume_mm3': round(v, 1), 'body_fraction': round(float(ndi.binary_opening(m, structure=ball).sum() / m.sum()), 4)}
+        print(f'lumière {nm} : {v / 1000:.1f} mL, part du corps {vols[nm]["body_fraction"]:.2f}')
 
-    # Lobes de la base (hors massif ventriculaire) : ligne de partage des eaux sur la profondeur,
-    # graines aux maxima de profondeur — OG (gauche, dorsale, loin de la base), OD (côté du VD),
-    # troncs artériels (ventraux, près de la base), vaisseaux éloignés. Le septum interatrial suit
-    # ainsi le rétrécissement entre les lobes.
-    zn = np.clip(HX[..., 2] / S_BASE, 0, 1) * (NZ - 1)
-    phg = np.mod(np.arctan2(HX[..., 1], HX[..., 0]), 2 * np.pi) / (2 * np.pi) * NPHI
-    Rg = ndi.map_coordinates(np.concatenate([R, R[:, :1]], 1), [zn, phg], order=1)
-    vent = (HX[..., 2] >= 0) & (HX[..., 2] <= S_BASE) & (np.hypot(HX[..., 0], HX[..., 1]) < Rg + 1)
-    base = (D < 0) & ~vent
-    Eb = ndi.distance_transform_edt(base) * SDF_H
-    dist = np.linalg.norm(HX, axis=-1)
-    pk = [tuple(i) for i in peak_local_max(np.where(base, Eb, 0), min_distance=5, threshold_abs=5, labels=base.astype(int))]
-    pk.sort(key=lambda i: -Eb[i])
+    # Anneaux valvulaires.
+    def ring(k):
+        q = toh(pts(lab == k))
+        cq = q.mean(0)
+        u, s, vt = np.linalg.svd(q - cq, full_matrices=False)
+        lam = s ** 2 / len(q)
+        return cq, float(np.sqrt(2 * (lam[0] + lam[1]))), vt[2]
+    rings = {}
+    for k, nm in ((MV, 'mitral'), (TV, 'tricuspid'), (AV, 'aortic')):
+        cq, rad, nrm = ring(k)
+        if nrm[2] > 0:
+            nrm = -nrm  # vers le haut (aval pour l'aorte)
+        rings[nm] = {'c': cq.round(2).tolist(), 'r': round(rad, 2), 'axis': nrm.round(4).tolist()}
+        print(f'anneau {nm} : centre {cq.round(1)}, rayon {rad:.1f} mm, axe {nrm.round(2)}')
 
-    def pick(cond, name):
-        for i in pk:
-            if cond(*HX[i]):
-                print(f'graine {name} : {HX[i].round(1)} mm, profondeur {Eb[i]:.1f} mm')
-                return i
-        raise SystemExit(f'graine {name} introuvable')
-    mk = np.zeros(n, np.int32)
-    mk[base & (dist > 50)] = 3
-    mk[pick(lambda x, y, z: x < 0 and z < -15, 'OG')] = 1
-    mk[pick(lambda x, y, z: x > 15 and z < 0, 'OD')] = 2
-    iart = pick(lambda x, y, z: y < -5 and -20 < z < 0 and abs(x) < 15, 'troncs artériels')
-    mk[iart] = 4
-    lab = watershed(-Eb, mk, mask=base)
-    for k, nm in ((1, 'OG'), (2, 'OD'), (3, 'vaisseaux éloignés'), (4, 'troncs artériels')):
-        print(f'{nm} : {(lab == k).sum() * SDF_H ** 3 / 1000:.1f} mL')
-    # axe des troncs artériels près de la base (racine aortique paramétrique placée dessus)
-    # (centres du lobe à deux hauteurs : la largeur du bloc aorte + tronc pulmonaire fausserait une ACP)
-    ac = HX[(lab == 4) & (HX[..., 2] > -8) & (HX[..., 2] < -2)].mean(0)
-    af = HX[(lab == 4) & (HX[..., 2] > -25) & (HX[..., 2] < -15)].mean(0)
-    adir = (af - ac) / np.linalg.norm(af - ac)
-    # Oreillettes lissées : la surface externe est creusée de sillons (entre corps, auricule et veines)
-    # que la lumière réelle n'a pas ; fermeture morphologique de chaque oreillette (rayon CLOSE_MM),
-    # sans empiéter sur les ventricules ni sur les autres lobes. Le corps (ouverture de rayon BODY_MM,
-    # sans auricule ni veines) donne la part du volume mesurée en échographie.
-    def ball(r_mm):
-        r = int(round(r_mm / SDF_H))
-        return np.linalg.norm(np.mgrid[-r:r + 1, -r:r + 1, -r:r + 1], axis=0) <= r
-    atria, vols = {}, {}
-    for k, nm in ((1, 'la'), (2, 'ra')):
-        pad = int(round(CLOSE_MM / SDF_H)) + 1
-        mk0 = np.pad(lab == k, pad)
-        closed = ndi.binary_closing(mk0, structure=ball(CLOSE_MM))[pad:-pad, pad:-pad, pad:-pad]
-        closed &= ~vent & ~((lab > 0) & (lab != k))
-        if k == 2:
-            closed &= ~atria['la']
-        atria[nm] = closed
-        body = ndi.binary_opening(closed, structure=ball(BODY_MM))
-        dl = (ndi.distance_transform_edt(closed)) * SDF_H
-        vols[nm] = {'body_fraction': round(float(body.sum() / closed.sum()), 4),
-                    'erosion_mm': [0.5 * i for i in range(13)],
-                    'volume_mm3': [round(float((dl > 0.5 * i).sum() * SDF_H ** 3), 1) for i in range(13)]}
-        print(f'{nm} lissée : {closed.sum() * SDF_H ** 3 / 1000:.1f} mL, part du corps {vols[nm]["body_fraction"]:.2f}')
-    base = base | atria['la'] | atria['ra']
-    # distances signées par lobe (OG, OD, autres = vaisseaux et troncs), recadrées sur la base
-    bi = np.argwhere(base)
-    c0 = np.maximum(bi.min(0) - 3, 0)
-    c1 = np.minimum(bi.max(0) + 4, n)
-
-    def lobe_sdf(mask):
-        mm = mask[c0[0]:c1[0], c0[1]:c1[1], c0[2]:c1[2]]
-        d = (ndi.distance_transform_edt(~mm) - ndi.distance_transform_edt(mm)) * SDF_H
-        return base64.b64encode(np.clip(np.round(d / SDF_Q), -127, 127).astype(np.int8).tobytes()).decode()
-    lobes = {'origin': (blo + c0 * SDF_H).tolist(), 'n': (c1 - c0).tolist(), 'h': SDF_H, 'q': SDF_Q,
-             'la': lobe_sdf(atria['la']), 'ra': lobe_sdf(atria['ra']), 'other': lobe_sdf((lab == 3) | (lab == 4)),
-             'volumes': vols,
-             'artery': {'c': ac.round(2).tolist(), 'dir': adir.round(4).tolist()}}
     out = {
-        'source': 'Normal Canine Heart Anatomy, Pixelbeaker (Sketchfab, CC BY 4.0), scanner d\'un chien de grande race ; prétraité par tools/heart_mesh.py',
-        'units': 'mm',
+        'source': 'Rodero et al. 2021, cohorte de cœurs sains à quatre cavités (Zenodo 10.5281/zenodo.4590294, CC BY 4.0), cœur n° 18 (humain) ; prétraité par tools/heart_mesh.py',
+        'species': 'human', 'units': 'mm',
         'frame_in_ct': {'origin': origin.round(3).tolist(), 'e1': e1.round(5).tolist(), 'e2': e2.round(5).tolist(), 'e3': e3.round(5).tolist()},
-        'lv_length': S_BASE,
-        'polar': {'nz': NZ, 'nphi': NPHI, 'r': R.round(2).ravel().tolist()},
-        'lobes': lobes,
-        'sdf': {'origin': blo.tolist(), 'h': SDF_H, 'n': n.tolist(), 'q': SDF_Q,
-                'order': 'x plus lent, z plus rapide (C)', 'b64': base64.b64encode(q.tobytes()).decode()},
+        'lv_length': round(float(L_lv), 2), 'lv_cavity_length': round(float(L_cav), 2),
+        'bounds': {'lo': hall.min(0).round(1).tolist(), 'hi': hall.max(0).round(1).tolist(), 'centroid': hall.mean(0).round(2).tolist()},
+        'polar': {'nz': NZ, 'nphi': NPHI, 'lv_endo': a.round(2).ravel().tolist(), 'lv_epi': b.round(2).ravel().tolist(),
+                  'rv_endo': c.round(2).ravel().tolist(), 'rv_epi': d.round(2).ravel().tolist()},
+        'lumens': {'origin': (blo + c0 * SDF_H).tolist(), 'n': (c1 - c0).tolist(), 'h': SDF_H, 'q': SDF_Q,
+                   'order': 'x plus lent, z plus rapide (C)', 'grids': lum, 'volumes': vols, 'centroids': cent},
+        'rings': rings,
     }
     json.dump(out, open(OUT, 'w'))
-    print(OUT, 'grille', n.tolist())
+    print(OUT, 'grille', (c1 - c0).tolist())
 
 
 if __name__ == '__main__':

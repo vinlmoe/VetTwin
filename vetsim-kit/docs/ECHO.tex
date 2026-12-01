@@ -352,99 +352,78 @@ de la coupe de l'étudiant (angle du plan, distance à la cible, raccourcissemen
 Option téléphone : l'orientation du faisceau suit le gyroscope (DeviceOrientation, page en HTTPS), relativement à une
 pose de calibration.
 
-\section{Anatomie segmentée sur scanner (prototype, 01/12/2026)}
-\paragraph{Source.} \og Normal Canine Heart Anatomy \fg{}, Pixelbeaker, Sketchfab, licence CC BY 4.0
-(\url{https://sketchfab.com/3d-models/normal-canine-heart-anatomy-5b4dec17040248948059e998b46f0b86}) : surface
-segmentée sur le scanner d'un chien de grande race (épicarde, oreillettes et auricules, gros vaisseaux, coronaires).
-Surface externe pleine : \emph{les cavités ne sont pas segmentées}. Copie décimée (90\,000 triangles, volume conservé)
-dans \texttt{assets/heart/canine\_heart\_ct.obj.gz}. Autres pistes écartées : le second modèle Pixelbeaker (myocarde et
-volume sanguin séparés) n'a ni licence ni téléchargement ; les suppléments de Tavares et al.\ (J Vet Med Educ,
-doi 10.3138/jvme-2023-0043) sont des PDF 3D au format PRC, sans STL lisible.
+\section{Anatomie segmentée sur scanner (01/12/2026)}
+\paragraph{Source : un cœur humain.} Rodero et al.\ 2021, \emph{Virtual cohort of adult healthy four-chamber heart meshes
+from CT images} (Zenodo, doi 10.5281/zenodo.4590294, CC BY 4.0 ; PLoS Comput Biol 17:e1008851), cœur n\textsuperscript{o}~18 :
+maillage tétraédrique d'un scanner en télédiastole d'un adulte sans cardiopathie, étiqueté (myocarde des quatre cavités,
+parois de l'aorte et du tronc pulmonaire, plans des quatre valves, abouchements veineux). \textbf{Anatomie humaine} :
+aucune segmentation canine ouverte à cavités étiquetées n'a été trouvée. Seule la forme est reprise ; toutes les dimensions
+affichées restent celles du modèle canin. Le fichier source (\SI{154}{Mo}) n'est pas versionné : \texttt{tools/heart\_mesh.py}
+indique comment le télécharger et produit \texttt{web/heart\_mesh.json} (\SI{1,2}{Mo}).
 
-\paragraph{Prétraitement} (\texttt{tools/heart\_mesh.py} $\rightarrow$ \texttt{web/heart\_mesh.json}). Voxélisation à
-\SI{1}{mm} ; axe du massif ventriculaire par la ligne des points les plus profonds de coupes successives ; direction du
-VD par le décalage du centre de la section par rapport à son point le plus profond (le croissant du VD déplace le centre ;
-direction stable entre 20 et \SI{40}{mm} de l'apex) ; plan atrio-ventriculaire à \SI{68}{mm} de l'apex, lu sur les
-coupes grand axe (fin du massif ventriculaire). Sont retirés : les troncs pulmonaires coupés au bord du segment (au-delà
-de \SI{15}{mm} du massif obtenu par ouverture morphologique) et les vaisseaux qui longent les ventricules sans y adhérer
-(au-delà de \SI{12}{mm} de l'enveloppe ventriculaire : aorte descendante, veine cave caudale), car le cœur est réorienté
-dans la scène. Sorties : profil polaire $R(z_n,\varphi)$ de l'enveloppe des ventricules autour de l'axe du VG, et champ
-de distance signée de l'enveloppe (pas \SI{1,5}{mm}, quantifié à \SI{0,25}{mm}).
+Essai précédent, abandonné : « Normal Canine Heart Anatomy » (Pixelbeaker, Sketchfab, CC BY 4.0), surface externe pleine
+d'un cœur de chien. Sans cavités ni septums, il fallait les creuser : oreillettes mal définies, valves et racine aortique
+schématiques. Le maillage reste dans \texttt{assets/heart/} comme référence de forme externe canine.
 
-\paragraph{Couplage au moteur.} Le maillage ne donne que la forme ; toutes les dimensions restent celles du modèle à
-chaque instant.
+\paragraph{Prétraitement.} Voxélisation à \SI{0,75}{mm} ; sang = composantes fermées du complément (VG \SI{88}{mL}, VD
+\SI{112}{mL}, OG \SI{40}{mL}, OD \SI{49}{mL}) et lumière de l'aorte (\SI{15}{mL}, remplissage des anneaux de paroi). Repère :
+axe du VG par l'axe principal de sa cavité, plan de la base par le centre de l'anneau mitral, $e_1$ vers le VD. Les anneaux
+atrio-ventriculaires sont ramenés dans le plan de la base (l'anneau tricuspide n'en est qu'à \SI{1}{mm}). Sorties :
 \begin{itemize}
-\item VG : rayon de l'enveloppe plafonné au cercle du côté libre (médiane des rayons entre 120 et \ang{330} du VD, plus
-8\,\%) ; mis à l'échelle pour que le rayon épicardique équatorial vaille $\mathrm{epiD}/2$ et la longueur
-$\mathrm{epiL}$ ; endocarde à l'épaisseur pariétale du modèle.
-\item VD : excès de l'enveloppe sur ce cercle (croissant, chambre de chasse), mis à l'échelle pour que son épaisseur
-maximale à l'équateur vaille $\mathrm{rvt}$ + paroi.
-\item Base : partagée en lobes par une ligne de partage des eaux sur la profondeur (graines aux maxima de profondeur) :
-OG avec son auricule et les veines pulmonaires (\SI{61}{mL} dans le maillage), OD (\SI{39}{mL}), troncs artériels
-ventraux (aorte, tronc pulmonaire, chambre de chasse : \SI{43}{mL}), vaisseaux éloignés. Chaque lobe a sa propre distance
-signée : le septum interatrial est la paroi des deux oreillettes là où leurs lobes se touchent, au rétrécissement réel
-entre elles, et non plus un plan. Lumière creusée sous la paroi du modèle (placeholders du schéma, proportionnels à la
-taille du cœur). Chaque oreillette est agrandie autour de son anneau de $(V(t)/V_\mathrm{ref})^{1/3}$, au-dessus de la base
-seulement, $V_\mathrm{ref}$ étant le volume moyen simulé chez le chien sain de même poids (le scanner est celui d'un chien
-sain) ; les troncs artériels gardent leur taille. À hauteur des ventricules, la base est repoussée radialement du
-déplacement de la surface ventriculaire voisine.
-\item Jonction atrio-ventriculaire : oreillettes et ventricules ne communiquent que par les orifices. Près de la base,
-les cavités convergent vers leurs anneaux (VG : mitral et aortique ; VD : tricuspide ; oreillettes : leur anneau), en
-entonnoir (hauteurs placeholders), sans toit plat.
-\item Valves, racine aortique, piliers et cordages : paramétriques. Anneau mitral placé dans le toit du VG là où la
-lumière de l'OG est la plus profonde juste au-dessus de la base ; anneau tricuspide sur le croissant du VD, à l'angle où
-la lumière de l'OD est la plus profonde ; racine aortique sur l'axe du lobe artériel (centres du lobe à deux hauteurs),
-accolée à l'anneau mitral.
+\item quatre profils polaires autour de l'axe du VG : endocarde et épicarde du VG (septum compris), face externe de la
+cavité et de la paroi du VD (filtre médian ; les deux niveaux du plan de la base reprennent le troisième) ;
+\item lumières de l'OG, de l'OD et de l'aorte (distance signée, pas \SI{1,5}{mm}) ; la chambre de chasse du VG au-dessus
+du plan de la base appartient à la lumière aortique ;
+\item anneaux mitral, tricuspide et aortique : centre, rayon, axe ; volume des oreillettes et part de leur corps (ouverture
+de \SI{7,5}{mm} : 93\,\% pour l'OG, 88\,\% pour l'OD).
 \end{itemize}
-Orientation : celle du scanner (grand axe à environ \ang{20} de l'horizontale, apex sur la ligne médiane) dépend du
-décubitus, inconnu ; la scène garde l'orientation documentée (\texttt{render.heart}, evidence D). La mise en place vérifie,
-aux instants de plus grand volume, que tout le cœur reste à \SI{4}{mm} de la paroi thoracique, par le plus petit
-déplacement transversal qui y parvient. La graisse médiastinale ventrale n'est plus bornée par des plans : bord du poumon
-en dôme ondulé.
 
-\paragraph{Révision d'après l'image réelle (Visser et al.\ 2019, fig.~1).} Sur l'image réelle, l'OG est une grande cavité
-lisse et arrondie juste derrière l'anneau mitral, et les feuillets sont deux lames courbes inégales. Corrections :
+\paragraph{Couplage au moteur.} À chaque instant :
 \begin{itemize}
-\item Oreillettes lissées par fermeture morphologique (\SI{6}{mm}) : la surface externe est creusée de sillons que la
-lumière n'a pas. Homothétie réglée pour que le corps de la lumière (sans auricule ni veines : 81\,\% du lobe pour l'OG,
-78\,\% pour l'OD, par ouverture de \SI{7,5}{mm}) ait le volume simulé à chaque instant ; la référence au chien sain
-n'est plus nécessaire.
-\item Valves mitrale et tricuspide à deux feuillets inégaux, en lames courbes de longueur fixe : fermées, elles
-descendent vers le ventricule et se redressent dans la zone de coaptation ; ouvertes, elles pivotent de l'angle du
-modèle. Grand feuillet mitral du côté de l'aorte ($1{,}32\times$ la longueur du modèle), petit feuillet ajusté pour
-atteindre la ligne de coaptation. Cusps aortiques fermées en cône de \ang{25} au lieu d'un disque plat. Cordages fins et
-peu échogènes.
-\item Anneaux placés une fois, puis solidaires de la dilatation du VG (plus de saut d'un instant à l'autre).
-\item Coupes de référence passant par les repères réels : 4 cavités par l'apex et les centres des anneaux mitral et
-tricuspide ; chambre de chasse par l'apex et les centres de l'anneau mitral et de la racine aortique. L'ancien plan
-(axe du VG) coupait l'OG à son bord, dans le sinus transverse du péricarde.
-\item Profil des ventricules : filtre médian (sillons coronaires) et contour prolongé dans le dixième basal (sillon
-atrio-ventriculaire). Tissu conjonctif autour de la racine aortique paramétrique ; feuillet péricardique aminci.
+\item VG : rayon endocardique équatorial moyen $= d/2$, paroi équatoriale moyenne $= w$ (le motif d'épaisseur du maillage est
+conservé : septum, paroi libre, apex), longueur de la cavité $l$ et longueur épicardique $l+w$ ;
+\item VD : cavité réelle, qui enveloppe le septum, dilatée radialement (bissection) pour contenir le \emph{volume} simulé
+du VD ; paroi libre = \texttt{rv\_wall}. Le croissant schématique n'est plus utilisé ;
+\item OG, OD : homothétie autour de leur anneau pour que le corps de la lumière ait le volume simulé ; un vestibule
+tronconique raccorde l'anneau du modèle, plus large que celui du maillage, au corps de l'oreillette ;
+\item aorte : lumière réelle avec ses sinus, mise au diamètre du modèle autour de l'anneau aortique ; la racine s'écarte
+de l'anneau mitral jusqu'à lui être accolée ;
+\item septums interventriculaire et interatrial : ceux du maillage ;
+\item valves : paramétriques. Mitrale et tricuspide à deux feuillets inégaux, en lames courbes de longueur fixe
+(fermées : coaptation des pointes vers le ventricule ; ouvertes : pivotées de l'angle du modèle), contenues dans la cavité ;
+cusps aortiques en cône de \ang{25} une fois fermées ; cordages fins et peu échogènes. Près de la base, les cavités
+convergent en entonnoir vers leurs anneaux : oreillettes et ventricules ne communiquent que par les orifices.
 \end{itemize}
-Écarts restants avec l'image réelle : anneau tricuspide circulaire et petit (limité par l'épaisseur du croissant du VD) ;
-septum interatrial peu visible ; l'OG simulée (0,95~mL/kg au maximum) est plus petite que celle du chien de la figure.
+Les rapports du modèle canin diffèrent de ceux du cœur humain : l'OG simulée vaut 0,69 à 0,87 fois celle du maillage à
+l'échelle (chien sain de \SI{30}{kg}), la cavité du VD 0,27 à 0,67 fois. Ce sont les volumes du modèle qui font foi.
 
-\paragraph{Contrôle des chevauchements au cours du cycle.} Sur 24 instants (\SI{2}{s}), grille de \SI{2}{mm} dans la
-boîte du cœur : volume de la base pénétrant les ventricules, volume du cœur hors du thorax, interstices entre base et
-ventricules, continuité sang--valve--sang aux anneaux mitral et tricuspide.
+\paragraph{Coupes de référence.} Elles passent par les repères du maillage : 4 cavités par l'apex et les centres des anneaux
+mitral et tricuspide ; chambre de chasse par l'apex et les centres de l'anneau mitral et de la racine aortique. Orientation
+du cœur dans le thorax : inchangée (\texttt{render.heart}, evidence D). La mise en place vérifie, aux instants de plus grand
+volume, que tout le cœur reste à \SI{4}{mm} de la paroi thoracique.
+
+\paragraph{Comparaison avec l'image réelle} (Visser et al.\ 2019, fig.~1). La coupe 4 cavités montre désormais les quatre
+cavités, les deux septums, l'OG arrondie derrière l'anneau mitral et des feuillets en lames courbes. Écarts restants :
+l'OG simulée (0,95~mL/kg au maximum) est plus petite que celle du chien de la figure ; pas de tronc pulmonaire ni de veines
+(tronqués dans la source) ; forme humaine (cœur plus allongé, VD plus large que chez le chien).
+
+\paragraph{Contrôle au cours du cycle.} Sur 24 instants (\SI{2}{s}), grille de \SI{2}{mm} dans la boîte du cœur : volume de
+la base pénétrant les ventricules, volume du cœur hors du thorax, vides au-dessus de l'anneau mitral (144 points dans
+l'anneau), continuité sang--valve--sang aux anneaux mitral et tricuspide.
 \begin{center}\small
 \begin{tabular}{lcccc}
 \toprule
-Cas & Chevauchement (\si{cm^3}) & Hors thorax (\si{cm^3}) & Interstices (\%) & Agrandissement de l'OG \\
+Cas & Chevauchement (\si{cm^3}) & Hors thorax (\si{cm^3}) & Vides (\%) & Échelle de l'OG \\
 \midrule
-Sain, \SI{5}{kg} & 0 & 0 & 5,6 & 0,76--0,95 \\
-Sain, \SI{30}{kg} & 0 & 0 & 2,8 & 0,81--0,98 \\
-Sain, \SI{60}{kg} & 0 & 0 & 2,1 & 0,84--0,98 \\
-MMVD stade C, \SI{30}{kg} & 0 & 0 & 2,1 & 0,99--1,36 \\
+Sain, \SI{5}{kg} & 0 & 0 & 0 & 0,63--0,83 \\
+Sain, \SI{30}{kg} & 0 & 0 & 0 & 0,69--0,87 \\
+Sain, \SI{60}{kg} & 0 & 0 & 0 & 0,72--0,87 \\
+MMVD stade C, \SI{30}{kg} & 0 & 0 & 0 & 0,88--1,21 \\
 \bottomrule
 \end{tabular}
 \end{center}
-Les interstices sont au sillon coronaire (graisse). Aux anneaux mitral et tricuspide, sang de part et d'autre à tous les
-instants et pour tous les cas.
-
-\paragraph{Limites.} Cavités construites, non segmentées (evidence D pour leur forme) ; un seul cœur, de grande race,
-mis à l'échelle pour tous les poids ; coupes chambre de chasse et apicale encore marquées par la racine aortique et les
-feuillets paramétriques ; en MMVD, le déplacement imposé par le thorax fait perdre la fenêtre apicale.
+Non revérifié après ce changement : Doppler couleur et spectral (les régions de sang gardent leurs étiquettes), mesures
+aux calipers comparées aux valeurs du modèle.
 
 \section{Suite}
 \begin{itemize}
