@@ -352,20 +352,67 @@ de la coupe de l'étudiant (angle du plan, distance à la cible, raccourcissemen
 Option téléphone : l'orientation du faisceau suit le gyroscope (DeviceOrientation, page en HTTPS), relativement à une
 pose de calibration.
 
-\section{Anatomie segmentée sur scanner : état de la recherche}
-Ressources canines repérées (sites non joignables depuis l'environnement de développement : contenus et licences
-\emph{non vérifiés}) :
+\section{Anatomie segmentée sur scanner (prototype, 01/12/2026)}
+\paragraph{Source.} \og Normal Canine Heart Anatomy \fg{}, Pixelbeaker, Sketchfab, licence CC BY 4.0
+(\url{https://sketchfab.com/3d-models/normal-canine-heart-anatomy-5b4dec17040248948059e998b46f0b86}) : surface
+segmentée sur le scanner d'un chien de grande race (épicarde, oreillettes et auricules, gros vaisseaux, coronaires).
+Surface externe pleine : \emph{les cavités ne sont pas segmentées}. Copie décimée (90\,000 triangles, volume conservé)
+dans \texttt{assets/heart/canine\_heart\_ct.obj.gz}. Autres pistes écartées : le second modèle Pixelbeaker (myocarde et
+volume sanguin séparés) n'a ni licence ni téléchargement ; les suppléments de Tavares et al.\ (J Vet Med Educ,
+doi 10.3138/jvme-2023-0043) sont des PDF 3D au format PRC, sans STL lisible.
+
+\paragraph{Prétraitement} (\texttt{tools/heart\_mesh.py} $\rightarrow$ \texttt{web/heart\_mesh.json}). Voxélisation à
+\SI{1}{mm} ; axe du massif ventriculaire par la ligne des points les plus profonds de coupes successives ; direction du
+VD par le décalage du centre de la section par rapport à son point le plus profond (le croissant du VD déplace le centre ;
+direction stable entre 20 et \SI{40}{mm} de l'apex) ; plan atrio-ventriculaire à \SI{68}{mm} de l'apex, lu sur les
+coupes grand axe (fin du massif ventriculaire). Sont retirés : les troncs pulmonaires coupés au bord du segment (au-delà
+de \SI{15}{mm} du massif obtenu par ouverture morphologique) et les vaisseaux qui longent les ventricules sans y adhérer
+(au-delà de \SI{12}{mm} de l'enveloppe ventriculaire : aorte descendante, veine cave caudale), car le cœur est réorienté
+dans la scène. Sorties : profil polaire $R(z_n,\varphi)$ de l'enveloppe des ventricules autour de l'axe du VG, et champ
+de distance signée de l'enveloppe (pas \SI{1,5}{mm}, quantifié à \SI{0,25}{mm}).
+
+\paragraph{Couplage au moteur.} Le maillage ne donne que la forme ; toutes les dimensions restent celles du modèle à
+chaque instant.
 \begin{itemize}
-\item atlas DT-IRM ex vivo de 8 cœurs canins normaux (Helm et al., Johns Hopkins, CardioVascular Research Grid,
-format MATLAB ; probablement ventricules seuls) --- piste la plus prometteuse ;
-\item modèles Sketchfab issus d'angioscanners canins (communication interatriale, canal artériel persistant) ;
-\item Mendeley Data (Fries et al.\ 2019, 6 chiens sains, angioscanner, IRM et échographie ; probablement des mesures) ;
-\item IMAIOS vet-Anatomy : propriétaire, inutilisable dans un logiciel redistribué.
+\item VG : rayon de l'enveloppe plafonné au cercle du côté libre (médiane des rayons entre 120 et \ang{330} du VD, plus
+8\,\%) ; mis à l'échelle pour que le rayon épicardique équatorial vaille $\mathrm{epiD}/2$ et la longueur
+$\mathrm{epiL}$ ; endocarde à l'épaisseur pariétale du modèle.
+\item VD : excès de l'enveloppe sur ce cercle (croissant, chambre de chasse), mis à l'échelle pour que son épaisseur
+maximale à l'équateur vaille $\mathrm{rvt}$ + paroi.
+\item Oreillettes, auricules, gros vaisseaux : lumière creusée sous la paroi du modèle ; chaque côté (OG et veines
+pulmonaires ; OD et veines caves) est agrandi autour de son anneau de $(V(t)/V_\mathrm{ref})^{1/3}$, au-dessus de la base
+seulement, $V_\mathrm{ref}$ étant le volume moyen simulé chez le chien sain de même poids (le scanner est celui d'un chien
+sain). À hauteur des ventricules, la base est repoussée radialement du déplacement de la surface ventriculaire voisine.
+\item Valves, racine aortique, piliers et cordages : paramétriques, comme avant ; l'anneau tricuspide est placé sur le
+croissant du VD, à l'angle où la lumière de l'OD est la plus profonde.
 \end{itemize}
-Aucun jeu ouvert de segmentation cardiaque canine en scanner n'a été trouvé. Repli : segmentations humaines
-(MM-WHS) remises à l'échelle, ou segmentation d'un angioscanner canin du service d'imagerie de l'école.
-{\sloppy Pour vérifier ces pistes, autoriser dans le réseau de l'environnement : cvrgrid.org, sketchfab.com, zenodo.org,
-data.mendeley.com, morphosource.org, 3d.nih.gov, vhlab.umn.edu.\par}
+Orientation : celle du scanner (grand axe à environ \ang{20} de l'horizontale, apex sur la ligne médiane) dépend du
+décubitus, inconnu ; la scène garde l'orientation documentée (\texttt{render.heart}, evidence D). La mise en place vérifie,
+aux instants de plus grand volume, que tout le cœur reste à \SI{4}{mm} de la paroi thoracique, par le plus petit
+déplacement transversal qui y parvient. La graisse médiastinale ventrale n'est plus bornée par des plans : bord du poumon
+en dôme ondulé.
+
+\paragraph{Contrôle des chevauchements au cours du cycle.} Sur 24 instants (\SI{2}{s}), grille de \SI{2}{mm} dans la
+boîte du cœur : volume de la base pénétrant les ventricules, volume du cœur hors du thorax, interstices entre base et
+ventricules, continuité sang--valve--sang aux anneaux mitral et tricuspide.
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+Cas & Chevauchement (\si{cm^3}) & Hors thorax (\si{cm^3}) & Interstices (\%) & Agrandissement de l'OG \\
+\midrule
+Sain, \SI{5}{kg} & 0 & 0 & 6,3 & 0,86--1,13 \\
+Sain, \SI{30}{kg} & 0 & 0 & 4,2 & 0,89--1,11 \\
+Sain, \SI{60}{kg} & 0 & 0 & 3,5 & 0,90--1,09 \\
+MMVD stade C, \SI{30}{kg} & 0 & 0,5 & 2,8 & 1,12--1,55 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Les interstices sont au sillon coronaire (graisse). En MMVD stade C, aucune position ne fait tenir le cœur dilaté dans le
+thorax schématique : la paroi l'emporte au rendu sur \SI{0,5}{cm^3}.
+
+\paragraph{Limites.} Cavités construites, non segmentées (evidence D pour leur forme) ; un seul cœur, de grande race,
+mis à l'échelle pour tous les poids ; coupes chambre de chasse et apicale encore marquées par la racine aortique et les
+feuillets paramétriques ; en MMVD, le déplacement imposé par le thorax fait perdre la fenêtre apicale.
 
 \section{Suite}
 \begin{itemize}
@@ -374,7 +421,8 @@ indice RPAD, encoche mésosystolique (ligne de transmission pulmonaire avec réf
 consensus ACVIM 2020.
 \item \textbf{Valves} : résistance propre des valves sigmoïdes, pour que le gradient VD--AP du chien sain tombe vers
 les quelques mmHg publiés.
-\item \textbf{Plus tard} : maillage segmenté déformé pour respecter les volumes du modèle ; sonde imprimée en 3D
-(centrale inertielle et suivi par marqueur).
+\item \textbf{Anatomie} : aligner racine aortique et valves sur le maillage ; thorax segmenté (côtes, poumons) au lieu
+de l'ellipse ; cœur à cavités segmentées si une source ouverte apparaît.
+\item \textbf{Plus tard} : sonde imprimée en 3D (centrale inertielle et suivi par marqueur).
 \end{itemize}
 \end{document}
