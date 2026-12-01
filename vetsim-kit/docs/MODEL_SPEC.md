@@ -6,7 +6,7 @@ Unités : pression mmHg, volume mL, temps s, débit mL/s (L/min en sortie), conc
 `modules/healthy_dog.json` donne chaque paramètre comme expression de `s`. Allométrie : débits en `s^0.75`, résistances en `s^-0.75`, FC et VO2 par kg en `s^-0.25`, élastances en `1/s`, volumes en `s`. Variabilité interindividuelle : multiplicateur lognormal de moyenne 1.
 
 ## 2. Hémodynamique (`physio.simulate_hemo`)
-6 compartiments : VG, VD, aorte, veines systémiques, artère pulmonaire, veine pulmonaire/OG. États = volumes `V = [lv, rv, ao, sv, pa, pv]` et débits antérogrades aortique `qa` et pulmonaire `qp` (mL/s, états inertiels, 24/11/2026).
+6 compartiments : VG, VD, aorte, veines systémiques, artère pulmonaire, veine pulmonaire/OG. États = volumes `V = [lv, rv, ao, sv, pa, pv]` et débits antérogrades aortique `qa` et pulmonaire `qp` (mL/s, états inertiels, 24/11/2026). Depuis le 01/12/2026, deux états de plus : débits antérogrades mitral `qm` et tricuspide `qt`, même loi inertielle (`l_mi`, `l_tr`) ; ces inertances valent 0 dans le module (remplissage algébrique d'origine), leur activation attend une décision (docs/PROVENANCE.md).
 - Cycle `T = 60/hr`, `ts = ts_coef·√T` (`ts_coef` = 0,325 depuis le 17/11/2026), `tr = 0.4·ts`. Activation `e(t)` : demi-cosinus montant sur `[0, ts)`, descendant sur `[ts, ts+tr)`, 0 ensuite.
 - Pression ventriculaire : `P = e·ees·(V−v0) + (1−e)·a·(exp(clip(b(V−v0), −20, 8)) − 1)`.
 - Compartiments vasculaires : `P = (V−v0)/C`.

@@ -52,7 +52,7 @@ def _leak(dp, area, eps=0.3):
     return (1 - s) * ORIFICE_K * area * dp / np.sqrt(np.sqrt(dp * dp + ORIFICE_DELTA ** 2))
 
 
-def _valve_flows(P, qa, qp, p):
+def _valve_flows(P, qa, qp, qm, qt, p):
     """Débits pour des pressions données (P['ao'] et P['pa'] proximales = compliance + z·q) et les
     débits inertiels qa et qp (miroir de hemo::valve_flows)."""
     rf = p['r_valve']
@@ -63,14 +63,18 @@ def _valve_flows(P, qa, qp, p):
     p_cp = P['pa'] - p['z_pa'] * qp
     dp_pu = P['rv'] - P['pa']
     qpf, dqp = _aortic_forward(dp_pu, qp, rf, p['l_pa'])
+    # remplissage inertiel (miroir de hemo::valve_flows) : l_mi = 0 ou l_tr = 0 → débit algébrique
+    dp_mi, dp_tr = P['pv'] - P['lv'], P['sv'] - P['rv']
+    qmf, dqm = _aortic_forward(dp_mi, qm, rf, p['l_mi'])
+    qtf, dqt = _aortic_forward(dp_tr, qt, rf, p['l_tr'])
     Q = dict(
-        mi=_valve(P['pv'] - P['lv'], rf, p['a_mr'] * gs),
+        mi=qmf + _leak(dp_mi, p['a_mr'] * gs),
         ao=qf + _leak(dp_ao, p['a_ar'] * gs),
-        tr=_valve(P['sv'] - P['rv'], rf, p['a_tr'] * gs),
+        tr=qtf + _leak(dp_tr, p['a_tr'] * gs),
         pu=qpf + _leak(dp_pu, p['a_pr'] * gs),
         sys=(p_c - P['sv']) / (p['r_sys'] - p['z_ao']),
         pul=(p_cp - P['pv']) / (p['r_pul'] - p['z_pa']))
-    return Q, dqa, dqp
+    return Q, dqa, dqp, dqm, dqt
 
 
 def _atrial_act(t, T, p, pr=None):
@@ -92,7 +96,7 @@ def mech_offset(p, wide):
 
 
 def _flows(V, t, p, T, ts, tr, pr=None):
-    lv, rv, ao, sv, pa, pv, qa, qp = V
+    lv, rv, ao, sv, pa, pv, qa, qp, qm, qt = V
     e = _act(t, T, ts, tr, p['act_gamma'])
     ea = _atrial_act(t, T, p, pr)
     # oreillettes contractiles : élastance active proportionnelle à la pression passive
@@ -102,8 +106,8 @@ def _flows(V, t, p, T, ts, tr, pr=None):
         rv=_vent_p(rv, e, p['ees_rv'], p['v0_rv'], p['a_rv'], p['b_rv']),
         ao=(ao - p['v0_ao']) / p['c_ao'] + p['z_ao'] * qa, sv=(1 + p['k_ra'] * ea) * (sv - p['v0_sv']) / (p['c_sv'] * p['ven_cap']),
         pa=(pa - p['v0_pa']) / p['c_pa'] + p['z_pa'] * qp, pv=(1 + p['k_la'] * ea) * (pv - p['v0_pv']) / p['c_pv'])
-    Q, dqa, dqp = _valve_flows(P, qa, qp, p)
-    return P, Q, e, (dqa, dqp)
+    Q, dqa, dqp, dqm, dqt = _valve_flows(P, qa, qp, qm, qt, p)
+    return P, Q, e, (dqa, dqp, dqm, dqt)
 
 
 def _initial_volumes(p):
@@ -115,7 +119,7 @@ def _initial_volumes(p):
     sv = p['v0_sv'] + p['c_sv'] * 4.0 + (p['bvf'] - 1.0) * vtot + p['vol_shift']
     pa = p['v0_pa'] + p['c_pa'] * 14.0
     pv = p['v0_pv'] + p['c_pv'] * 6.0
-    return np.array([lv, rv, ao, sv, pa, pv, 0.0, 0.0])
+    return np.array([lv, rv, ao, sv, pa, pv, 0.0, 0.0, 0.0, 0.0])
 
 
 def _edp_at(t, plv, tb):
@@ -162,9 +166,9 @@ def _simulate_hemo_once(p, n_beats, dt, pr):
     V0 = _initial_volumes(p)
 
     def rhs(t, V):
-        _, Q, _, (dqa, dqp) = _flows(V, t, p, T, ts, tr, pr)
+        _, Q, _, (dqa, dqp, dqm, dqt) = _flows(V, t, p, T, ts, tr, pr)
         return [Q['mi'] - Q['ao'], Q['tr'] - Q['pu'], Q['ao'] - Q['sys'],
-                Q['sys'] - Q['tr'], Q['pu'] - Q['pul'], Q['pul'] - Q['mi'], dqa, dqp]
+                Q['sys'] - Q['tr'], Q['pu'] - Q['pul'], Q['pul'] - Q['mi'], dqa, dqp, dqm, dqt]
 
     t_end = n_beats * T
     t_eval = np.arange(t_end - 2 * T, t_end, dt)
@@ -619,16 +623,18 @@ def _activations(t, beats, atr, p):
 
 
 def _flows_beats(V, t, p, beats, atr):
-    lv, rv, ao, sv, pa, pv, qa, qp = V
+    lv, rv, ao, sv, pa, pv, qa, qp, qm, qt = V
     e, e_act, ea = _activations(t, beats, atr, p)
     P = dict(
         lv=_vent_p(lv, e, p['ees_lv'], p['v0_lv'], p['a_lv'], p['b_lv'], e_act),
         rv=_vent_p(rv, e, p['ees_rv'], p['v0_rv'], p['a_rv'], p['b_rv'], e_act),
         ao=(ao - p['v0_ao']) / p['c_ao'] + p['z_ao'] * qa, sv=(1 + p['k_ra'] * ea) * (sv - p['v0_sv']) / (p['c_sv'] * p['ven_cap']),
         pa=(pa - p['v0_pa']) / p['c_pa'] + p['z_pa'] * qp, pv=(1 + p['k_la'] * ea) * (pv - p['v0_pv']) / p['c_pv'])
-    Q, dqa, dqp = _valve_flows(P, qa, qp, p)
+    Q, dqa, dqp, dqm, dqt = _valve_flows(P, qa, qp, qm, qt, p)
     Q['_dqa'] = dqa
     Q['_dqp'] = dqp
+    Q['_dqm'] = dqm
+    Q['_dqt'] = dqt
     return P, Q, e, ea
 
 
@@ -642,14 +648,14 @@ def simulate_hemo_beats(p, cond, t_end, warm, period0, dt=0.002):
     def rhs(t, V):
         _, Q, _, _ = _flows_beats(V, t, p, beats, atr)
         return [Q['mi'] - Q['ao'], Q['tr'] - Q['pu'], Q['ao'] - Q['sys'],
-                Q['sys'] - Q['tr'], Q['pu'] - Q['pul'], Q['pul'] - Q['mi'], Q['_dqa'], Q['_dqp']]
+                Q['sys'] - Q['tr'], Q['pu'] - Q['pul'], Q['pul'] - Q['mi'], Q['_dqa'], Q['_dqp'], Q['_dqm'], Q['_dqt']]
 
     t_eval = np.arange(warm, t_end, dt)
     sol = solve_ivp(rhs, (0, t_end), V0, method='LSODA', t_eval=t_eval, rtol=1e-6, atol=1e-6, max_step=0.004)
     V, t = sol.y, sol.t
     rows = [_flows_beats(V[:, j], t[j], p, beats, atr) for j in range(len(t))]
     P = {k: np.array([r[0][k] for r in rows]) for k in rows[0][0]}
-    Q = {k: np.array([r[1][k] for r in rows]) for k in rows[0][1] if k not in ('_dqa', '_dqp')}
+    Q = {k: np.array([r[1][k] for r in rows]) for k in rows[0][1] if k not in ('_dqa', '_dqp', '_dqm', '_dqt')}
     ea = np.array([r[3] for r in rows])
     # battements complets dans la fenêtre
     starts = [b[0] for b in beats if b[0] >= warm]

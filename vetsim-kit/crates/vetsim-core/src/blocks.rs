@@ -134,6 +134,8 @@ pub fn blocks_of(name: &str) -> &'static [Block] {
         | "sympathetic" => &[Autonomic],
         "ees_lv" | "v0_lv" | "a_lv" | "b_lv" => &[LeftHeart],
         "ees_rv" | "v0_rv" | "a_rv" | "b_rv" => &[RightHeart],
+        "l_mi" => &[LeftHeart],
+        "l_tr" => &[RightHeart],
         "r_valve" | "a_mr" | "a_ar" | "a_tr" | "a_pr" | "mr_k" | "mr_vref" | "mr_amax" => &[Valves],
         "c_ao" | "c_sv" | "ven_cap" | "v0_ao" | "v0_sv" | "r_sys" | "l_ao" | "z_ao" => {
             &[SystemicCirculation]

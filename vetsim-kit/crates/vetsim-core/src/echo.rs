@@ -68,6 +68,8 @@ pub struct EchoConfig {
     pub vref_ml_per_kg: f64,
     pub shape_ratio_ref: f64,
     pub long_exponent: f64,
+    /// Torsion systolique maximale du VG (apex par rapport à la base, degrés).
+    pub twist_peak_deg: f64,
     pub ivsd: Allometry,
     pub lvwd: Allometry,
     pub ao: Allometry,
@@ -205,6 +207,7 @@ impl EchoConfig {
             vref_ml_per_kg: r.num(&["lv", "vref_ml_per_kg"], true),
             shape_ratio_ref: r.num(&["lv", "shape_ratio_ref"], true),
             long_exponent: r.num(&["lv", "long_exponent"], false),
+            twist_peak_deg: r.num(&["lv", "twist_peak_deg"], false),
             ivsd: r.allo(&["wall", "ivsd"]),
             lvwd: r.allo(&["wall", "lvwd"]),
             ao: r.allo(&["aorta", "ao"]),
@@ -434,6 +437,8 @@ pub struct EchoSeries {
     /// Écartement des feuillets mitraux et tricuspides (affichage), dans [0, 1].
     pub mi_leaflet: Vec<f64>,
     pub tr_leaflet: Vec<f64>,
+    /// Torsion du VG (rotation de l'apex par rapport à la base, degrés ; antihoraire vu de l'apex).
+    pub lv_twist: Vec<f64>,
 }
 
 /// Dimensions constantes du patient (cm).
@@ -489,6 +494,20 @@ pub fn leaflet_motion(q: &[f64], exponent: f64, transit_s: f64, dt: f64) -> Vec<
         .collect()
 }
 
+/// Torsion du VG au cours du temps : nulle au plus grand volume de la fenêtre, maximale (`peak_deg`)
+/// au plus petit, proportionnelle entre les deux à la fraction du volume éjecté.
+pub fn lv_twist(v_lv: &[f64], peak_deg: f64) -> Vec<f64> {
+    let (lo, hi) = v_lv
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+    if hi <= lo {
+        return vec![0.0; v_lv.len()];
+    }
+    v_lv.iter()
+        .map(|&v| peak_deg * (hi - v) / (hi - lo))
+        .collect()
+}
+
 /// Géométrie du patient au cours du temps.
 pub fn echo_series(cfg: &EchoConfig, p: &Params, i: &EchoInputs) -> (EchoStatic, EchoSeries) {
     let rf = cfg.lv_reference(p.bw);
@@ -528,6 +547,7 @@ pub fn echo_series(cfg: &EchoConfig, p: &Params, i: &EchoInputs) -> (EchoStatic,
     let (ex, tr) = (cfg.leaflet_flow_exponent, 1e-3 * cfg.leaflet_transit_ms);
     s.mi_leaflet = leaflet_motion(i.q_mi, ex, tr, i.dt);
     s.tr_leaflet = leaflet_motion(i.q_tr, ex, tr, i.dt);
+    s.lv_twist = lv_twist(i.v_lv, cfg.twist_peak_deg);
     (st, s)
 }
 
@@ -978,6 +998,16 @@ mod tests {
         assert!(leaflet_motion(&[0.0; 8], 0.5, 0.045, dt)
             .iter()
             .all(|&x| x == 0.0));
+    }
+
+    #[test]
+    fn twist_follows_ejection() {
+        let v = [100.0, 90.0, 60.0, 40.0, 70.0, 100.0];
+        let t = lv_twist(&v, 9.0);
+        assert_eq!(t[0], 0.0);
+        assert!((t[3] - 9.0).abs() < 1e-12 && (t[2] - 6.0).abs() < 1e-12);
+        assert!(t.iter().all(|&x| (0.0..=9.0).contains(&x)));
+        assert!(lv_twist(&[50.0; 4], 9.0).iter().all(|&x| x == 0.0));
     }
 
     #[test]
