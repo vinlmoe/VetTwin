@@ -407,6 +407,27 @@ cavités, les deux septums, l'OG arrondie derrière l'anneau mitral et des feuil
 l'OG simulée (0,95~mL/kg au maximum) est plus petite que celle du chien de la figure ; pas de tronc pulmonaire ni de veines
 (tronqués dans la source) ; forme humaine (cœur plus allongé, VD plus large que chez le chien).
 
+\paragraph{Mouvement (01/12/2026).} Mesuré sur un battement du chien sain de \SI{30}{kg} : variation des contours image par
+image (60 images/s) dans la coupe 4 cavités, sans saut ; quatre défauts corrigés.
+\begin{itemize}
+\item \emph{Base trop mobile.} L'échelle radiale était la même de la base à l'apex : la racine aortique glissait de
+\SI{0,75}{cm} vers l'axe en systole. La base, tenue par le squelette fibreux, ne garde désormais que 35\,\% de l'excursion
+radiale (placeholder) ; l'amplitude croît jusqu'au tiers de la longueur. Le diamètre mesuré à l'équateur reste celui du
+modèle.
+\item \emph{VD et anneau tricuspide.} Même loi pour la cavité du VD (bissection sur le volume simulé). Le rayon de l'anneau
+tricuspide variait d'un facteur 2,4 ; il est constant, fixé à l'instant du plus petit VD.
+\item \emph{Texture.} Le speckle de la paroi du VD, des oreillettes et de l'aorte restait fixe pendant que la paroi le
+traversait ; il est attaché au tissu (coordonnées normalisées pour le VD, coordonnées du maillage pour la base), comme
+celui du VG.
+\item \emph{Valves.} Le moteur ouvre une valve en entier dès 25\,\% du débit maximal, en un pas de temps : à l'image, la
+mitrale claquait et restait grande ouverte toute la diastole. À l'affichage, l'écartement des feuillets mitraux et
+tricuspides suit $\sqrt{Q/Q_\mathrm{max}}$, lissé sur \SI{60}{ms} : écart des pointes mitrales \SI{1,86}{cm} à l'onde E,
+\SI{0,93}{cm} en diastasis, \SI{1,57}{cm} à l'onde A. Affichage seulement (evidence D) : les vitesses Doppler gardent
+l'aire calculée par le moteur ; une loi d'ouverture commune serait à porter dans le moteur.
+\end{itemize}
+Restent : pas de torsion ni de rotation ; le VD simulé se vide à 72\,\% (86 → \SI{24}{mL}), d'où une cavité presque
+virtuelle en télésystole ; l'onde E du modèle atteint son maximum en un pas de temps (pas de phase d'accélération).
+
 \paragraph{Contrôle au cours du cycle.} Sur 24 instants (\SI{2}{s}), grille de \SI{2}{mm} dans la boîte du cœur : volume de
 la base pénétrant les ventricules, volume du cœur hors du thorax, vides au-dessus de l'anneau mitral (144 points dans
 l'anneau), continuité sang--valve--sang aux anneaux mitral et tricuspide.
