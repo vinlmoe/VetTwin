@@ -43,6 +43,8 @@ SDF_Q = 0.25      # mm : quantification (int8)
 NZ, NPHI = 41, 72
 CORE_R = 5        # voxels : rayon de l'ouverture (troncs de moins de ~1 cm de diamètre)
 STUB_MM = 15.0    # mm : longueur de vaisseau conservée au-delà du massif
+CLOSE_MM = 6.0    # mm : rayon de la fermeture qui lisse les oreillettes
+BODY_MM = 7.5     # mm : rayon de l'ouverture qui isole le corps des oreillettes
 HUG_MM = 12.0     # mm : distance à l'enveloppe ventriculaire en deçà de laquelle une structure adhère au cœur
 
 
@@ -175,6 +177,15 @@ def main():
     first = np.argmax(out, axis=-1)
     R = r[first].astype(float)
     R[first == 0] = 0.0
+    # sillons étroits (coronaires, sillon interventriculaire) : le rayon sort trop tôt sur une ou deux
+    # cases ; filtre médian (3 niveaux × 5 angles, périodique en angle)
+    Rw = np.concatenate([R[:, -2:], R, R[:, :2]], 1)
+    R = ndi.median_filter(Rw, size=(3, 5), mode='nearest')[:, 2:-2]
+    # sillon atrio-ventriculaire : dans le dixième basal, l'enveloppe se creuse et le croissant du VD
+    # disparaît par endroits ; le massif ventriculaire y prolonge son contour à 10 % de la longueur
+    # (les anneaux valvulaires s'appuient sur un toit complet)
+    i0 = int(round(0.1 * (NZ - 1)))
+    R[:i0] = R[i0]
     print('rayon équatorial moyen (zn 0,3–0,6) :', R[int(0.3 * NZ):int(0.6 * NZ)].mean().round(1), 'mm')
 
     # Vaisseaux qui longent les ventricules sans y adhérer (aorte descendante, veine cave caudale,
@@ -236,6 +247,29 @@ def main():
     ac = HX[(lab == 4) & (HX[..., 2] > -8) & (HX[..., 2] < -2)].mean(0)
     af = HX[(lab == 4) & (HX[..., 2] > -25) & (HX[..., 2] < -15)].mean(0)
     adir = (af - ac) / np.linalg.norm(af - ac)
+    # Oreillettes lissées : la surface externe est creusée de sillons (entre corps, auricule et veines)
+    # que la lumière réelle n'a pas ; fermeture morphologique de chaque oreillette (rayon CLOSE_MM),
+    # sans empiéter sur les ventricules ni sur les autres lobes. Le corps (ouverture de rayon BODY_MM,
+    # sans auricule ni veines) donne la part du volume mesurée en échographie.
+    def ball(r_mm):
+        r = int(round(r_mm / SDF_H))
+        return np.linalg.norm(np.mgrid[-r:r + 1, -r:r + 1, -r:r + 1], axis=0) <= r
+    atria, vols = {}, {}
+    for k, nm in ((1, 'la'), (2, 'ra')):
+        pad = int(round(CLOSE_MM / SDF_H)) + 1
+        mk0 = np.pad(lab == k, pad)
+        closed = ndi.binary_closing(mk0, structure=ball(CLOSE_MM))[pad:-pad, pad:-pad, pad:-pad]
+        closed &= ~vent & ~((lab > 0) & (lab != k))
+        if k == 2:
+            closed &= ~atria['la']
+        atria[nm] = closed
+        body = ndi.binary_opening(closed, structure=ball(BODY_MM))
+        dl = (ndi.distance_transform_edt(closed)) * SDF_H
+        vols[nm] = {'body_fraction': round(float(body.sum() / closed.sum()), 4),
+                    'erosion_mm': [0.5 * i for i in range(13)],
+                    'volume_mm3': [round(float((dl > 0.5 * i).sum() * SDF_H ** 3), 1) for i in range(13)]}
+        print(f'{nm} lissée : {closed.sum() * SDF_H ** 3 / 1000:.1f} mL, part du corps {vols[nm]["body_fraction"]:.2f}')
+    base = base | atria['la'] | atria['ra']
     # distances signées par lobe (OG, OD, autres = vaisseaux et troncs), recadrées sur la base
     bi = np.argwhere(base)
     c0 = np.maximum(bi.min(0) - 3, 0)
@@ -246,7 +280,8 @@ def main():
         d = (ndi.distance_transform_edt(~mm) - ndi.distance_transform_edt(mm)) * SDF_H
         return base64.b64encode(np.clip(np.round(d / SDF_Q), -127, 127).astype(np.int8).tobytes()).decode()
     lobes = {'origin': (blo + c0 * SDF_H).tolist(), 'n': (c1 - c0).tolist(), 'h': SDF_H, 'q': SDF_Q,
-             'la': lobe_sdf(lab == 1), 'ra': lobe_sdf(lab == 2), 'other': lobe_sdf((lab == 3) | (lab == 4)),
+             'la': lobe_sdf(atria['la']), 'ra': lobe_sdf(atria['ra']), 'other': lobe_sdf((lab == 3) | (lab == 4)),
+             'volumes': vols,
              'artery': {'c': ac.round(2).tolist(), 'dir': adir.round(4).tolist()}}
     out = {
         'source': 'Normal Canine Heart Anatomy, Pixelbeaker (Sketchfab, CC BY 4.0), scanner d\'un chien de grande race ; prétraité par tools/heart_mesh.py',
