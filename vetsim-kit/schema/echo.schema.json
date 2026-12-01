@@ -40,7 +40,8 @@
     "calibre_sur",
     "vref_ml_per_kg",
     "shape_ratio_ref",
-    "long_exponent"
+    "long_exponent",
+    "twist_peak_deg"
    ],
    "properties": {
     "source": {
@@ -72,6 +73,11 @@
      "type": "number",
      "minimum": 0,
      "exclusiveMaximum": 0.3333334
+    },
+    "twist_peak_deg": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 40
     }
    }
   },

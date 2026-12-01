@@ -1288,6 +1288,7 @@ impl Engine {
                     "mi_open": f32s(&s.mi_open), "ao_open": f32s(&s.ao_open),
                     "tr_open": f32s(&s.tr_open), "pu_open": f32s(&s.pu_open),
                     "mi_leaflet": f32s(&s.mi_leaflet), "tr_leaflet": f32s(&s.tr_leaflet),
+                    "lv_twist": f32s(&s.lv_twist),
                 },
                 "truth": {
                     "n_beats": tr.n_beats, "lvidd": tr.lvidd, "lvids": tr.lvids, "fs": tr.fs,

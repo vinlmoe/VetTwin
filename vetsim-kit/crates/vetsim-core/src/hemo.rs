@@ -129,6 +129,10 @@ pub struct Flows {
     pub dqa: f64,
     /// Dérivée du débit antérograde pulmonaire (mL/s²), état inertiel.
     pub dqp: f64,
+    /// Dérivée du débit antérograde mitral (mL/s²), état inertiel.
+    pub dqm: f64,
+    /// Dérivée du débit antérograde tricuspide (mL/s²), état inertiel.
+    pub dqt: f64,
 }
 
 /// Rythme : période et durées de systole et de relaxation.
@@ -207,8 +211,8 @@ pub fn leak_scale(p: &Params) -> f64 {
 /// Oreillettes contractiles : élastance active proportionnelle à la pression passive des
 /// compartiments `pv` (OG + veines pulmonaires) et `sv` (OD + veines systémiques),
 /// `P = (1 + k·e_a(t))·P_passive` ; `k = 0` : oreillettes passives (modèle d'origine).
-pub fn flows(v: &[f64; 8], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flows, f64) {
-    let [lv, rv, ao, sv, pa, pv, qa, qp] = *v;
+pub fn flows(v: &[f64; 10], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flows, f64) {
+    let [lv, rv, ao, sv, pa, pv, qa, qp, qm, qt] = *v;
     let e = activation_g(t, tm.period, tm.ts, tm.tr, tm.gamma);
     let ea = atrial_activation(t, p, tm);
     let pr = Pressures {
@@ -219,7 +223,7 @@ pub fn flows(v: &[f64; 8], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flows
         pa: (pa - p.v0_pa) / p.c_pa + p.z_pa * qp,
         pv: (1.0 + p.k_la * ea) * (pv - p.v0_pv) / p.c_pv,
     };
-    let q = valve_flows(&pr, qa, qp, p);
+    let q = valve_flows(&pr, qa, qp, qm, qt, p);
     (pr, q, e)
 }
 
@@ -227,7 +231,7 @@ pub fn flows(v: &[f64; 8], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flows
 /// (aorte) et `qp` (tronc pulmonaire). `pr.ao` et `pr.pa` sont des pressions proximales
 /// (compliance + `z·q`) ; les débits périphériques partent des compliances, à travers `r − z`
 /// (résistances totales conservées).
-fn valve_flows(pr: &Pressures, qa: f64, qp: f64, p: &Params) -> Flows {
+fn valve_flows(pr: &Pressures, qa: f64, qp: f64, qm: f64, qt: f64, p: &Params) -> Flows {
     let p_c = pr.ao - p.z_ao * qa;
     let p_cp = pr.pa - p.z_pa * qp;
     let rf = p.r_valve;
@@ -236,22 +240,29 @@ fn valve_flows(pr: &Pressures, qa: f64, qp: f64, p: &Params) -> Flows {
     let (qf, dqa) = aortic_forward(dp_ao, qa, rf, p.l_ao);
     let dp_pu = pr.rv - pr.pa;
     let (qpf, dqp) = aortic_forward(dp_pu, qp, rf, p.l_pa);
+    // Remplissage inertiel (colonne de sang traversant l'anneau) : même loi que l'éjection ;
+    // `l_mi = 0` ou `l_tr = 0` restitue le débit algébrique de la diode.
+    let (dp_mi, dp_tr) = (pr.pv - pr.lv, pr.sv - pr.rv);
+    let (qmf, dqm) = aortic_forward(dp_mi, qm, rf, p.l_mi);
+    let (qtf, dqt) = aortic_forward(dp_tr, qt, rf, p.l_tr);
     Flows {
-        mi: valve_flow(pr.pv - pr.lv, rf, p.a_mr * gs),
+        mi: qmf + orifice_leak(dp_mi, p.a_mr * gs),
         ao: qf + orifice_leak(dp_ao, p.a_ar * gs),
-        tr: valve_flow(pr.sv - pr.rv, rf, p.a_tr * gs),
+        tr: qtf + orifice_leak(dp_tr, p.a_tr * gs),
         pu: qpf + orifice_leak(dp_pu, p.a_pr * gs),
         sys: (p_c - pr.sv) / (p.r_sys - p.z_ao),
         pul: (p_cp - pr.pv) / (p.r_pul - p.z_pa),
         dqa,
         dqp,
+        dqm,
+        dqt,
     }
 }
 
 /// Volumes initiaux (mL) : ventricules sur leur relation télédiastolique (8 et 4 mmHg),
 /// vaisseaux à des pressions de départ usuelles ; la volémie (`bvf`, sur 85 mL/kg) et
 /// `vol_shift` agissent sur le réservoir veineux systémique.
-pub fn initial_volumes(p: &Params) -> [f64; 8] {
+pub fn initial_volumes(p: &Params) -> [f64; 10] {
     let vtot = 85.0 * p.bw;
     [
         p.v0_lv + math::ln(1.0 + 8.0 / p.a_lv) / p.b_lv,
@@ -261,6 +272,8 @@ pub fn initial_volumes(p: &Params) -> [f64; 8] {
         p.v0_sv + p.c_sv * 4.0 + (p.bvf - 1.0) * vtot + p.vol_shift,
         p.v0_pa + p.c_pa * 14.0,
         p.v0_pv + p.c_pv * 6.0,
+        0.0,
+        0.0,
         0.0,
         0.0,
     ]
@@ -411,14 +424,14 @@ fn simulate_hemo_once(p: &Params, n_beats: usize, pr: Option<f64>) -> Result<Hem
     let n = ((t_end - start) / DT).ceil() as usize;
     let delta = (start + DT) - start;
     let t_eval: Vec<f64> = (0..n).map(|i| start + i as f64 * delta).collect();
-    let mut samples: Vec<[f64; 8]> = Vec::with_capacity(n);
+    let mut samples: Vec<[f64; 10]> = Vec::with_capacity(n);
     let opts = Options {
         rtol: 1e-6,
         atol: 1e-6,
         max_step: 0.004,
         ..Options::default()
     };
-    let rhs = |t: f64, v: &[f64; 8]| {
+    let rhs = |t: f64, v: &[f64; 10]| {
         let (_, q, _) = flows(v, t, p, &tm);
         [
             q.mi - q.ao,
@@ -429,6 +442,8 @@ fn simulate_hemo_once(p: &Params, n_beats: usize, pr: Option<f64>) -> Result<Hem
             q.pul - q.mi,
             q.dqa,
             q.dqp,
+            q.dqm,
+            q.dqt,
         ]
     };
     let mut next = 0;
@@ -695,13 +710,13 @@ fn activations_at(t: f64, beats: &[Beat], atr: &[f64], p: &Params) -> (f64, f64,
 }
 
 fn flows_beats(
-    v: &[f64; 8],
+    v: &[f64; 10],
     t: f64,
     p: &Params,
     beats: &[Beat],
     atr: &[f64],
 ) -> (Pressures, Flows, f64, f64) {
-    let [lv, rv, ao, sv, pa, pv, qa, qp] = *v;
+    let [lv, rv, ao, sv, pa, pv, qa, qp, qm, qt] = *v;
     let (e, e_act, ea) = activations_at(t, beats, atr, p);
     let pr = Pressures {
         lv: ventricular_pressure_beat(lv, e, e_act, p.ees_lv, p.v0_lv, p.a_lv, p.b_lv),
@@ -711,7 +726,7 @@ fn flows_beats(
         pa: (pa - p.v0_pa) / p.c_pa + p.z_pa * qp,
         pv: (1.0 + p.k_la * ea) * (pv - p.v0_pv) / p.c_pv,
     };
-    let q = valve_flows(&pr, qa, qp, p);
+    let q = valve_flows(&pr, qa, qp, qm, qt, p);
     (pr, q, e, ea)
 }
 
@@ -774,14 +789,14 @@ pub fn simulate_hemo_beats(
     let n = ((t_end - warm) / DT).ceil() as usize;
     let delta = (warm + DT) - warm;
     let t_eval: Vec<f64> = (0..n).map(|i| warm + i as f64 * delta).collect();
-    let mut samples: Vec<[f64; 8]> = Vec::with_capacity(n);
+    let mut samples: Vec<[f64; 10]> = Vec::with_capacity(n);
     let opts = Options {
         rtol: 1e-6,
         atol: 1e-6,
         max_step: 0.004,
         ..Options::default()
     };
-    let rhs = |t: f64, v: &[f64; 8]| {
+    let rhs = |t: f64, v: &[f64; 10]| {
         let (_, q, _, _) = flows_beats(v, t, p, &beats, &atr);
         [
             q.mi - q.ao,
@@ -792,6 +807,8 @@ pub fn simulate_hemo_beats(
             q.pul - q.mi,
             q.dqa,
             q.dqp,
+            q.dqm,
+            q.dqt,
         ]
     };
     let mut next = 0;
