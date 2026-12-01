@@ -379,12 +379,22 @@ chaque instant.
 $\mathrm{epiL}$ ; endocarde à l'épaisseur pariétale du modèle.
 \item VD : excès de l'enveloppe sur ce cercle (croissant, chambre de chasse), mis à l'échelle pour que son épaisseur
 maximale à l'équateur vaille $\mathrm{rvt}$ + paroi.
-\item Oreillettes, auricules, gros vaisseaux : lumière creusée sous la paroi du modèle ; chaque côté (OG et veines
-pulmonaires ; OD et veines caves) est agrandi autour de son anneau de $(V(t)/V_\mathrm{ref})^{1/3}$, au-dessus de la base
+\item Base : partagée en lobes par une ligne de partage des eaux sur la profondeur (graines aux maxima de profondeur) :
+OG avec son auricule et les veines pulmonaires (\SI{61}{mL} dans le maillage), OD (\SI{39}{mL}), troncs artériels
+ventraux (aorte, tronc pulmonaire, chambre de chasse : \SI{43}{mL}), vaisseaux éloignés. Chaque lobe a sa propre distance
+signée : le septum interatrial est la paroi des deux oreillettes là où leurs lobes se touchent, au rétrécissement réel
+entre elles, et non plus un plan. Lumière creusée sous la paroi du modèle (placeholders du schéma, proportionnels à la
+taille du cœur). Chaque oreillette est agrandie autour de son anneau de $(V(t)/V_\mathrm{ref})^{1/3}$, au-dessus de la base
 seulement, $V_\mathrm{ref}$ étant le volume moyen simulé chez le chien sain de même poids (le scanner est celui d'un chien
-sain). À hauteur des ventricules, la base est repoussée radialement du déplacement de la surface ventriculaire voisine.
-\item Valves, racine aortique, piliers et cordages : paramétriques, comme avant ; l'anneau tricuspide est placé sur le
-croissant du VD, à l'angle où la lumière de l'OD est la plus profonde.
+sain) ; les troncs artériels gardent leur taille. À hauteur des ventricules, la base est repoussée radialement du
+déplacement de la surface ventriculaire voisine.
+\item Jonction atrio-ventriculaire : oreillettes et ventricules ne communiquent que par les orifices. Près de la base,
+les cavités convergent vers leurs anneaux (VG : mitral et aortique ; VD : tricuspide ; oreillettes : leur anneau), en
+entonnoir (hauteurs placeholders), sans toit plat.
+\item Valves, racine aortique, piliers et cordages : paramétriques. Anneau mitral placé dans le toit du VG là où la
+lumière de l'OG est la plus profonde juste au-dessus de la base ; anneau tricuspide sur le croissant du VD, à l'angle où
+la lumière de l'OD est la plus profonde ; racine aortique sur l'axe du lobe artériel (centres du lobe à deux hauteurs),
+accolée à l'anneau mitral.
 \end{itemize}
 Orientation : celle du scanner (grand axe à environ \ang{20} de l'horizontale, apex sur la ligne médiane) dépend du
 décubitus, inconnu ; la scène garde l'orientation documentée (\texttt{render.heart}, evidence D). La mise en place vérifie,
@@ -400,15 +410,15 @@ ventricules, continuité sang--valve--sang aux anneaux mitral et tricuspide.
 \toprule
 Cas & Chevauchement (\si{cm^3}) & Hors thorax (\si{cm^3}) & Interstices (\%) & Agrandissement de l'OG \\
 \midrule
-Sain, \SI{5}{kg} & 0 & 0 & 6,3 & 0,86--1,13 \\
-Sain, \SI{30}{kg} & 0 & 0 & 4,2 & 0,89--1,11 \\
-Sain, \SI{60}{kg} & 0 & 0 & 3,5 & 0,90--1,09 \\
-MMVD stade C, \SI{30}{kg} & 0 & 0,5 & 2,8 & 1,12--1,55 \\
+Sain, \SI{5}{kg} & 0 & 0 & 9,0 & 0,86--1,13 \\
+Sain, \SI{30}{kg} & 0 & 0 & 5,6 & 0,89--1,11 \\
+Sain, \SI{60}{kg} & 0 & 0 & 4,9 & 0,90--1,09 \\
+MMVD stade C, \SI{30}{kg} & 0 & 0 & 4,2 & 1,12--1,55 \\
 \bottomrule
 \end{tabular}
 \end{center}
-Les interstices sont au sillon coronaire (graisse). En MMVD stade C, aucune position ne fait tenir le cœur dilaté dans le
-thorax schématique : la paroi l'emporte au rendu sur \SI{0,5}{cm^3}.
+Les interstices sont au sillon coronaire (graisse). Aux anneaux mitral et tricuspide, sang de part et d'autre à tous les
+instants et pour tous les cas.
 
 \paragraph{Limites.} Cavités construites, non segmentées (evidence D pour leur forme) ; un seul cœur, de grande race,
 mis à l'échelle pour tous les poids ; coupes chambre de chasse et apicale encore marquées par la racine aortique et les

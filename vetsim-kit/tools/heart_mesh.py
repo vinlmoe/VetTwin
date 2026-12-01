@@ -28,6 +28,8 @@ import numpy as np
 import trimesh
 from scipy import ndimage as ndi
 from skimage.draw import polygon
+from skimage.feature import peak_local_max
+from skimage.segmentation import watershed
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else 'assets/heart/canine_heart_ct.obj.gz'
 OUT = 'web/heart_mesh.json'
@@ -199,12 +201,60 @@ def main():
     HX = np.stack(np.meshgrid(gx, gy, gz, indexing='ij'), -1)
     D = sdf_at(to_mesh(HX))
     q = np.clip(np.round(D / SDF_Q), -127, 127).astype(np.int8)
+
+    # Lobes de la base (hors massif ventriculaire) : ligne de partage des eaux sur la profondeur,
+    # graines aux maxima de profondeur — OG (gauche, dorsale, loin de la base), OD (côté du VD),
+    # troncs artériels (ventraux, près de la base), vaisseaux éloignés. Le septum interatrial suit
+    # ainsi le rétrécissement entre les lobes.
+    zn = np.clip(HX[..., 2] / S_BASE, 0, 1) * (NZ - 1)
+    phg = np.mod(np.arctan2(HX[..., 1], HX[..., 0]), 2 * np.pi) / (2 * np.pi) * NPHI
+    Rg = ndi.map_coordinates(np.concatenate([R, R[:, :1]], 1), [zn, phg], order=1)
+    vent = (HX[..., 2] >= 0) & (HX[..., 2] <= S_BASE) & (np.hypot(HX[..., 0], HX[..., 1]) < Rg + 1)
+    base = (D < 0) & ~vent
+    Eb = ndi.distance_transform_edt(base) * SDF_H
+    dist = np.linalg.norm(HX, axis=-1)
+    pk = [tuple(i) for i in peak_local_max(np.where(base, Eb, 0), min_distance=5, threshold_abs=5, labels=base.astype(int))]
+    pk.sort(key=lambda i: -Eb[i])
+
+    def pick(cond, name):
+        for i in pk:
+            if cond(*HX[i]):
+                print(f'graine {name} : {HX[i].round(1)} mm, profondeur {Eb[i]:.1f} mm')
+                return i
+        raise SystemExit(f'graine {name} introuvable')
+    mk = np.zeros(n, np.int32)
+    mk[base & (dist > 50)] = 3
+    mk[pick(lambda x, y, z: x < 0 and z < -15, 'OG')] = 1
+    mk[pick(lambda x, y, z: x > 15 and z < 0, 'OD')] = 2
+    iart = pick(lambda x, y, z: y < -5 and -20 < z < 0 and abs(x) < 15, 'troncs artériels')
+    mk[iart] = 4
+    lab = watershed(-Eb, mk, mask=base)
+    for k, nm in ((1, 'OG'), (2, 'OD'), (3, 'vaisseaux éloignés'), (4, 'troncs artériels')):
+        print(f'{nm} : {(lab == k).sum() * SDF_H ** 3 / 1000:.1f} mL')
+    # axe des troncs artériels près de la base (racine aortique paramétrique placée dessus)
+    # (centres du lobe à deux hauteurs : la largeur du bloc aorte + tronc pulmonaire fausserait une ACP)
+    ac = HX[(lab == 4) & (HX[..., 2] > -8) & (HX[..., 2] < -2)].mean(0)
+    af = HX[(lab == 4) & (HX[..., 2] > -25) & (HX[..., 2] < -15)].mean(0)
+    adir = (af - ac) / np.linalg.norm(af - ac)
+    # distances signées par lobe (OG, OD, autres = vaisseaux et troncs), recadrées sur la base
+    bi = np.argwhere(base)
+    c0 = np.maximum(bi.min(0) - 3, 0)
+    c1 = np.minimum(bi.max(0) + 4, n)
+
+    def lobe_sdf(mask):
+        mm = mask[c0[0]:c1[0], c0[1]:c1[1], c0[2]:c1[2]]
+        d = (ndi.distance_transform_edt(~mm) - ndi.distance_transform_edt(mm)) * SDF_H
+        return base64.b64encode(np.clip(np.round(d / SDF_Q), -127, 127).astype(np.int8).tobytes()).decode()
+    lobes = {'origin': (blo + c0 * SDF_H).tolist(), 'n': (c1 - c0).tolist(), 'h': SDF_H, 'q': SDF_Q,
+             'la': lobe_sdf(lab == 1), 'ra': lobe_sdf(lab == 2), 'other': lobe_sdf((lab == 3) | (lab == 4)),
+             'artery': {'c': ac.round(2).tolist(), 'dir': adir.round(4).tolist()}}
     out = {
         'source': 'Normal Canine Heart Anatomy, Pixelbeaker (Sketchfab, CC BY 4.0), scanner d\'un chien de grande race ; prétraité par tools/heart_mesh.py',
         'units': 'mm',
         'frame_in_ct': {'origin': origin.round(3).tolist(), 'e1': e1.round(5).tolist(), 'e2': e2.round(5).tolist(), 'e3': e3.round(5).tolist()},
         'lv_length': S_BASE,
         'polar': {'nz': NZ, 'nphi': NPHI, 'r': R.round(2).ravel().tolist()},
+        'lobes': lobes,
         'sdf': {'origin': blo.tolist(), 'h': SDF_H, 'n': n.tolist(), 'q': SDF_Q,
                 'order': 'x plus lent, z plus rapide (C)', 'b64': base64.b64encode(q.tobytes()).decode()},
     }
