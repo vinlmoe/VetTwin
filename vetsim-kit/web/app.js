@@ -589,23 +589,9 @@ function renderEcho(v) {
   const E = S.echo;
   if (isDead()) { v.innerHTML = deadView('contraction'); return; }
   if (!E.r) {
-    try {
-      E.r = S.ctl.echo(S.inputs);
-      E.r.echo.atria_ref = atriaRef(S.inputs.bw);
-    } catch (e) { showError(e); return; }
+    try { E.r = S.ctl.echo(S.inputs); } catch (e) { showError(e); return; }
   }
   mountEcho(v, E.r, E, { card, fmt });
-}
-// Volumes moyens des oreillettes du chien sain de même poids : l'anatomie du scanner (chien sain)
-// est agrandie ou réduite selon le rapport des volumes simulés à cette référence.
-function atriaRef(bw) {
-  const cache = (S.atriaRefCache ??= new Map());
-  if (!cache.has(bw)) {
-    const h = S.ctl.echo({ bw, disease: null, stage: null, seed: 1, plan: null, atH: null }, 3).echo.series;
-    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-    cache.set(bw, { la: mean(h.la_v), ra: mean(h.ra_v) });
-  }
-  return cache.get(bw);
 }
 
 // ------------------------------------------------------------------ Traitement (PK/PD)
