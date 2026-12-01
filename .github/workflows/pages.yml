@@ -45,8 +45,9 @@ jobs:
         run: |
           mkdir -p ../site/pkg
           # tous les modules JavaScript de l'interface (app.js les importe : un oubli casse le site)
+          # heart_mesh.json : forme du cœur de l'échographie (sans lui, echo.js revient à la scène schématique)
           cp web/index.html web/styles.css web/*.js \
-             web/selftest.html web/selftest.json web/modules.json ../site/
+             web/selftest.html web/selftest.json web/modules.json web/heart_mesh.json ../site/
           cp web/pkg/vetsim_wasm.js web/pkg/vetsim_wasm_bg.wasm ../site/pkg/
           touch ../site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
