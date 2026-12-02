@@ -304,6 +304,12 @@ PEP et éjection pulmonaires & 33 ; 204 ms & $52{,}8 \pm 2{,}0$ (SE) ; $147 \pm 
 \end{tabularx}
 \end{table}
 
+\textbf{Propagation de l'activation et retard du VD (02/12/2026).} Les deux ventricules recevaient la même activation : le VD, face à une pression pulmonaire diastolique basse, ouvrait la valve pulmonaire 22~ms avant l'aortique (PEP pulmonaire 33--34~ms pour $52{,}8 \pm 2{,}0$ chez Trikhun). L'activation d'un ventricule est désormais la moyenne des activations locales sur sa fenêtre de dépolarisation :
+\begin{equation}
+e_k(t) = \frac{1}{w}\int_{d_k}^{d_k + w} e(t - \tau)\,\mathrm{d}\tau,\qquad w = \vp{act_spread}\cdot\text{QRS},\quad d_\text{VG} = 0,\quad d_\text{VD} = \vp{rv_delay},
+\end{equation}
+calculée par la règle du point milieu à 8 points ($w = 0$ : $e_k(t) = e(t - d_k)$ ; QRS $\times$ 2,2 pour un battement à QRS large). Un retard du VD de 16~ms donne PEP aortique 58~ms, PEP pulmonaire 52~ms et un délai fermeture mitrale $\to$ tricuspide de 22~ms, égal au dédoublement de B1 calé indépendamment sur les phonocardiogrammes (\cmd{s1.split\_s}). L'étalement \vp{act_spread} retarde les deux valves de la même quantité et ne corrige pas l'écart ; une viscosité myocardique n'agirait qu'en phase d'éjection ($\mathrm{d}V/\mathrm{d}t \neq 0$) et ne déplacerait pas l'ouverture. Les deux paramètres valent 0 dans le module tant que le golden n'est pas régénéré (15 valeurs de \vp{lv_edp} touchées, voir \cmd{PROVENANCE.md}).
+
 \subsection{Pression ventriculaire}
 \begin{equation}
 P_v = e_\text{act}\,E_{es}\,(V - V_0) + (1 - e)\,a\left(\exp\bigl(\mathrm{clip}(b\,(V - V_0), -20, 8)\bigr) - 1\right),

@@ -316,6 +316,12 @@ define_params! {
     emd_v,
     /// Délai électromécanique atrial : début de l'onde P → début de la contraction atriale (s).
     emd_a,
+    /// Propagation de la dépolarisation dans le myocarde ventriculaire : les instants
+    /// d'activation locaux sont répartis uniformément sur `act_spread·QRS` dans chaque ventricule
+    /// (l'élastance est la moyenne des activations locales) ; 0 = activation synchrone.
+    act_spread,
+    /// Retard de la fenêtre d'activation du VD sur celle du VG (s) ; 0 = ventricules synchrones.
+    rv_delay,
     /// Conduction intra-atriale : début de l'onde P → arrivée au nœud AV (s) ; AH = PR − HV − PA.
     pa_ia,
     // --- conduction (rhythm) ---
@@ -424,6 +430,6 @@ mod tests {
             assert_eq!(p.get(n), Some(v));
         }
         assert_eq!(p.get("nope"), None);
-        assert_eq!(Params::NAMES.len(), 163); // + l_mi, l_tr (remplissage inertiel, 01/12/2026) ; + l_pa, z_pa (windkessel pulmonaire à 4 éléments, 24/11/2026) ; + mr_amax (borne de l'orifice mitral) ; + l_ao, z_ao (éjection inertielle, windkessel à 4 éléments, 24/11/2026) ; renal_co_auto (21/11/2026) ; + rr_mult (21/11/2026) ; + 6 axe cardio-rénal (20/11/2026) ; + 6 réponse à l'hypoxémie (20/11/2026) ; 73 + 11 décompensation + 6 oreillettes/systole + 3 force-intervalle + 22 conduction + 7 corrections du 18/11/2026 (creat_vd, urea_vd, map_arrest, av_symp, ven_cap, mr_k, mr_vref) + 3 échappements (esc_overdrive → esc_sup_gain, esc_sup_tau, esc_a_s, esc_a_v) + 5 chronologie (act_gamma, tr_frac, emd_v, emd_a, pa_ia) + 12 périphérie (temp_c … excitation)
+        assert_eq!(Params::NAMES.len(), 165); // + act_spread, rv_delay (propagation de l'activation, 02/12/2026) ; + l_mi, l_tr (remplissage inertiel, 01/12/2026) ; + l_pa, z_pa (windkessel pulmonaire à 4 éléments, 24/11/2026) ; + mr_amax (borne de l'orifice mitral) ; + l_ao, z_ao (éjection inertielle, windkessel à 4 éléments, 24/11/2026) ; renal_co_auto (21/11/2026) ; + rr_mult (21/11/2026) ; + 6 axe cardio-rénal (20/11/2026) ; + 6 réponse à l'hypoxémie (20/11/2026) ; 73 + 11 décompensation + 6 oreillettes/systole + 3 force-intervalle + 22 conduction + 7 corrections du 18/11/2026 (creat_vd, urea_vd, map_arrest, av_symp, ven_cap, mr_k, mr_vref) + 3 échappements (esc_overdrive → esc_sup_gain, esc_sup_tau, esc_a_s, esc_a_v) + 5 chronologie (act_gamma, tr_frac, emd_v, emd_a, pa_ia) + 12 périphérie (temp_c … excitation)
     }
 }

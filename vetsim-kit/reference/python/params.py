@@ -88,6 +88,7 @@ def healthy_params(bw=20.0):
         ca_recirc=0.6,               # fraction du Ca²⁺ libéré recaptée par le réticulum (le reste est extrudé)
         ees_wide=0.8,                # amplitude d'élastance d'un battement à QRS large (activation hors Purkinje, dyssynchronie)
         act_gamma=0.55, tr_frac=0.35, emd_v=0.022, emd_a=0.0, pa_ia=0.041,   # chronologie : montée de l'activation, relaxation, délais électromécaniques, conduction intra-atriale
+        act_spread=0.0, rv_delay=0.0,   # propagation de l'activation ventriculaire : fenêtre de dépolarisation (fraction du QRS), retard du VD (s) ; inactive (02/12/2026)
         ts_coef=0.25,               # durée de systole ts = ts_coef·√T : B1→B2 ≈ 244 ms à RR 0,57 s (beagles 236–251 ms, n = 14)
         # --- conduction (rhythm.py) ; placeholders D sauf mention (docs/PROVENANCE.md)
         sa_block=0.0,                # probabilité de bloc de sortie sino-atrial (maladie du sinus)
