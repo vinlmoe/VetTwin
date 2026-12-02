@@ -14,6 +14,24 @@ def _act(t, T, ts, tr, g=1.0):
                     np.where(tc < ts + tr, 0.5 * (1 + np.cos(np.pi * (tc - ts) / tr)), 0.0))
 
 
+SPREAD_NODES = 8   # quadrature de la fenêtre de dépolarisation (miroir de hemo::SPREAD_NODES)
+
+
+def _spread(f, t, d, w):
+    """Activation d'un ventricule dépolarisé progressivement (miroir de hemo::spread_activation) :
+    moyenne de f(t − τ) pour τ réparti uniformément sur [d, d + w] (point milieu) ; w = 0 : f(t − d)."""
+    if w <= 0.0:
+        return f(t - d)
+    h = w / SPREAD_NODES
+    return sum(f(t - d - (k + 0.5) * h) for k in range(SPREAD_NODES)) / SPREAD_NODES
+
+
+def _spread_windows(p, qrs):
+    """Fenêtres (retard, durée) du VG et du VD : VG sur [0, act_spread·QRS], VD décalé de rv_delay."""
+    w = p['act_spread'] * qrs
+    return (0.0, w), (p['rv_delay'], w)
+
+
 def _vent_p(V, e, ees, v0, a, b, e_act=None):
     """Pression ventriculaire : élastance active e_act·Ees + raideur passive pondérée par (1 − e).
     `e_act` (défaut : e) porte l'amplitude propre du battement (battement par battement)."""
@@ -97,13 +115,16 @@ def mech_offset(p, wide):
 
 def _flows(V, t, p, T, ts, tr, pr=None):
     lv, rv, ao, sv, pa, pv, qa, qp, qm, qt = V
-    e = _act(t, T, ts, tr, p['act_gamma'])
+    act = lambda x: _act(x, T, ts, tr, p['act_gamma'])
+    (dl, wl), (dr, wr) = _spread_windows(p, p['qrs'])
+    e = _spread(act, t, dl, wl)
+    e_rv = _spread(act, t, dr, wr)
     ea = _atrial_act(t, T, p, pr)
     # oreillettes contractiles : élastance active proportionnelle à la pression passive
     # (pv = OG + veines pulmonaires, sv = OD + veines systémiques) ; k = 0 : oreillettes passives
     P = dict(
         lv=_vent_p(lv, e, p['ees_lv'], p['v0_lv'], p['a_lv'], p['b_lv']),
-        rv=_vent_p(rv, e, p['ees_rv'], p['v0_rv'], p['a_rv'], p['b_rv']),
+        rv=_vent_p(rv, e_rv, p['ees_rv'], p['v0_rv'], p['a_rv'], p['b_rv']),
         ao=(ao - p['v0_ao']) / p['c_ao'] + p['z_ao'] * qa, sv=(1 + p['k_ra'] * ea) * (sv - p['v0_sv']) / (p['c_sv'] * p['ven_cap']),
         pa=(pa - p['v0_pa']) / p['c_pa'] + p['z_pa'] * qp, pv=(1 + p['k_la'] * ea) * (pv - p['v0_pv']) / p['c_pv'])
     Q, dqa, dqp, dqm, dqt = _valve_flows(P, qa, qp, qm, qt, p)
@@ -558,7 +579,7 @@ def _act1(tau, ts, tr, g=1.0):
 
 
 def beat_schedule(cond, period0, p):
-    """Battements ventriculaires (t, ts, tr, c) et activations atriales organisées (t) d'une
+    """Battements ventriculaires (t, ts, tr, c, qrs) et activations atriales organisées (t) d'une
     séquence de conduction (rhythm.simulate_conduction).
 
     Durée de systole : ts_coef·√(période moyenne)·(RR_i / période moyenne)^ts_restitution,
@@ -578,6 +599,7 @@ def beat_schedule(cond, period0, p):
     Ca²⁺ resté en attente renforce le battement suivant (potentialisation post-extrasystolique).
     Un battement à QRS large (ectopique, échappement ventriculaire) active le myocarde hors du
     réseau de Purkinje : contraction dyssynchrone, amplitude multipliée par `ees_wide`."""
+    from signals import WIDE_QRS
     tv = [b['t'] for b in cond['ventricular']]
     wide = [b.get('wide', False) for b in cond['ventricular']]
     ts0 = p['ts_coef'] * math.sqrt(period0)
@@ -594,7 +616,8 @@ def beat_schedule(cond, period0, p):
         rel = u * (1.0 - x)                                  # Ca²⁺ libéré (1 en régime établi)
         u = u * x + rho * rel + (1.0 - rho)
         c = rel * (p['ees_wide'] if wide[i] else 1.0)
-        beats.append((t + mech_offset(p, wide[i]), ts, p['tr_frac'] * ts, c))
+        qrs = p['qrs'] * (WIDE_QRS if wide[i] else 1.0)   # étendue de la dépolarisation
+        beats.append((t + mech_offset(p, wide[i]), ts, p['tr_frac'] * ts, c, qrs))
         ts_prev = ts
     atr = [t + p['emd_a'] for t, organized in cond['atrial'] if organized]
     return beats, atr
@@ -605,29 +628,36 @@ def _activations(t, beats, atr, p):
     survienne pendant la relaxation du précédent), activation active e_act (max des activations
     pondérées par l'amplitude c de chaque battement) et activation atriale à l'instant t."""
     import bisect
+    from signals import WIDE_QRS
     tv = beat_starts = [b[0] for b in beats]
     i = bisect.bisect_right(beat_starts, t) - 1
-    e = e_act = 0.0
-    for j in (i - 1, i):
+    # un battement contribue tant que sa fenêtre de dépolarisation la plus tardive n'est pas finie
+    lag = max(p['rv_delay'], 0.0) + max(p['act_spread'], 0.0) * p['qrs'] * WIDE_QRS
+    lo = bisect.bisect_right(beat_starts, t - lag) - 2
+    e = e_act = er = er_act = 0.0
+    for j in range(min(lo, i - 1), i + 1):
         if 0 <= j < len(beats):
-            t0, ts, tr, c = beats[j]
-            a = float(_act1(t - t0, ts, tr, p['act_gamma']))
-            e = max(e, a)
-            e_act = max(e_act, c * a)
+            t0, ts, tr, c, qrs = beats[j]
+            f = lambda x: float(_act1(x - t0, ts, tr, p['act_gamma']))
+            (dl, wl), (dr, wr) = _spread_windows(p, qrs)
+            a = _spread(f, t, dl, wl)
+            ar = _spread(f, t, dr, wr)
+            e, e_act = max(e, a), max(e_act, c * a)
+            er, er_act = max(er, ar), max(er_act, c * ar)
     k = bisect.bisect_right(atr, t) - 1
     ea = 0.0
     for j in (k - 1, k):
         if 0 <= j < len(atr):
             ea = max(ea, float(_act1(t - atr[j], p['ta_atr'], p['tra_atr'])))
-    return e, e_act, ea
+    return e, e_act, ea, er, er_act
 
 
 def _flows_beats(V, t, p, beats, atr):
     lv, rv, ao, sv, pa, pv, qa, qp, qm, qt = V
-    e, e_act, ea = _activations(t, beats, atr, p)
+    e, e_act, ea, er, er_act = _activations(t, beats, atr, p)
     P = dict(
         lv=_vent_p(lv, e, p['ees_lv'], p['v0_lv'], p['a_lv'], p['b_lv'], e_act),
-        rv=_vent_p(rv, e, p['ees_rv'], p['v0_rv'], p['a_rv'], p['b_rv'], e_act),
+        rv=_vent_p(rv, er, p['ees_rv'], p['v0_rv'], p['a_rv'], p['b_rv'], er_act),
         ao=(ao - p['v0_ao']) / p['c_ao'] + p['z_ao'] * qa, sv=(1 + p['k_ra'] * ea) * (sv - p['v0_sv']) / (p['c_sv'] * p['ven_cap']),
         pa=(pa - p['v0_pa']) / p['c_pa'] + p['z_pa'] * qp, pv=(1 + p['k_la'] * ea) * (pv - p['v0_pv']) / p['c_pv'])
     Q, dqa, dqp, dqm, dqt = _valve_flows(P, qa, qp, qm, qt, p)
