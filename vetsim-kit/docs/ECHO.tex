@@ -407,6 +407,74 @@ cavités, les deux septums, l'OG arrondie derrière l'anneau mitral et des feuil
 l'OG simulée (0,95~mL/kg au maximum) est plus petite que celle du chien de la figure ; pas de tronc pulmonaire ni de veines
 (tronqués dans la source) ; forme humaine (cœur plus allongé, VD plus large que chez le chien).
 
+\paragraph{Mouvement (01/12/2026).} Mesuré sur un battement du chien sain de \SI{30}{kg} : variation des contours image par
+image (60 images/s) dans la coupe 4 cavités, sans saut ; quatre défauts corrigés.
+\begin{itemize}
+\item \emph{Base trop mobile.} L'échelle radiale était la même de la base à l'apex : la racine aortique glissait de
+\SI{0,75}{cm} vers l'axe en systole. La base, tenue par le squelette fibreux, ne garde désormais que 35\,\% de l'excursion
+radiale (placeholder) ; l'amplitude croît jusqu'au tiers de la longueur. Le diamètre mesuré à l'équateur reste celui du
+modèle.
+\item \emph{VD et anneau tricuspide.} Même loi pour la cavité du VD (bissection sur le volume simulé). Le rayon de l'anneau
+tricuspide variait d'un facteur 2,4 ; il est constant, fixé à l'instant du plus petit VD.
+\item \emph{Texture.} Le speckle de la paroi du VD, des oreillettes et de l'aorte restait fixe pendant que la paroi le
+traversait ; il est attaché au tissu (coordonnées normalisées pour le VD, coordonnées du maillage pour la base), comme
+celui du VG.
+\item \emph{Valves.} Le moteur ouvre une valve en entier dès 25\,\% du débit maximal, en un pas de temps : à l'image, la
+mitrale claquait et restait grande ouverte toute la diastole. Chez le chien, la valve atteint sa pleine excursion en
+\SI{45}{ms} environ, avant le pic du débit, se referme à demi dès le début de la diastole et se rouvre à la contraction
+de l'oreillette ; l'excursion varie peu avec le débit maximal (Laniado et al.\ 1975, Circulation 51:104 ; Yellin et al.\
+1981, Am J Physiol 241:H389 ; Tsakiris et al.\ 1975, J Appl Physiol 39:359 ; Meisner et al.\ 1985, Am J Physiol 249:H604).
+Le moteur calcule désormais l'écartement des feuillets mitraux et tricuspides (séries \texttt{mi\_leaflet} et
+\texttt{tr\_leaflet}) : $(Q/Q_\mathrm{max})^{0{,}5}$ en moyenne glissante centrée de \SI{45}{ms}. Écart des pointes mitrales :
+\SI{1,86}{cm} à l'onde E, \SI{0,93}{cm} en diastasis, \SI{1,57}{cm} à l'onde A. L'exposant est un placeholder (aucune mesure
+d'excursion en diastasis lue). Les aires du Doppler gardent l'ancienne loi : les vitesses, calées sur l'onde E, ne changent
+pas.
+\item \emph{VD.} Le VD simulé se vidait à 72\,\% (86 → \SI{24}{mL} à \SI{30}{kg}) : sa cavité devenait une fente en
+télésystole. Publié chez le chien sain : $53 \pm 10$\,\% en IRM (Baumwart et al.\ 2009), 41 à 63\,\% en échographie 3D
+(Feldhütter et al.\ 2022, $n=116$). Le volume de repos du VD passe de $6\,s$ à $30\,s$~mL : FE de 51\,\%, pressions et
+débits inchangés (\texttt{docs/PROVENANCE.md}).
+\end{itemize}
+\paragraph{Torsion, calipers et Doppler (01/12/2026).}
+\begin{itemize}
+\item \emph{Torsion.} Le moteur fournit la torsion du VG (série \texttt{lv\_twist}) : 9° au plus petit volume, apex antihoraire
+vu de l'apex (publié : $11{,}6 \pm 5{,}1$° chez l'Irish Wolfhound, Westrup et McEvoy 2013 ; $8{,}4 \pm 3{,}8$° chez 35 chiens
+sains, Chetboul et al.\ 2008, d'après la même source). À l'image, la section du niveau $z_n$ tourne de $-\theta z_n$ ; la
+base, à laquelle tiennent les valves, sert de repère ; les piliers et le speckle suivent.
+\item \emph{Calipers.} Mesures prises dans la scène aux instants de référence et comparées aux valeurs du modèle. Avant
+correction : diamètre du VG du septum à la paroi libre 6\,\% trop petit (VG du maillage ovale), septum 25\,\% trop épais et
+paroi libre 12\,\% trop mince, rapport OG/Ao de 1,0 pour 1,35. Corrections : l'échelle du VG se règle sur le diamètre
+septum--paroi libre au niveau de mesure ; l'épaisseur de paroi y vaut $w$ dans toutes les directions ; l'OG reçoit une
+échelle propre à chaque direction, calée par itération pour que sa corde sur la droite de mesure (centre de l'aorte au
+niveau des cusps vers le centre de l'OG) vaille le diamètre transverse du modèle, le reste du volume allant aux deux autres
+directions ; l'aorte est mise au diamètre du modèle dans ce même plan. La coupe petit axe de la base passe par ces deux
+centres (plan incliné de 18 à 27° sur la perpendiculaire à l'aorte).
+\end{itemize}
+\begin{center}\small
+\begin{tabular}{lcccccc}
+\toprule
+ & LVIDd & LVIDs & Paroi (d) & Ao & OG & OG/Ao \\
+\midrule
+Sain \SI{30}{kg}, modèle & 4,39 & 3,18 & 0,93 & 2,47 & 3,34 & 1,35 \\
+Sain \SI{30}{kg}, image & 4,29--4,37 & 3,16--3,21 & 0,91--1,01 & 2,48 & 3,32 & 1,34 \\
+Sain \SI{5}{kg}, modèle & 2,41 & 1,73 & 0,61 & 1,36 & 1,88 & 1,38 \\
+Sain \SI{5}{kg}, image & 2,38--2,42 & 1,72--1,74 & 0,59--0,64 & 1,39 & 1,87 & 1,35 \\
+MMVD C \SI{30}{kg}, modèle & 5,39 & 2,77 & 0,71 & 2,47 & 4,53 & 1,84 \\
+MMVD C \SI{30}{kg}, image & 5,30--5,38 & 2,69--2,73 & 0,68--0,78 & 2,35 & 4,49 & 1,91 \\
+\bottomrule
+\end{tabular}
+\end{center}
+(cm ; « image » : mesure géométrique dans la scène, de 30 à 50\,\% de la longueur pour le VG.)
+\begin{itemize}
+\item \emph{Doppler.} Vitesses lues dans la scène aux endroits attendus, comparées à celles du moteur : sous les pointes
+mitrales à l'onde E 74 pour \SI{74}{cm/s} (131 pour 131 en MMVD), sous les pointes tricuspides 51 pour 51, jet de fuite
+mitrale dans l'OG 652 pour \SI{652}{cm/s}, zone de convergence du côté du VG présente. Dans la racine aortique, la vitesse
+axiale dépasse la vitesse moyenne du moteur de 14\,\% (profil parabolique, inchangé).
+\item \emph{Onde E.} Le débit mitral du modèle atteint son maximum en \SI{10}{ms} ; chez le chien, vers \SI{90}{ms}
+(Yellin 1981, Laniado 1975). Le moteur sait désormais donner une inertie au remplissage (\texttt{l\_mi}, \texttt{l\_tr}),
+mais elle reste \textbf{désactivée} : la valeur calée (pic à \SI{88}{ms} à \SI{20}{kg}) fait sortir 94 des 2024 valeurs de
+référence de leur tolérance (\texttt{docs/PROVENANCE.md}). Son activation demande une décision.
+\end{itemize}
+
 \paragraph{Contrôle au cours du cycle.} Sur 24 instants (\SI{2}{s}), grille de \SI{2}{mm} dans la boîte du cœur : volume de
 la base pénétrant les ventricules, volume du cœur hors du thorax, vides au-dessus de l'anneau mitral (144 points dans
 l'anneau), continuité sang--valve--sang aux anneaux mitral et tricuspide.
