@@ -22,7 +22,8 @@ pub fn activation(t: f64, period: f64, ts: f64, tr: f64) -> f64 {
 /// Activation périodique, montée de forme `γ` : `½(1 − cos(π·(t/ts)^γ))` ; `γ < 1` raidit le
 /// début de la contraction (phase isovolumique plus brève), `γ = 1` : demi-cosinus.
 pub fn activation_g(t: f64, period: f64, ts: f64, tr: f64, gamma: f64) -> f64 {
-    let tc = t % period;
+    // reste euclidien : t peut être négatif (fenêtre de dépolarisation retardée)
+    let tc = t.rem_euclid(period);
     if tc < ts {
         0.5 * (1.0 - math::cos(std::f64::consts::PI * math::pow(tc / ts, gamma)))
     } else if tc < ts + tr {
@@ -30,6 +31,31 @@ pub fn activation_g(t: f64, period: f64, ts: f64, tr: f64, gamma: f64) -> f64 {
     } else {
         0.0
     }
+}
+
+/// Nombre de points de la quadrature de la fenêtre de dépolarisation.
+const SPREAD_NODES: usize = 8;
+
+/// Activation d'un ventricule dont le myocarde se dépolarise progressivement : les instants
+/// d'activation locaux sont répartis uniformément sur `[d, d + w]` (s) et l'activation du
+/// ventricule est la moyenne des activations locales `f(t − τ)` (règle du point milieu à
+/// [`SPREAD_NODES`] points). `w = 0` : activation synchrone `f(t − d)`.
+pub fn spread_activation<F: Fn(f64) -> f64>(f: F, t: f64, d: f64, w: f64) -> f64 {
+    if w <= 0.0 {
+        return f(t - d);
+    }
+    let h = w / SPREAD_NODES as f64;
+    (0..SPREAD_NODES)
+        .map(|k| f(t - d - (k as f64 + 0.5) * h))
+        .sum::<f64>()
+        / SPREAD_NODES as f64
+}
+
+/// Fenêtres de dépolarisation (retard, durée ; s) du VG et du VD pour un QRS de durée `qrs` :
+/// VG sur `[0, act_spread·qrs]`, VD décalé de `rv_delay`.
+pub fn spread_windows(p: &Params, qrs: f64) -> [(f64, f64); 2] {
+    let w = p.act_spread * qrs;
+    [(0.0, w), (p.rv_delay, w)]
 }
 
 /// Pression ventriculaire : `e·Ees·(V − V0) + (1 − e)·a·(exp(clip(b(V − V0), −20, 8)) − 1)`.
@@ -213,11 +239,14 @@ pub fn leak_scale(p: &Params) -> f64 {
 /// `P = (1 + k·e_a(t))·P_passive` ; `k = 0` : oreillettes passives (modèle d'origine).
 pub fn flows(v: &[f64; 10], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flows, f64) {
     let [lv, rv, ao, sv, pa, pv, qa, qp, qm, qt] = *v;
-    let e = activation_g(t, tm.period, tm.ts, tm.tr, tm.gamma);
+    let act = |x: f64| activation_g(x, tm.period, tm.ts, tm.tr, tm.gamma);
+    let [(dl, wl), (dr, wr)] = spread_windows(p, p.qrs);
+    let e = spread_activation(act, t, dl, wl);
+    let e_rv = spread_activation(act, t, dr, wr);
     let ea = atrial_activation(t, p, tm);
     let pr = Pressures {
         lv: ventricular_pressure(lv, e, p.ees_lv, p.v0_lv, p.a_lv, p.b_lv),
-        rv: ventricular_pressure(rv, e, p.ees_rv, p.v0_rv, p.a_rv, p.b_rv),
+        rv: ventricular_pressure(rv, e_rv, p.ees_rv, p.v0_rv, p.a_rv, p.b_rv),
         ao: (ao - p.v0_ao) / p.c_ao + p.z_ao * qa,
         sv: (1.0 + p.k_ra * ea) * (sv - p.v0_sv) / (p.c_sv * p.ven_cap),
         pa: (pa - p.v0_pa) / p.c_pa + p.z_pa * qp,
@@ -600,6 +629,32 @@ mod tests {
         let (_, d) = aortic_forward(-20.0, -5.0, 0.03, 0.0014);
         assert!(d > 0.0, "valve fermée : le reflux s'annule");
     }
+
+    /// Fenêtre de dépolarisation : sans étendue, simple retard ; avec étendue, moyenne des
+    /// activations locales (montée plus lente, même plateau, début retardé de `d`).
+    #[test]
+    fn spread_activation_is_a_window_average() {
+        let tm = Timing::from_hr(60.0);
+        let f = |x: f64| activation_g(x, tm.period, tm.ts, tm.tr, 0.55);
+        for t in [0.01, 0.05, 0.2, 0.5] {
+            assert_eq!(spread_activation(f, t, 0.016, 0.0), f(t - 0.016));
+        }
+        // fenêtre étroite : proche de l'activation au milieu de la fenêtre
+        let (t, w) = (0.1, 1e-4);
+        assert!((spread_activation(f, t, 0.0, w) - f(t - w / 2.0)).abs() < 1e-6);
+        // rien avant le début de la fenêtre (le reste euclidien évite les valeurs négatives)
+        assert_eq!(spread_activation(f, 0.01, 0.016, 0.0), 0.0);
+        assert_eq!(spread_activation(f, 0.01, 0.016, 0.04), 0.0);
+        // une fenêtre étendue ralentit la montée sans dépasser 1
+        let (a0, a1) = (f(0.03), spread_activation(f, 0.03, 0.0, 0.045));
+        assert!(a1 < a0 && a1 > 0.0, "{a1} / {a0}");
+        assert!((0..400).all(|k| (0.0..=1.0).contains(&spread_activation(
+            f,
+            k as f64 * 0.0025,
+            0.0,
+            0.045
+        ))));
+    }
 }
 
 // ------------------------------------------------------------------ battement par battement
@@ -617,6 +672,8 @@ pub struct Beat {
     pub tr: f64,
     /// Amplitude d'élastance active (relation force-intervalle × dyssynchronie ; 1 en régime établi).
     pub c: f64,
+    /// Durée du QRS du battement (s) : étendue de la dépolarisation ventriculaire.
+    pub qrs: f64,
 }
 
 /// Activation d'un battement isolé, `tau` secondes après son début.
@@ -673,6 +730,11 @@ pub fn beat_schedule(
             ts,
             tr: p.tr_frac * ts,
             c,
+            qrs: if vb.wide {
+                p.qrs * crate::signals::WIDE_QRS
+            } else {
+                p.qrs
+            },
         });
         ts_prev = ts;
     }
@@ -688,15 +750,29 @@ pub fn beat_schedule(
 /// Activation ventriculaire (max des deux derniers battements), activation active (max des
 /// activations pondérées par l'amplitude de chaque battement) et atriale à l'instant `t`.
 fn activations_at(t: f64, beats: &[Beat], atr: &[f64], p: &Params) -> (f64, f64, f64) {
+    let (e, e_act, _, _, ea) = activations_lr_at(t, beats, atr, p);
+    (e, e_act, ea)
+}
+
+/// Comme [`activations_at`], par ventricule : `(e, e_act)` du VG, `(e, e_act)` du VD (fenêtres
+/// de dépolarisation de [`spread_windows`]), activation atriale.
+fn activations_lr_at(t: f64, beats: &[Beat], atr: &[f64], p: &Params) -> (f64, f64, f64, f64, f64) {
+    // un battement contribue tant que sa fenêtre de dépolarisation la plus tardive n'est pas finie
+    let lag = p.rv_delay.max(0.0) + p.act_spread.max(0.0) * p.qrs * crate::signals::WIDE_QRS;
     let i = beats.partition_point(|b| b.t <= t) as isize - 1;
-    let mut e: f64 = 0.0;
-    let mut e_act: f64 = 0.0;
-    for j in [i - 1, i] {
+    let (mut e, mut e_act, mut er, mut er_act) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let lo = beats.partition_point(|b| b.t <= t - lag) as isize - 2;
+    for j in lo.min(i - 1)..=i {
         if j >= 0 && (j as usize) < beats.len() {
             let b = beats[j as usize];
-            let a = activation_single_g(t - b.t, b.ts, b.tr, p.act_gamma);
+            let f = |x: f64| activation_single_g(x - b.t, b.ts, b.tr, p.act_gamma);
+            let [(dl, wl), (dr, wr)] = spread_windows(p, b.qrs);
+            let a = spread_activation(f, t, dl, wl);
+            let ar = spread_activation(f, t, dr, wr);
             e = e.max(a);
             e_act = e_act.max(b.c * a);
+            er = er.max(ar);
+            er_act = er_act.max(b.c * ar);
         }
     }
     let k = atr.partition_point(|&a| a <= t) as isize - 1;
@@ -706,7 +782,7 @@ fn activations_at(t: f64, beats: &[Beat], atr: &[f64], p: &Params) -> (f64, f64,
             ea = ea.max(activation_single(t - atr[j as usize], p.ta_atr, p.tra_atr));
         }
     }
-    (e, e_act, ea)
+    (e, e_act, er, er_act, ea)
 }
 
 fn flows_beats(
@@ -717,10 +793,10 @@ fn flows_beats(
     atr: &[f64],
 ) -> (Pressures, Flows, f64, f64) {
     let [lv, rv, ao, sv, pa, pv, qa, qp, qm, qt] = *v;
-    let (e, e_act, ea) = activations_at(t, beats, atr, p);
+    let (e, e_act, er, er_act, ea) = activations_lr_at(t, beats, atr, p);
     let pr = Pressures {
         lv: ventricular_pressure_beat(lv, e, e_act, p.ees_lv, p.v0_lv, p.a_lv, p.b_lv),
-        rv: ventricular_pressure_beat(rv, e, e_act, p.ees_rv, p.v0_rv, p.a_rv, p.b_rv),
+        rv: ventricular_pressure_beat(rv, er, er_act, p.ees_rv, p.v0_rv, p.a_rv, p.b_rv),
         ao: (ao - p.v0_ao) / p.c_ao + p.z_ao * qa,
         sv: (1.0 + p.k_ra * ea) * (sv - p.v0_sv) / (p.c_sv * p.ven_cap),
         pa: (pa - p.v0_pa) / p.c_pa + p.z_pa * qp,
