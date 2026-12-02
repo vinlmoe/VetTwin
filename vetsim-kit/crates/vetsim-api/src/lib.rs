@@ -1254,12 +1254,12 @@ impl Engine {
             };
             let (v_lv, v_rv, v_pv, v_sv) = (arr("v_lv"), arr("v_rv"), arr("v_la"), arr("v_ra"));
             let (q_mi, q_ao, q_tr, q_pu) = (arr("q_mi"), arr("q_ao"), arr("q_tr"), arr("q_pu"));
+            let fs = h["fs"].as_f64().unwrap_or(100.0);
             let inp = EchoInputs {
                 v_lv: &v_lv, v_rv: &v_rv, v_pv: &v_pv, v_sv: &v_sv,
-                q_mi: &q_mi, q_ao: &q_ao, q_tr: &q_tr, q_pu: &q_pu,
+                q_mi: &q_mi, q_ao: &q_ao, q_tr: &q_tr, q_pu: &q_pu, dt: 1.0 / fs,
             };
             let (st, s) = echo_series(&cfg, &p, &inp);
-            let fs = h["fs"].as_f64().unwrap_or(100.0);
             let beats: Vec<f64> = h["mechanics"]["beats"]
                 .as_array()
                 .map(|a| a.iter().filter_map(|b| b["t"].as_f64()).collect())
@@ -1287,6 +1287,8 @@ impl Engine {
                     "ra_v": f32s(&s.ra_v), "ra_ax": [col(0, &s.ra_axes), col(1, &s.ra_axes), col(2, &s.ra_axes)],
                     "mi_open": f32s(&s.mi_open), "ao_open": f32s(&s.ao_open),
                     "tr_open": f32s(&s.tr_open), "pu_open": f32s(&s.pu_open),
+                    "mi_leaflet": f32s(&s.mi_leaflet), "tr_leaflet": f32s(&s.tr_leaflet),
+                    "lv_twist": f32s(&s.lv_twist),
                 },
                 "truth": {
                     "n_beats": tr.n_beats, "lvidd": tr.lvidd, "lvids": tr.lvids, "fs": tr.fs,
@@ -1853,6 +1855,45 @@ mod tests {
     /// de Cornell 2004 (1,27–1,85 × BW^0,294), FR de 25 à 45 %, OG/Ao < 1,6 (Rishniw et Erb
     /// 2000), volume maximal de l'OG dans l'IR 95 % de Visser 2019 (0,68–1,62 mL/kg) ;
     /// épaississement systolique de la paroi (volume myocardique conservé).
+    #[test]
+    fn rv_ejection_fraction_matches_published_values() {
+        // FE du VD du chien sain : 53 ± 10 % en IRM (Baumwart et al. 2009, témoins) ; 41,1–62,7 %,
+        // limite basse de référence 42,1 %, en échographie 3D (Feldhütter et al. 2022, n = 116).
+        // Le volume d'éjection des deux ventricules est le même : le VD, à FE plus basse, est plus grand.
+        let mut e = Engine::new();
+        e.load_modules(&bundle());
+        for bw in [5.0, 20.0, 40.0] {
+            let id = j(&e.new_patient(&json!({"bw": bw, "variability": false}).to_string()))
+                ["patient_id"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            let r = j(&e.echo(&id, r#"{"duration_s": 6, "fs": 200, "seed": 3}"#));
+            let v = |k: &str| -> Vec<f64> {
+                r["series"][k]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_f64().unwrap())
+                    .collect()
+            };
+            let ext = |a: &[f64]| {
+                (
+                    a.iter().copied().fold(f64::MAX, f64::min),
+                    a.iter().copied().fold(0.0, f64::max),
+                )
+            };
+            let ((rv_es, rv_ed), (lv_es, lv_ed)) = (ext(&v("v_rv")), ext(&v("v_lv")));
+            let (ef_rv, ef_lv) = (1.0 - rv_es / rv_ed, 1.0 - lv_es / lv_ed);
+            println!("{bw} kg : VD {rv_ed:.1} → {rv_es:.1} mL (FE {:.1} %), VG {lv_ed:.1} → {lv_es:.1} mL (FE {:.1} %)", 100.0 * ef_rv, 100.0 * ef_lv);
+            assert!((0.45..0.60).contains(&ef_rv), "{bw} kg : FE du VD {ef_rv}");
+            assert!(
+                ef_rv < ef_lv && rv_ed > lv_ed,
+                "{bw} kg : VD plus grand et à FE plus basse que le VG"
+            );
+        }
+    }
+
     #[test]
     fn echo_matches_published_healthy_targets() {
         let mut e = Engine::new();

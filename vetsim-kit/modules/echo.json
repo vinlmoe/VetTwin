@@ -8,7 +8,8 @@
   "vref_ml_per_kg": 3.42,
   "shape_ratio_ref": 1.85,
   "long_exponent": 0.27,
-  "source": "vref : VTD du chien sain simulé (68,4 mL à 20 kg, 137 mL à 40 kg ; volumes du modèle proportionnels au poids). shape_ratio_ref (L/D télédiastolique) : placeholder, cohérent avec la coupe grand axe de Visser et al. 2019 (fig. 1, chien sain : grand axe 6,59 cm, aire 22,39 cm², soit L/D ≈ 1,94). long_exponent : calé sur la même figure (grand axe 6,59 → 5,50 cm et volume 62,0 → 31,9 mL entre télédiastole et télésystole : λ = ln(0,835)/ln(0,515) = 0,27 ; un seul chien).",
+  "twist_peak_deg": 9.0,
+  "source": "vref : VTD du chien sain simulé (68,4 mL à 20 kg, 137 mL à 40 kg ; volumes du modèle proportionnels au poids). shape_ratio_ref (L/D télédiastolique) : placeholder, cohérent avec la coupe grand axe de Visser et al. 2019 (fig. 1, chien sain : grand axe 6,59 cm, aire 22,39 cm², soit L/D ≈ 1,94). long_exponent : calé sur la même figure (grand axe 6,59 → 5,50 cm et volume 62,0 → 31,9 mL entre télédiastole et télésystole : λ = ln(0,835)/ln(0,515) = 0,27 ; un seul chien). twist_peak_deg (torsion systolique maximale, rotation de l'apex par rapport à la base, antihoraire vu de l'apex) : 11,6 ± 5,1° chez 45 Irish Wolfhounds adultes (Westrup et McEvoy 2013, Acta Vet Scand 55:41, PMC3672081, lu, échographie de suivi de speckle) et 8,4 ± 3,8° chez 35 chiens sains de 18,4 kg en moyenne (Chetboul et al. 2008, J Vet Intern Med 22:342-350, valeur rapportée par Westrup et McEvoy ; article non lu) ; 9° retenu entre les deux, indépendant du poids et de la maladie (placeholder). Décours : proportionnel à la fraction du volume éjecté dans la fenêtre (placeholder ; la détorsion réelle précède le remplissage).",
   "evidence": "D",
   "calibre_sur": "vref calé sur le modèle ; long_exponent sur un exemple publié (n = 1)"
  },
@@ -71,8 +72,10 @@
   "mitral_annulus_ratio": 0.78,
   "leaflet_ratio": 0.42,
   "open_ref_fraction": 0.25,
+  "leaflet_flow_exponent": 0.5,
+  "leaflet_transit_ms": 45.0,
   "annulus_dilation_exponent": 1.0,
-  "source": "annulus_dilation_exponent : l'anneau mitral se dilate avec le VG dans la MMVD (dilatation annulaire) ; diamètre proportionnel au diamètre télédiastolique du VG rapporté à sa référence (exposant 1, placeholder). Diamètre de l'anneau mitral et longueur des feuillets rapportés au diamètre de référence du VG : placeholders. Ouverture des valves = min(1, débit antérograde / (open_ref_fraction × débit antérograde maximal)) : la valve suit le débit du modèle (fermeture partielle en diastasis, fermeture en systole).",
+  "source": "annulus_dilation_exponent : l'anneau mitral se dilate avec le VG dans la MMVD (dilatation annulaire) ; diamètre proportionnel au diamètre télédiastolique du VG rapporté à sa référence (exposant 1, placeholder). Diamètre de l'anneau mitral et longueur des feuillets rapportés au diamètre de référence du VG : placeholders. Ouverture des valves = min(1, débit antérograde / (open_ref_fraction × débit antérograde maximal)) : la valve suit le débit du modèle (fermeture partielle en diastasis, fermeture en systole). Écartement des feuillets mitraux et tricuspides (affichage ; les aires du Doppler gardent la loi ci-dessus) = (débit / débit maximal)^leaflet_flow_exponent, en moyenne glissante centrée de leaflet_transit_ms. Chez le chien : pleine excursion 44 ± 2 ms avant le pic du débit, excursion peu liée au débit (Laniado et al. 1975, Circulation 51:104-113, 17 chiens à thorax ouvert, résumé lu) ; point E 46 ± 7 ms après l'ouverture, toujours avant le pic du débit, variation de l'excursion 12 % pour 41 % sur le débit maximal (Yellin et al. 1981, Am J Physiol 241:H389-400, résumé lu) ; fermeture diastolique dès la fin de l'ouverture (Tsakiris et al. 1975, J Appl Physiol 39:359-366, marqueurs radio-opaques, 5 chiens, résumé lu) ; réouverture large à la contraction atriale (Meisner et al. 1985, Am J Physiol 249:H604-619, résumé lu). leaflet_transit_ms = 45 d'après ces deux mesures ; leaflet_flow_exponent = 0,5 : placeholder (compression de l'excursion par rapport au débit ; aucune mesure d'excursion en diastasis lue).",
   "evidence": "D",
   "calibre_sur": "non calé"
  },

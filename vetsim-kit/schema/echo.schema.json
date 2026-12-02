@@ -40,7 +40,8 @@
     "calibre_sur",
     "vref_ml_per_kg",
     "shape_ratio_ref",
-    "long_exponent"
+    "long_exponent",
+    "twist_peak_deg"
    ],
    "properties": {
     "source": {
@@ -72,6 +73,11 @@
      "type": "number",
      "minimum": 0,
      "exclusiveMaximum": 0.3333334
+    },
+    "twist_peak_deg": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 40
     }
    }
   },
@@ -322,7 +328,9 @@
     "mitral_annulus_ratio",
     "leaflet_ratio",
     "open_ref_fraction",
-    "annulus_dilation_exponent"
+    "annulus_dilation_exponent",
+    "leaflet_flow_exponent",
+    "leaflet_transit_ms"
    ],
    "properties": {
     "source": {
@@ -354,6 +362,14 @@
     "annulus_dilation_exponent": {
      "type": "number",
      "minimum": 0
+    },
+    "leaflet_flow_exponent": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "leaflet_transit_ms": {
+     "type": "number",
+     "exclusiveMinimum": 0
     }
    }
   },
