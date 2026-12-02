@@ -335,6 +335,8 @@
   "tr_frac": 0.35,
   "emd_v": 0.022,
   "emd_a": 0.0,
+  "act_spread": 0.0,
+  "rv_delay": 0.0,
   "pa_ia": 0.041,
   "sa_block": 0.0,
   "af": 0.0,

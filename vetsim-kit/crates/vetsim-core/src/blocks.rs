@@ -183,9 +183,8 @@ pub fn blocks_of(name: &str) -> &'static [Block] {
         "k_la" => &[PulmonaryCirculation, LeftHeart],
         "k_ra" => &[SystemicCirculation, RightHeart],
         "ta_atr" | "tra_atr" => &[PulmonaryCirculation, SystemicCirculation],
-        "ts_restitution" | "ts_coef" | "act_gamma" | "tr_frac" | "emd_v" => {
-            &[LeftHeart, RightHeart]
-        }
+        "ts_restitution" | "ts_coef" | "act_gamma" | "tr_frac" | "emd_v" | "act_spread"
+        | "rv_delay" => &[LeftHeart, RightHeart],
         "emd_a" => &[PulmonaryCirculation, SystemicCirculation],
         // relation force-intervalle et dyssynchronie : amplitude d'élastance battement par battement
         "ca_tau" | "ca_recirc" | "ees_wide" => &[LeftHeart, RightHeart],
