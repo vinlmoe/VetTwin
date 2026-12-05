@@ -1,0 +1,290 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{lineno}
+\usepackage{amsmath}
+\usepackage{booktabs,array,tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[\textbf{To complete:} #1]}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.15}
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+
+\title{VetTwin: a mechanistic, browser-based virtual canine patient for teaching integrative physiology, pharmacology, cardiology and anesthesia}
+\author{Sébastien Lefebvre\textsuperscript{1}\\[0.4em]
+\small\textsuperscript{1}\todo{department, institution, city, country; corresponding e-mail; ORCID}}
+\date{}
+
+\begin{document}
+\hypersetup{pdfauthor={Sébastien Lefebvre},pdftitle={VetTwin: a mechanistic virtual canine patient}}
+\maketitle
+
+\noindent\textbf{Target journal:} \emph{Journal of Veterinary Medical Education}. \todo{confirm the article category (the manuscript is written as a description of an educational innovation, without learner outcome data) and adjust length, abstract format and reference style to the current author guidelines}
+
+\begin{abstract}
+\noindent Virtual patients used in veterinary education are mostly scripted: their findings are written by the case author, so a learner who asks an unplanned question, changes a dose or waits a day gets no answer. We describe VetTwin, a virtual dog whose findings are computed instead of written. A deterministic engine links a six-compartment cardiovascular loop, baroreflex and autonomic control, cardiac conduction, gas exchange, Stewart acid--base chemistry, renal function, two-compartment pharmacokinetics with effect-site pharmacodynamics, thermoregulation and a real-time anesthesia session. Diseases and drugs are declarative modules that change physiological parameters; the engine contains no disease-specific code, and clinical signs such as a murmur, pulmonary edema, azotemia or a compensatory tachycardia arise from the couplings. Nine diseases, five drugs for conscious patients, twelve injectable anesthetic agents and two inhalants are currently available. From the same simulated state the application derives a lead~II electrocardiogram, heart sounds for auscultation, an animated heart, a virtual echocardiography view with Doppler, blood gases, biochemistry and time courses under treatment. The engine is compiled to WebAssembly and runs entirely in the browser, with no installation, no server and no data transfer; any case can be distributed to a class as a link. Each parameter carries a level of evidence and a source, and automated tests replay published canine data at every change. We report how the model was calibrated, what a replay of published protocols that had not been used for calibration revealed, and which discrepancies remain. We then outline teaching uses and the questions that an evaluation with learners should address. VetTwin is a teaching tool and must not be used for clinical decisions.
+\end{abstract}
+
+\noindent\textbf{Keywords:} virtual patient; simulation; computational physiology; digital twin; canine; cardiology; anesthesia; pharmacology; open educational resource.
+
+\doublespacing
+\linenumbers
+
+%=====================================================================
+\section*{Introduction}
+%=====================================================================
+
+Simulation has a well documented place in health professions education. Technology-enhanced simulation is associated with large gains in knowledge, skills and behaviors when compared with no intervention \citep{cook2011}, and the features that make it effective are known: feedback, repeated practice, a range of difficulty, and integration into the curriculum \citep{issenberg2005,scalese2007}. Veterinary education has adopted these methods for reasons of its own, among them the wish to reduce the use of live animals in teaching \citep{knight2007,valliyate2012}. Physical models and manikins now support the teaching of anesthesia, surgery and clinical skills \citep{musk2017,amitrano2023}.
+
+Screen-based virtual patients are the other branch of simulation. In human health professions they improve skills in comparison with traditional teaching and give at least equivalent knowledge \citep{cook2010,kononowicz2019}. In veterinary curricula they have been used from the basic sciences to the clinical years \citep{byron2014,kleinsorgen2017,reeh2022}, in part to support clinical reasoning, which students find hard to acquire from lectures alone \citep{vinten2016}.
+
+Most of these virtual patients are scripted. An author writes the history, the examination findings and the laboratory results, and sometimes a branching tree of consequences. Scripted cases are faithful to the real case they come from, and they are cheap to play. Their limit is that the patient knows only what the author wrote. If the learner halves the diuretic dose, examines the dog six hours later, or wonders what the blood gas would show in a heavier dog, the case has nothing to say. The relations between the findings, which are the object of physiology and pharmacology teaching, are in the author's head and not in the software.
+
+A model-driven virtual patient reverses this arrangement. The software holds a mathematical model of the organism, and the findings are outputs of that model. Human medicine has several such engines, some of them open, for example HumMod \citep{hester2011} and BioGears \citep{baird2020}, and patient ``digital twins'' are being tested for critical care teaching \citep{rovati2024}. The term digital twin usually implies a model that is continuously updated from the data of one real individual \citep{katsoulakis2024}; the model described here is a generic virtual dog and makes no such claim. To our knowledge, no comparable integrative model of the dog is freely available to veterinary educators in a form that students can open without installing anything.
+
+This article describes VetTwin, a mechanistic virtual canine patient that runs in a web browser. Our aims are to present the principles of its design, to describe the model and the way its values were sourced and checked, to state its known discrepancies, and to outline the teaching uses that it opens. No learner outcome data are reported: the evaluation of the tool with students is the next step, and the last sections say how we intend to approach it.
+
+%=====================================================================
+\section*{Design principles}
+%=====================================================================
+
+Five decisions shaped the tool. Each one answers a teaching need.
+
+\paragraph{Findings emerge from mechanisms.} The engine knows no disease and no drug. A disease module states how a severity between 0 and 1 changes physiological parameters, for example the effective regurgitant orifice of the mitral valve, the mass of functioning nephrons or the alveolar--arterial oxygen gradient. The engine then solves the same equations as for the healthy dog. The murmur, the rise in left atrial pressure, the tachycardia, the hypoxemia of pulmonary edema and the prerenal azotemia under diuretics are not written anywhere. This lets a learner ask ``why'' and trace an answer through the model, and it lets two diseases or a disease and a drug be combined without anyone having written the combination.
+
+\paragraph{Every number has a declared origin.} Each module carries a level of evidence from A to D (A: fitted to published measurements; B: published bounds or criteria; C: plausibility from published ranges; D: teaching placeholder without a source), its references, and validation targets that the automated tests replay. The project rule is that no clinical or pharmacological value is invented without being labelled D. The application shows these levels to the learner, which is a lesson in itself about the uneven evidence base of veterinary medicine.
+
+\paragraph{Results are reproducible.} Randomness comes from an explicit seed, and all transcendental functions use a portable software library, so that a given case gives the same bits on every platform. A teacher can therefore prepare a case, know exactly what each student will see, and discuss the same numbers in class. A deterministic mode without noise is used for verification.
+
+\paragraph{Access requires nothing.} The engine is written in Rust and compiled to WebAssembly. All computation takes place in the student's browser. There is no account, no installation and no server-side computation, and no data leave the device. The application is a folder of static files that can be hosted on any web server or placed in a learning management system.
+
+\paragraph{A case is a link.} The address of the page encodes the body weight, the disease and its stage, the tab displayed, the treatment plan and the time of examination. A teacher distributes a case by sending a link, and a student can send back the link of the state that puzzles them.
+
+%=====================================================================
+\section*{The model}
+%=====================================================================
+
+Figure~\ref{fig:architecture} summarizes the structure. The description below is limited to what a teacher needs in order to judge what the tool can and cannot show; the equations, parameter values and sources are documented block by block in the project repository.
+
+\begin{figure}[p]
+\centering
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=9mm, inner sep=3pt, font=\small, fill=black!4},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  lay/.style={draw, dashed, rounded corners, inner sep=5pt}]
+\node[box] (pat) at (-5.0,0) {Healthy dog\\(allometric scaling,\\individual variability)};
+\node[box] (dis) at (0,0) {Disease modules\\(severity $\to$ parameters)};
+\node[box] (pk) at (5.0,0) {Drug modules\\PK/PD, $C(t)$, effect site};
+\node[box, minimum width=4.4cm] (baro) at (0,-2.2) {Baroreflex and\\autonomic tone};
+\node[box] (cond) at (-3.0,-4.3) {Cardiac conduction\\and rhythm};
+\node[box] (hemo) at (3.0,-4.3) {Hemodynamics\\(6 compartments, valves)};
+\node[box] (met) at (0,-6.5) {Gas exchange, Stewart acid--base,\\O$_2$ transport, lactate, kidney};
+\node[box] (dec) at (-5.4,-6.5) {Decompensation\\and viability};
+\node[box] (sig) at (5.4,-6.5) {Signals: ECG, HRV,\\heart sounds, echo};
+\draw[arr] (pat) -- (dis);
+\draw[arr] (dis) -- (pk);
+\draw[arr] (pk.south) |- (baro.east);
+\draw[arr] (baro) -- node[left,font=\scriptsize]{heart rate, tone} (cond);
+\draw[arr] (cond) -- node[below,font=\scriptsize]{beats, PR} (hemo);
+\draw[arr] (hemo) -- node[right,font=\scriptsize]{arterial pressure} (baro);
+\draw[arr] (hemo) -- node[right,font=\scriptsize,pos=0.35]{output, pressures} (met);
+\draw[arr] (met) -- node[below,font=\scriptsize]{pH, PvO$_2$} (dec);
+\draw[arr] (dec.north) |- node[pos=0.3,left,font=\scriptsize]{contractility, resistance} (baro.west);
+\draw[arr] (hemo) |- (sig.west);
+\node[box, minimum width=14.6cm, font=\footnotesize] (lay) at (0,-8.7) {Layers that read the steady state: dynamic kidney (days) $\cdot$ a dog followed over time (Monte Carlo) $\cdot$\\real-time anesthesia session (seconds) $\cdot$ virtual echocardiography and Doppler};
+\draw[arr] (met) -- (lay);
+\end{tikzpicture}}
+\caption{Structure of the model. Disease and drug modules only modify parameters of the healthy dog. The engine then solves two nested fixed points, the baroreflex and the decompensation loop, around the conduction and hemodynamic simulations. All displayed findings are computed from the resulting state.}
+\label{fig:architecture}
+\end{figure}
+
+\paragraph{Healthy dog and body size.} Every parameter of the healthy dog is an expression of body weight relative to a 20~kg reference. Flows scale with weight to the power 0.75, resistances with the inverse, heart rate and mass-specific oxygen consumption with the power $-0.25$, and volumes linearly. A learner can thus compare a 5~kg and a 40~kg dog with the same disease. Fourteen parameters receive a log-normal individual multiplier, so that a class can be given a population of dogs instead of one textbook patient.
+
+\paragraph{Circulation.} The cardiovascular loop has six compartments: the two ventricles, the aorta, the systemic veins with the right atrium, the pulmonary artery, and the pulmonary veins with the left atrium. Ventricles follow a time-varying elastance with an exponential diastolic pressure--volume relation. The atria contract, with the PR interval of the electrocardiogram as the atrioventricular delay. Ejection is inertial, and both arterial trees are four-element windkessels. Valves leak according to the orifice equation, so that a regurgitant orifice area in square centimeters has the same meaning in the model as on an echocardiography report; the mitral orifice enlarges with the ventricle, within an anatomical bound. The equations are integrated with an adaptive Dormand--Prince scheme \citep{dormand1980} until the cardiac cycle is periodic.
+
+\paragraph{Regulation, rhythm and decompensation.} A baroreflex sets sympathetic and vagal tone, which act on heart rate, contractility, systemic resistance and venous volume. A conduction layer simulates the sinus node, the atrioventricular node with its refractory period, the His--Purkinje system and escape rhythms, beat by beat when the rhythm is irregular. An outer loop adds the effects of acidemia, tissue hypoxia, hypoxemia and low coronary perfusion pressure on the heart and vessels. When no viable steady state exists, the engine reports the death of the patient with its cause, for example cardiac arrest, circulatory collapse or oxygen debt. Students can therefore meet the limits of compensation without harm to anyone.
+
+\paragraph{Gas exchange, acid--base and metabolism.} Ventilation responds to carbon dioxide, pH and hypoxemia. Oxygen transport uses a Hill curve with the canine Bohr shift. Plasma pH is obtained from the strong ion approach with the canine buffer constants of \citet{constable2005}, so that a change in sodium, chloride, albumin, lactate or unmeasured anions moves the pH for a stated reason. Lactate rises with the oxygen extraction ratio.
+
+\paragraph{Kidney.} Glomerular filtration depends on nephron mass, arterial pressure, cardiac output and sympathetic tone. A dynamic layer follows sodium, potassium, extracellular volume, a two-component aldosterone response, creatinine and urea over days, within a validated domain that is at present limited to furosemide given for up to 14 days.
+
+\paragraph{Drugs.} Each drug has two-compartment kinetics with oral, intramuscular and subcutaneous depots, clearance that depends on renal and hepatic function, and an effect-site compartment. Therapeutic effects saturate; separate toxic terms extend the dose--response relation beyond the therapeutic plateau. Five drugs are available for conscious patients: furosemide, with kinetics and diuretic effect fitted to published canine data \citep{koh2021}, pimobendan, atropine, a generic beta-blocker and a generic opioid. The evidence level of each is displayed; several pharmacodynamic constants are placeholders.
+
+\paragraph{Diseases.} Table~\ref{tab:diseases} lists the nine disease modules. Stages follow the published classifications where they exist, the ACVIM stages for myxomatous mitral valve disease \citep{keene2019} and the IRIS stages for chronic kidney disease \citep{iris2026}.
+
+\begin{table}[t]
+\caption{Disease modules, the parameters that they modify, and findings that the engine then produces without further instruction. Evidence: level declared in the module (B: published bounds; C: plausibility from published ranges; D: placeholder).}
+\label{tab:diseases}
+\small
+\begin{tabularx}{\linewidth}{@{}P{3.3cm}LLc@{}}
+\toprule
+Module & Parameters modified (examples) & Emergent findings (examples) & Evidence\\
+\midrule
+Myxomatous mitral valve disease & mitral regurgitant orifice, ventricular remodeling, late fluid retention, autonomic imbalance & murmur and its grade, left atrial enlargement, tachycardia, pulmonary edema and hypoxemia, post-capillary pulmonary hypertension & C\\
+Chronic kidney disease & nephron mass, unmeasured anions, phosphate, hemoglobin, pressure set point & azotemia by IRIS stage, metabolic acidosis, anemia, slower drug clearance & B\\
+Hypoadrenocorticism & sodium, chloride, potassium, blood volume, vascular tone & low Na:K ratio, hypovolemia, ECG changes of hyperkalemia, crisis & C\\
+Pneumonia & alveolar--arterial gradient, ventilatory drive, metabolic rate & hypoxemia, hypocapnia, tachycardia & C\\
+Pre-capillary pulmonary hypertension & pulmonary resistance, compliance and impedance & tricuspid regurgitation jet, shortened pulmonary acceleration time, enlarged pulmonary trunk & C\\
+Atrial fibrillation & atrial activation, nodal refractory period & irregular ventricular response, loss of atrial contribution to filling & C\\
+Atrioventricular block & PR interval, nodal refractory period, infranodal conduction & first degree, Wenckebach, 2:1 and complete block with ventricular escape & C\\
+Ventricular premature complexes & ectopic rate & wide complexes, post-extrasystolic potentiation & D\\
+Sick sinus syndrome & sinoatrial block, escape rates & pauses, bradycardia & D\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Signals derived from the state.} The lead~II electrocardiogram is built from the conduction events, with the effects of potassium on its waves. Heart rate variability comes from a 20~Hz autonomic simulation calibrated on short-term recordings in healthy dogs \citep{bogucki2015}. Heart sounds are synthesized from the simulated valve events and regurgitant flow, at the apex or the base; their spectral and temporal features were measured on recordings of the heart sound library of the University of Veterinary Medicine Hannover \citep{tiho}, none of which is copied or embedded. The virtual echocardiography view turns simulated volumes and flows into chamber geometry, B-mode and M-mode images, and color, pulsed and continuous Doppler. The shape of the heart is taken from an open segmented human heart \citep{rodero2021,rodero2021data}, because we found no open canine segmentation; dimensions remain those of the canine model.
+
+\paragraph{Anesthesia.} A session advances in real time or faster. It adds to the engine the kinetics of twelve injectable agents with their antagonists, the uptake and distribution of isoflurane and sevoflurane through a breathing circuit, body stores of oxygen and carbon dioxide, depth of anesthesia, nociception during two surgical procedures, heat loss, fluids and hemorrhage. The learner prepares syringes and infusions, sets the vaporizer and the ventilator, and watches a monitor. A session without drugs reproduces the steady state to numerical precision, which is checked by a test.
+
+\paragraph{A dog followed over time.} One dog is drawn once, with its own physiology and its own pharmacokinetics, and is then followed under treatment. Optional sources of variation add biological fluctuation, good and bad days of the disease, and analytical imprecision. Repeated runs give percentile bands. The amplitudes are placeholders at this stage.
+
+%=====================================================================
+\section*{Sources, calibration and verification}
+%=====================================================================
+
+\paragraph{Calibration.} The healthy 20~kg dog was fitted to published reference values in conscious dogs \citep{haskins2005}. In deterministic mode the current engine gives a heart rate of 86/min, a mean arterial pressure of 103~mmHg, a cardiac output of 3.3~L/min, a mean pulmonary arterial pressure of 14~mmHg, a mean left atrial pressure of 5.4~mmHg, an arterial pH of 7.38 and a PaCO$_2$ of 40~mmHg. These are calibration results and not a validation, since no data were held out. Disease modules were then fitted to stage criteria or to published measurements, for example regurgitant orifice areas and regurgitant fractions by ACVIM stage \citep{koch2024}. Figure~\ref{fig:sweep} shows what the engine produces when only the severity of mitral valve disease is increased: left atrial pressure, heart rate and arterial oxygen follow from the regurgitation and are not prescribed stage by stage.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_mmvd_sweep.pdf}
+\caption{Myxomatous mitral valve disease in a 20~kg virtual dog, deterministic mode, severity from 0.05 to 1 (39 simulations; bands: ACVIM stages as mapped by the module). The module enlarges the regurgitant orifice and, late in the disease, adds fluid retention and autonomic imbalance. Left atrial pressure, heart rate and arterial PO$_2$ are outputs. Hypoxemia appears when left atrial pressure exceeds the edema threshold of the model (24~mmHg).}
+\label{fig:sweep}
+\end{figure}
+
+\paragraph{Replay of protocols not used for calibration.} Comparing a model with the data used to fit it says little. We therefore replayed published canine protocols that had played no part in the calibration: metabolic acid--base disorders, pneumonia, Addisonian crisis, complete atrioventricular block, hemorrhage, oxygenation under anesthesia, recovery, perioperative hypothermia and constant rate infusions. This exercise found one engine defect (the cardiac cycle had not reached a periodic state in hypovolemia, which overestimated arterial pressure), one wrong physiological law (the respiratory compensation of metabolic acidosis) and eleven calibration errors. Table~\ref{tab:validation} gives examples. Two points must be stated plainly. First, once a published value has been used to correct a parameter, the agreement in the last column is no longer an independent test; the only held-out check in the table is the dexmedetomidine infusion at 2~\textmu g/kg/h. Second, four discrepancies were left uncorrected because they would require a mechanism that the model lacks; three of them appear in the table.
+
+\begin{table}[t]
+\caption{Examples from the replay of published canine protocols. ``Before'': engine as calibrated; ``after'': engine after correction. Values marked $^{a}$ were read from the abstract of the source only. Rows above the rule were corrected; the agreement after correction is in-sample except for the row marked $^{b}$. Rows below the rule were left uncorrected.}
+\label{tab:validation}
+\small
+\begin{tabularx}{\linewidth}{@{}LP{2.1cm}P{2.3cm}P{4.4cm}@{}}
+\toprule
+Quantity & Before & After & Published\\
+\midrule
+Respiratory compensation, $\Delta$PaCO$_2$/$\Delta$HCO$_3^-$ (mmHg per mmol/L) & 0.41 & 0.74 & 0.74$^{a}$ \citep{madias1984}\\
+Pneumonia at an A--a gradient of 47~mmHg: PaCO$_2$ (mmHg); heart rate (/min) & 38.1; 87 & 29.9; 118 & 28.8 \citep{viitanen2017}; 117--130 \citep{goggs2022,young2022}\\
+Complete atrioventricular block: ventricular rate (/min) & 57 & 42 & 43--47 \citep{vanbavel2023}\\
+PaO$_2$ under oxygen, anesthetized dog (mmHg) & 628--660 & 523--550 & 523--579 \citep{kato2024,itami2019,mosing2025}\\
+Sternal recumbency after 2~h of isoflurane at 1 MAC (min) & 104 & 16 & 14.7--18.0 \citep{rastas2025}\\
+Fall in body temperature at 60, 120, 180~min of anesthesia ($^\circ$C) & 1.4, 2.7, 4.0 & 2.0, 2.6, 2.8 & 2.0, 2.6, 2.9$^{a}$ \citep{redondo2012}\\
+Isoflurane MAC sparing, dexmedetomidine 2~\textmu g/kg/h (\%)$^{b}$ & 69 & 50 & 43.4 \citep{acevedo2014}\\
+\midrule
+Difference in resting heart rate between a 5~kg and a 55~kg dog (/min) & 56 & unchanged & about 10$^{a}$ \citep{hezzell2013}\\
+Recovery after 2~h of isoflurane at 1.5 MAC (min) & extubation 44 & extubation 39 & standing at 26$^{a}$ \citep{lopez2009}\\
+Respiratory rate in pneumonia (/min) & 24 & 28 & 41--61 \citep{viitanen2017,young2022}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Automated verification.} Every change to the engine runs four families of tests. A literature bench replays 21 steady-state checks, each with a published range and its source, together with hemorrhage and anesthesia scenarios. A reference set of 2,024 values is compared with a second, independent implementation of the model in Python, written to cross-check the first. Property tests verify qualitative behavior, for instance that the murmur grade rises with the severity of mitral disease and that each anesthetic effect disappears in a control run without the agent. Finally, the browser build recomputes the reference cases and compares them bit for bit with the native program before the site is published.
+
+%=====================================================================
+\section*{The application}
+%=====================================================================
+
+The learner chooses a body weight, a disease and a stage, and opens one of eight views (Figure~\ref{fig:app}). The \emph{Patient} view shows vital signs, the electrocardiogram, pressure tracings, hemodynamics, blood gases and biochemistry. \emph{Respiration} details gas exchange. \emph{Model diagram} displays the blocks of Figure~\ref{fig:architecture} and highlights the parameters that the disease or the drugs have changed, with their evidence level. \emph{Auscultation} plays the heart sounds at the apex or base with a phonocardiogram and spectrogram. \emph{Animated heart} shows the mechanical and electrical events of each beat, including the fate of each impulse at the atrioventricular node. \emph{Echocardiography} offers a steerable probe, reference views, M-mode, Doppler and calipers whose measurements can be compared with the true values of the model; a telephone can serve as the probe through its gyroscope. \emph{Treatment} takes a dosing plan and displays plasma concentrations, effects, volume status, electrolytes and renal markers over days, with a full examination at any chosen time. \emph{Anesthesia} runs the real-time session described above and produces an anesthetic record.
+
+\begin{figure}[p]
+\centering
+\begin{tabular}{@{}c@{\hspace{2mm}}c@{}}
+\includegraphics[width=0.49\linewidth]{shot_patient.png} & \includegraphics[width=0.49\linewidth]{shot_heart.png}\\[-1mm]
+\small (a) & \small (b)\\[1mm]
+\includegraphics[width=0.49\linewidth]{shot_echo.png} & \includegraphics[width=0.49\linewidth]{shot_treatment.png}\\[-1mm]
+\small (c) & \small (d)
+\end{tabular}
+\caption{Views of the application (the interface is currently in French). (a) Patient view, mitral valve disease stage~C in a 20~kg dog: vital signs, electrocardiogram and pressures of the aorta, left ventricle and left atrium. (b) Animated heart in first-degree atrioventricular block, with synchronized electrocardiogram, activation, pressures and valve flows. (c) Virtual echocardiography, right parasternal long-axis view. (d) Seven days of furosemide and pimobendan in the dog of panel (a): plasma concentrations, effect, blood volume deficit and cumulative induced diuresis.}
+\label{fig:app}
+\end{figure}
+
+%=====================================================================
+\section*{Teaching uses}
+%=====================================================================
+
+The tool has not yet been evaluated with learners, and the following uses are proposals. They are chosen because each relies on something that a scripted case cannot provide. Table~\ref{tab:uses} gives them in a form that a teacher can adapt.
+
+\begin{table}[t]
+\caption{Proposed learning activities. Each can be distributed as a link that opens the case in the stated view.}
+\label{tab:uses}
+\small
+\begin{tabularx}{\linewidth}{@{}P{3.0cm}P{2.2cm}LL@{}}
+\toprule
+Activity & Learners & Task & What the model adds\\
+\midrule
+From orifice to edema & preclinical physiology & Increase the severity of mitral disease step by step; predict, then observe, the changes in left atrial pressure, heart rate and PaO$_2$ & A causal chain that can be followed block by block in the model diagram\\
+Reading an acid--base disorder & preclinical and clinical & Compare blood gases and electrolytes in chronic kidney disease, Addisonian crisis and pneumonia; name the primary disorder and the compensation & Strong ion variables and compensation computed, not tabulated\\
+Diuretic and kidney & pharmacology, internal medicine & Design a furosemide plan for a dog in stage~C; examine it at peak and trough; find the dose at which creatinine rises & Time courses, effect-site delay, braking, prerenal azotemia\\
+Rhythm and mechanics & cardiology & In atrial fibrillation and in each degree of atrioventricular block, relate the electrocardiogram to pressures, to the animated heart and to what is heard & One state shown as trace, sound, image and number\\
+Finding the views & imaging & Obtain the reference echocardiographic views, measure the left atrium-to-aorta ratio and compare with the true value & A probe to steer and immediate feedback on measurement error\\
+First anesthetic & anesthesia & Premedicate, induce and maintain a healthy dog for an ovariohysterectomy; manage hypotension, apnea and hypothermia; then repeat in a dog with mitral disease & Consequences of dose, speed of injection and timing, without risk\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three features of the design serve what is known about effective simulation \citep{issenberg2005}. Practice can be repeated at will, on a personal device, at no cost. Difficulty can be graded, from a healthy dog to a combination of diseases and drugs. Feedback is immediate and explanatory, because the learner can see which parameters moved. The tool is not meant to look like a clinic. Its fidelity lies in the relations between variables, which is the kind of fidelity that matters when the learning objective is conceptual \citep{hamstra2014}.
+
+%=====================================================================
+\section*{Opportunities}
+%=====================================================================
+
+\paragraph{Teachers as authors.} Because diseases, drugs and procedures are declarative files checked against a schema, a teacher can in principle add a condition without programming, by stating which parameters it changes and on what evidence. A form-based module editor is planned to make this practical. Writing a module is also a demanding exercise for advanced students or residents, who must decide what a disease does to the organism and defend each number.
+
+\paragraph{Populations and assessment.} A seed defines a dog. A teacher can give each student a different dog with the same disease, which makes copying pointless and makes the class discussion richer, or generate cohorts for exercises in clinical epidemiology and in the interpretation of reference intervals. Since the true state of the virtual patient is known, a student's diagnosis, measurement or treatment plan can be scored against it.
+
+\paragraph{Reasoning under uncertainty.} A planned extension inverts the model: from a set of blood gas and biochemistry results, it would estimate which diseases and severities are compatible with them, with their probabilities. This would give learners a quantitative picture of a differential diagnosis and of the value of each additional test.
+
+\paragraph{Integration and games.} The engine exposes a versioned programming interface and also runs on mobile and desktop platforms. Planned work includes a connection to learning management systems, so that an activity can record what the learner did, and the use of the engine as the patient in serious games, a format that is spreading in veterinary education \citep{toftaker2026}.
+
+\paragraph{Preparation for the clinic and for hands-on simulation.} The tool does not train manual skills. It can prepare the reasoning that surrounds them, before a manikin-based anesthesia session \citep{musk2017,amitrano2023}, before auscultation of real patients \citep{wood2024} or before focused cardiac ultrasound training \citep{huh2024}. Where physiology or pharmacology practical classes still use live animals to demonstrate cardiovascular or anesthetic effects, a mechanistic simulation is a candidate replacement to be evaluated \citep{knight2007}.
+
+\paragraph{Evaluation.} The claims above are hypotheses. We plan to study usability and acceptance first, and then learning outcomes in comparison with scripted cases and with usual teaching, with attention to transfer: whether students who have explored the model reason better about real patients. A specific risk deserves study. A learner may take a plausible but wrong output for a fact. The display of evidence levels and of known discrepancies is our first answer, and its effect on learners is itself a research question.
+
+%=====================================================================
+\section*{Limitations}
+%=====================================================================
+
+VetTwin is a teaching tool. Its parameters are partly fitted to published canine averages and are not clinically validated, and no output may be used to decide a dose, a treatment or a prognosis for a real animal. This warning is displayed in the application.
+
+The comparison with the literature was done by the author and is not an external review. Several published values were read from abstracts only, as Table~\ref{tab:validation} indicates. Many constants are placeholders, among them the pharmacodynamics of three of the five drugs for conscious patients, all amplitudes of variation over time, the intensities of surgical stimulation, and most of the acoustic and anatomical constants of the echocardiography view, whose heart shape is human.
+
+Known discrepancies remain. Resting heart rate depends too strongly on body weight. Respiratory rate in pneumonia is too low, recovery from deep inhalant anesthesia is too slow, and apneic desaturation is too fast. At two times the minimum alveolar concentration of an inhalant, arterial pressure falls more and heart rate rises less than published, and the anesthesia targets have not been replayed since the last revision of the hemodynamic engine. Chronic kidney disease does not yet reproduce the early acidosis and potassium changes reported in dogs. Mitral disease has no chronic atrial remodeling in the echocardiography view, and the second heart sound comes too late after the first. Only the dog is modeled.
+
+Lastly, the interface is in French at present; an English version is needed before use elsewhere. And this article reports no data on learning.
+
+%=====================================================================
+\section*{Conclusion}
+%=====================================================================
+
+A virtual patient whose findings are computed can answer questions that its author did not foresee, and it shows learners the mechanisms that link one finding to another. VetTwin brings such a patient to veterinary students in a browser, with the origin and the weakness of each number in view. The model is incomplete and several of its outputs are wrong in ways that we have listed. We offer it to the veterinary education community as a tool to try, to criticize and to extend, and as a basis for the evaluation studies that must now follow.
+
+\singlespacing
+\nolinenumbers
+
+\section*{Availability}
+The application is accessible at \url{https://vinlmoe.github.io/VetTwin/}. \todo{state the availability and license of the source code and modules, and archive the version described here with a DOI}
+
+\section*{Declarations}
+\noindent\textbf{Ethics.} No human participants or animals were involved in this work. \todo{confirm wording required by the journal}\\
+\textbf{Funding.} \todo{funding statement}\\
+\textbf{Conflict of interest.} \todo{declaration}\\
+\textbf{Use of generative artificial intelligence.} \todo{declare, as the journal's policy requires, any use of AI tools in software development and in the preparation of the manuscript}\\
+\textbf{Acknowledgments.} \todo{acknowledgments}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}
