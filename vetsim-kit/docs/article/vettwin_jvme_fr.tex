@@ -1,0 +1,325 @@
+% Version française de travail de vettwin_jvme.tex, pour relecture par l'auteur.
+% La version à soumettre est la version anglaise ; toute correction retenue ici doit y être reportée.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{lineno}
+\usepackage{amsmath}
+\usepackage{booktabs,array,tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[\textbf{À compléter :} #1]}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.15}
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+
+\title{VetTwin : un patient canin virtuel mécanistique dans le navigateur pour enseigner la physiologie intégrative, la pharmacologie, la cardiologie et l'anesthésie}
+\author{Sébastien Lefebvre\textsuperscript{1}\\[0.4em]
+\small\textsuperscript{1}\todo{département, établissement, ville, pays ; adresse électronique de correspondance ; ORCID}}
+\date{}
+
+\begin{document}
+\hypersetup{pdfauthor={Sébastien Lefebvre},pdftitle={VetTwin : un patient canin virtuel mécanistique}}
+\maketitle
+
+\noindent\fbox{\parbox{0.92\linewidth}{\textbf{Version française de travail, pour relecture.} Traduction de \texttt{vettwin\_jvme.tex}, section par section et dans le même ordre. La version à soumettre est la version anglaise : toute correction retenue ici doit y être reportée. Les lignes sont numérotées pour faciliter les remarques.}}
+
+\medskip
+\noindent\textbf{Revue visée :} \emph{Journal of Veterinary Medical Education}. \todo{confirmer la catégorie d'article (le manuscrit est rédigé comme la description d'une innovation pédagogique, sans données sur les apprenants) et ajuster la longueur, le format du résumé et le style des références aux consignes actuelles}
+
+\begin{abstract}
+\noindent Les patients virtuels utilisés dans l'enseignement vétérinaire sont pour la plupart scénarisés : leurs résultats sont écrits par l'auteur du cas, si bien que l'étudiant qui pose une question imprévue, change une dose ou attend un jour n'obtient pas de réponse. Nous décrivons VetTwin, un chien virtuel dont les résultats sont calculés au lieu d'être écrits. Un moteur déterministe relie une boucle cardiovasculaire à six compartiments, le baroréflexe et le contrôle autonome, la conduction cardiaque, les échanges gazeux, l'équilibre acido-basique selon Stewart, la fonction rénale, une pharmacocinétique à deux compartiments avec pharmacodynamie au site d'effet, la thermorégulation et une session d'anesthésie en temps réel. Les maladies et les médicaments sont des modules déclaratifs qui modifient des paramètres physiologiques ; le moteur ne contient aucun code propre à une maladie, et les signes cliniques, par exemple un souffle, un œdème pulmonaire, une azotémie ou une tachycardie compensatrice, naissent des couplages. Neuf maladies, cinq médicaments pour le patient vigile, douze agents anesthésiques injectables et deux halogénés sont disponibles. À partir du même état simulé, l'application produit un électrocardiogramme en dérivation~II, des bruits du cœur pour l'auscultation, un cœur animé, une échocardiographie virtuelle avec Doppler, des gaz du sang, une biochimie et des évolutions sous traitement. Le moteur est compilé en WebAssembly et tourne entièrement dans le navigateur, sans rien à installer et sans envoi de données à un serveur ; tout cas peut être distribué à une classe par un lien. Chaque paramètre porte un niveau de preuve et une source, et des tests automatiques rejouent des données canines publiées à chaque modification. Nous rapportons comment le modèle a été calé, ce qu'a révélé le rejeu de protocoles publiés qui n'avaient pas servi au calage, et quels écarts subsistent. L'application web est le banc sur lequel le modèle est testé. Le moteur est conçu pour être porté ensuite dans des salles de simulation, où un petit ordinateur de type Raspberry Pi le ferait tourner et où des microcontrôleurs Arduino ou ESP32 le relieraient à un mannequin, à un moniteur et au matériel d'anesthésie, afin que les étudiants agissent sur de vrais instruments et que le patient réponde comme le modèle le calcule. Nous esquissons cette voie, des usages pédagogiques et les questions auxquelles une évaluation avec des apprenants devra répondre. VetTwin est un outil pédagogique et ne doit pas servir à des décisions cliniques.
+\end{abstract}
+
+\noindent\textbf{Mots-clés :} patient virtuel ; simulation ; salle de simulation ; microcontrôleur ; physiologie computationnelle ; jumeau numérique ; chien ; cardiologie ; anesthésie ; pharmacologie ; ressource éducative libre.
+
+\onehalfspacing
+\linenumbers
+
+%=====================================================================
+\section*{Introduction}
+%=====================================================================
+
+La plupart des patients virtuels utilisés dans l'enseignement vétérinaire sont scénarisés. Un auteur écrit l'anamnèse, les résultats de l'examen et ceux du laboratoire, parfois un arbre de conséquences. Les cas scénarisés sont fidèles au cas réel dont ils sont tirés, et ils coûtent peu à jouer. Leur limite est que le patient ne sait que ce que l'auteur a écrit. Si l'étudiant divise par deux la dose de diurétique, examine le chien six heures plus tard ou se demande ce que montreraient les gaz du sang chez un chien plus lourd, le cas n'a rien à dire. Les relations entre les résultats, qui sont l'objet de l'enseignement de la physiologie et de la pharmacologie, restent dans la tête de l'auteur.
+
+L'intérêt de la simulation elle-même est établi. La simulation assistée par la technologie est associée à des gains importants de connaissances, de compétences et de comportements par rapport à l'absence d'intervention \citep{cook2011}, et les caractéristiques qui la rendent efficace sont connues : rétroaction, pratique répétée, gamme de difficultés et intégration au cursus \citep{issenberg2005,scalese2007}. Les patients virtuels sur écran améliorent les compétences par rapport à l'enseignement traditionnel et donnent des connaissances au moins équivalentes \citep{cook2010,kononowicz2019}. L'enseignement vétérinaire a ses propres raisons d'adopter ces méthodes, dont la volonté de réduire le recours aux animaux vivants \citep{knight2007,valliyate2012}. Des modèles physiques et des mannequins servent aujourd'hui à enseigner l'anesthésie et les gestes cliniques \citep{musk2017,amitrano2023}, et des patients virtuels ont été utilisés des sciences fondamentales jusqu'aux années cliniques \citep{byron2014,kleinsorgen2017,reeh2022}, en partie pour soutenir le raisonnement clinique, que les étudiants peinent à acquérir par les seuls cours magistraux \citep{vinten2016}.
+
+Un patient virtuel piloté par un modèle inverse la disposition du cas scénarisé. Le logiciel contient un modèle mathématique de l'organisme, et les résultats sont des sorties de ce modèle. La médecine humaine dispose de plusieurs moteurs de ce type, certains ouverts, par exemple HumMod \citep{hester2011} et BioGears \citep{baird2020}, et des «~jumeaux numériques~» de patients sont à l'essai pour l'enseignement des soins intensifs \citep{rovati2024}. Le terme de jumeau numérique suppose en général un modèle mis à jour en continu à partir des données d'un individu réel \citep{katsoulakis2024} ; le modèle décrit ici est un chien virtuel générique et n'a pas cette prétention. À notre connaissance, aucun modèle intégratif comparable du chien n'est librement accessible aux enseignants vétérinaires sous une forme que les étudiants puissent ouvrir sans rien installer.
+
+Cet article décrit VetTwin, un patient canin virtuel mécanistique qui tourne dans un navigateur web. Le navigateur est l'endroit où le modèle est testé et où les étudiants peuvent déjà s'en servir. Le projet n'est pas destiné à s'y arrêter : le moteur a été écrit pour devenir le patient d'une salle de simulation, relié à un mannequin et à du matériel réel par une électronique peu coûteuse. Nos objectifs sont de présenter les principes de sa conception, de décrire le modèle et la façon dont ses valeurs ont été sourcées et vérifiées, d'énoncer ses écarts connus et d'esquisser les usages pédagogiques qu'il ouvre, d'abord à l'écran puis en salle. Aucune donnée sur les apprenants n'est rapportée : l'évaluation de l'outil avec des étudiants est l'étape suivante, et les dernières sections disent comment nous comptons l'aborder.
+
+%=====================================================================
+\section*{Principes de conception}
+%=====================================================================
+
+Six décisions ont façonné l'outil. Chacune répond à un besoin d'enseignement.
+
+\paragraph{Les signes émergent des mécanismes.} Le moteur ne connaît ni maladie ni médicament. Un module de maladie indique comment une sévérité comprise entre 0 et 1 modifie des paramètres physiologiques, par exemple l'orifice régurgitant effectif de la valve mitrale, la masse de néphrons fonctionnels ou le gradient alvéolo-artériel en oxygène. Le moteur résout ensuite les mêmes équations que pour le chien sain. Le souffle, l'élévation de la pression de l'oreillette gauche, la tachycardie, l'hypoxémie de l'œdème pulmonaire et l'azotémie prérénale sous diurétique ne sont écrits nulle part. L'étudiant peut ainsi demander «~pourquoi~» et suivre une réponse à travers le modèle, et deux maladies, ou une maladie et un médicament, peuvent être combinés sans que personne ait écrit la combinaison.
+
+\paragraph{Chaque nombre a une origine déclarée.} Chaque module porte un niveau de preuve de A à D (A : calé sur des mesures publiées ; B : bornes ou critères publiés ; C : plausibilité à partir d'intervalles publiés ; D : valeur pédagogique provisoire, sans source), ses références et des cibles de validation que les tests automatiques rejouent. La règle du projet est qu'aucune valeur clinique ou pharmacologique n'est inventée sans être marquée D. L'application montre ces niveaux à l'étudiant, qui voit ainsi combien la base de preuves de la médecine vétérinaire est inégale.
+
+\paragraph{Les résultats sont reproductibles.} L'aléa vient d'une graine explicite, et toutes les fonctions transcendantes utilisent une bibliothèque logicielle portable, de sorte qu'un cas donné produit les mêmes bits sur toutes les plateformes. Un enseignant peut donc préparer un cas, savoir exactement ce que chaque étudiant verra et discuter des mêmes chiffres en classe. Un mode déterministe sans bruit sert à la vérification.
+
+\paragraph{L'accès ne demande rien.} Le moteur est écrit en Rust et compilé en WebAssembly. Tout le calcul se fait dans le navigateur de l'étudiant. Il n'y a rien à installer ni de compte à créer, et aucune donnée ne quitte l'appareil. L'application est un dossier de fichiers statiques qui peut être hébergé sur n'importe quel serveur web ou déposé dans une plateforme d'enseignement.
+
+\paragraph{Le moteur est séparé de tout écran.} Le noyau ne fait ni entrée ni sortie et dépend de quatre petites bibliothèques. Il reçoit et renvoie des messages, et c'est l'appelant qui décide de ce qu'il en fait. Le même moteur tourne déjà comme programme natif, dans le navigateur et dans une application mobile et de bureau. C'est cette séparation qui permet au patient de quitter le navigateur, comme décrit plus bas.
+
+\paragraph{Un cas est un lien.} L'adresse de la page code le poids, la maladie et son stade, l'onglet affiché, le schéma de traitement et l'instant de l'examen. Un enseignant distribue un cas en envoyant un lien, et un étudiant peut renvoyer le lien de l'état qui le laisse perplexe.
+
+%=====================================================================
+\section*{Le modèle}
+%=====================================================================
+
+La figure~\ref{fig:architecture} résume la structure. La description qui suit se limite à ce dont un enseignant a besoin pour juger de ce que l'outil peut et ne peut pas montrer ; les équations, les valeurs des paramètres et les sources sont documentées bloc par bloc dans le dépôt du projet.
+
+\begin{figure}[p]
+\centering
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=9mm, inner sep=3pt, font=\small, fill=black!4},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (pat) at (-5.2,0) {Chien sain\\(allométrie,\\variabilité individuelle)};
+\node[box] (dis) at (0,0) {Modules de maladie\\(sévérité $\to$ paramètres)};
+\node[box] (pk) at (5.2,0) {Modules de médicament\\PK/PD, $C(t)$, site d'effet};
+\node[box, minimum width=4.4cm] (baro) at (0,-2.2) {Baroréflexe et\\tonus autonome};
+\node[box] (cond) at (-3.0,-4.3) {Conduction cardiaque\\et rythme};
+\node[box] (hemo) at (3.0,-4.3) {Hémodynamique\\(6 compartiments, valves)};
+\node[box] (met) at (0,-6.5) {Échanges gazeux, acide-base de Stewart,\\transport de l'O$_2$, lactate, rein};
+\node[box] (dec) at (-6.0,-6.5) {Décompensation\\et viabilité};
+\node[box] (sig) at (6.0,-6.5) {Signaux : ECG, VFC,\\bruits du cœur, écho};
+\draw[arr] (pat) -- (dis);
+\draw[arr] (dis) -- (pk);
+\draw[arr] (pk.south) |- (baro.east);
+\draw[arr] (baro) -- node[left,font=\scriptsize]{fréquence, tonus} (cond);
+\draw[arr] (cond) -- node[below,font=\scriptsize]{battements, PR} (hemo);
+\draw[arr] (hemo) -- node[right,font=\scriptsize]{pression artérielle} (baro);
+\draw[arr] (hemo) -- node[right,font=\scriptsize,pos=0.35]{débit, pressions} (met);
+\draw[arr] (met) -- node[below,font=\scriptsize]{pH, PvO$_2$} (dec);
+\draw[arr] (dec.north) |- node[pos=0.3,left,font=\scriptsize]{contractilité, résistance} (baro.west);
+\draw[arr] (hemo) |- (sig.west);
+\node[box, minimum width=15cm, font=\footnotesize] (lay) at (0,-8.7) {Couches qui lisent l'état stationnaire : rein dynamique (jours) $\cdot$ un chien suivi dans le temps (Monte-Carlo) $\cdot$\\session d'anesthésie en temps réel (secondes) $\cdot$ échocardiographie virtuelle et Doppler};
+\draw[arr] (met) -- (lay);
+\end{tikzpicture}}
+\caption{Structure du modèle. Les modules de maladie et de médicament ne font que modifier des paramètres du chien sain. Le moteur résout ensuite deux points fixes emboîtés, le baroréflexe et la boucle de décompensation, autour des simulations de la conduction et de l'hémodynamique. Tous les résultats affichés sont calculés à partir de l'état obtenu.}
+\label{fig:architecture}
+\end{figure}
+
+\paragraph{Chien sain et format.} Chaque paramètre du chien sain est une expression du poids rapporté à une référence de 20~kg. Les débits varient comme le poids à la puissance 0,75, les résistances comme son inverse, la fréquence cardiaque et la consommation d'oxygène par kilogramme à la puissance $-0{,}25$, et les volumes linéairement. L'étudiant peut ainsi comparer un chien de 5~kg et un chien de 40~kg atteints de la même maladie. Quatorze paramètres reçoivent un multiplicateur individuel log-normal, ce qui permet de donner à une classe une population de chiens au lieu d'un patient de manuel.
+
+\paragraph{Circulation.} La boucle cardiovasculaire compte six compartiments : les deux ventricules, l'aorte, les veines systémiques avec l'oreillette droite, l'artère pulmonaire, et les veines pulmonaires avec l'oreillette gauche. Les ventricules suivent une élastance variable dans le temps, avec une relation pression-volume diastolique exponentielle. Les oreillettes se contractent, l'intervalle PR de l'électrocardiogramme servant de délai atrioventriculaire. L'éjection est inertielle, et les deux arbres artériels sont des windkessels à quatre éléments. Les valves fuient selon la loi d'orifice, de sorte qu'une surface d'orifice régurgitant en centimètres carrés a le même sens dans le modèle que sur un compte rendu d'échocardiographie ; l'orifice mitral s'agrandit avec le ventricule, dans une limite anatomique. Les équations sont intégrées par un schéma adaptatif de Dormand et Prince \citep{dormand1980} jusqu'à ce que le cycle cardiaque soit périodique.
+
+\paragraph{Régulation, rythme et décompensation.} Un baroréflexe règle les tonus sympathique et vagal, qui agissent sur la fréquence cardiaque, la contractilité, la résistance systémique et le volume veineux. Une couche de conduction simule le nœud sinusal, le nœud atrioventriculaire avec sa période réfractaire, le système de His-Purkinje et les rythmes d'échappement, battement par battement quand le rythme est irrégulier. Une boucle externe ajoute les effets de l'acidémie, de l'hypoxie tissulaire, de l'hypoxémie et d'une pression de perfusion coronaire basse sur le cœur et les vaisseaux. Quand aucun état stationnaire viable n'existe, le moteur signale la mort du patient avec sa cause, par exemple arrêt cardiaque, collapsus circulatoire ou dette en oxygène. Les étudiants peuvent donc rencontrer les limites de la compensation sans dommage pour personne.
+
+\paragraph{Échanges gazeux, acide-base et métabolisme.} La ventilation répond au dioxyde de carbone, au pH et à l'hypoxémie. Le transport de l'oxygène utilise une courbe de Hill avec l'effet Bohr du chien. Le pH plasmatique est obtenu par l'approche des ions forts, avec les constantes des tampons canins de \citet{constable2005}, de sorte qu'une variation du sodium, du chlore, de l'albumine, du lactate ou des anions non mesurés déplace le pH pour une raison énoncée. Le lactate monte avec le coefficient d'extraction de l'oxygène.
+
+\paragraph{Rein.} La filtration glomérulaire dépend de la masse néphronique, de la pression artérielle, du débit cardiaque et du tonus sympathique. Une couche dynamique suit sur plusieurs jours le sodium, le potassium, le volume extracellulaire, une réponse de l'aldostérone à deux composantes, la créatinine et l'urée, dans un domaine validé limité pour l'instant au furosémide administré pendant 14 jours au plus.
+
+\paragraph{Médicaments.} Chaque médicament a une cinétique à deux compartiments avec des dépôts oral, intramusculaire et sous-cutané, une clairance qui dépend des fonctions rénale et hépatique, et un compartiment d'effet. Les effets thérapeutiques saturent ; des termes toxiques distincts prolongent la relation dose-réponse au-delà du plateau thérapeutique. Cinq médicaments sont disponibles pour le patient vigile : le furosémide, dont la cinétique et l'effet diurétique sont calés sur des données canines publiées \citep{koh2021}, le pimobendane, l'atropine, un bêtabloquant générique et un opioïde générique. Le niveau de preuve de chacun est affiché ; plusieurs constantes pharmacodynamiques sont des valeurs provisoires.
+
+\paragraph{Maladies.} Le tableau~\ref{tab:diseases} liste les neuf modules de maladie. Les stades suivent les classifications publiées quand elles existent, les stades ACVIM pour la maladie valvulaire mitrale dégénérative \citep{keene2019} et les stades IRIS pour la maladie rénale chronique \citep{iris2026}.
+
+\begin{table}[t]
+\caption{Modules de maladie, paramètres qu'ils modifient et signes que le moteur produit alors sans autre instruction. Preuve : niveau déclaré dans le module (B : bornes publiées ; C : plausibilité à partir d'intervalles publiés ; D : valeur provisoire).}
+\label{tab:diseases}
+\small
+\begin{tabularx}{\linewidth}{@{}P{3.3cm}LLc@{}}
+\toprule
+Module & Paramètres modifiés (exemples) & Signes émergents (exemples) & Preuve\\
+\midrule
+Maladie valvulaire mitrale dégénérative & orifice régurgitant mitral, remodelage ventriculaire, rétention hydrosodée tardive, déséquilibre autonome & souffle et son grade, dilatation de l'oreillette gauche, tachycardie, œdème pulmonaire et hypoxémie, hypertension pulmonaire post-capillaire & C\\
+Maladie rénale chronique & masse néphronique, anions non mesurés, phosphate, hémoglobine, consigne de pression & azotémie selon le stade IRIS, acidose métabolique, anémie, clairance des médicaments ralentie & B\\
+Hypoadrénocorticisme & sodium, chlore, potassium, volémie, tonus vasculaire & rapport Na:K bas, hypovolémie, signes ECG de l'hyperkaliémie, crise & C\\
+Pneumonie & gradient alvéolo-artériel, commande ventilatoire, métabolisme & hypoxémie, hypocapnie, tachycardie & C\\
+Hypertension pulmonaire pré-capillaire & résistance, compliance et impédance pulmonaires & jet d'insuffisance tricuspide, temps d'accélération pulmonaire raccourci, tronc pulmonaire dilaté & C\\
+Fibrillation atriale & activation atriale, période réfractaire nodale & réponse ventriculaire irrégulière, perte de la contribution atriale au remplissage & C\\
+Bloc atrioventriculaire & intervalle PR, période réfractaire nodale, conduction infranodale & premier degré, Wenckebach, 2:1 et bloc complet avec échappement ventriculaire & C\\
+Extrasystoles ventriculaires & fréquence ectopique & complexes larges, potentialisation post-extrasystolique & D\\
+Maladie du sinus & bloc sino-atrial, fréquences d'échappement & pauses, bradycardie & D\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Signaux tirés de l'état.} L'électrocardiogramme en dérivation~II est construit à partir des événements de conduction, avec les effets du potassium sur ses ondes. La variabilité de la fréquence cardiaque vient d'une simulation autonome à 20~Hz calée sur des enregistrements courts chez des chiens sains \citep{bogucki2015}. Les bruits du cœur sont synthétisés à partir des événements valvulaires et du débit régurgitant simulés, à l'apex ou à la base ; leurs caractéristiques spectrales et temporelles ont été mesurées sur des enregistrements de la bibliothèque de bruits cardiaques de l'École vétérinaire de Hanovre \citep{tiho}, dont aucun n'est copié ni embarqué. L'échocardiographie virtuelle transforme les volumes et les débits simulés en géométrie des cavités, en images en mode B et en mode TM, et en Doppler couleur, pulsé et continu. La forme du cœur est tirée d'un cœur humain segmenté en accès ouvert \citep{rodero2021,rodero2021data}, faute d'avoir trouvé une segmentation canine ouverte ; les dimensions restent celles du modèle canin.
+
+\paragraph{Anesthésie.} Une session avance en temps réel ou plus vite. Elle ajoute au moteur la cinétique de douze agents injectables avec leurs antagonistes, la captation et la distribution de l'isoflurane et du sévoflurane à travers un circuit respiratoire, les stocks corporels d'oxygène et de dioxyde de carbone, la profondeur de l'anesthésie, la nociception pendant deux interventions chirurgicales, les pertes de chaleur, le remplissage et l'hémorragie. L'étudiant prépare seringues et perfusions, règle le vaporisateur et le ventilateur, et surveille un moniteur. Une session sans médicament reproduit l'état stationnaire à la précision numérique, ce qu'un test vérifie.
+
+\paragraph{Un chien suivi dans le temps.} Un chien est tiré une fois, avec sa physiologie et sa pharmacocinétique propres, puis suivi sous traitement. Des sources de variation optionnelles ajoutent la fluctuation biologique, les bons et les mauvais jours de la maladie et l'imprécision analytique. Des réalisations répétées donnent des bandes de percentiles. Les amplitudes sont à ce stade des valeurs provisoires.
+
+%=====================================================================
+\section*{Sources, calage et vérification}
+%=====================================================================
+
+\paragraph{Calage.} Le chien sain de 20~kg a été calé sur des valeurs de référence publiées chez le chien vigile \citep{haskins2005}. En mode déterministe, le moteur actuel donne une fréquence cardiaque de 86/min, une pression artérielle moyenne de 103~mmHg, un débit cardiaque de 3,3~L/min, une pression artérielle pulmonaire moyenne de 14~mmHg, une pression moyenne de l'oreillette gauche de 5,4~mmHg, un pH artériel de 7,38 et une PaCO$_2$ de 40~mmHg. Ce sont des résultats de calage et non une validation, puisqu'aucune donnée n'a été tenue à l'écart. Les modules de maladie ont ensuite été calés sur les critères des stades ou sur des mesures publiées, par exemple les surfaces d'orifice régurgitant et les fractions régurgitées par stade ACVIM \citep{koch2024}. La figure~\ref{fig:sweep} montre ce que produit le moteur quand on augmente la seule sévérité de la maladie mitrale : la pression de l'oreillette gauche, la fréquence cardiaque et l'oxygène artériel découlent de la régurgitation et ne sont pas prescrits stade par stade.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_mmvd_sweep.pdf}
+\caption{Maladie valvulaire mitrale dégénérative chez un chien virtuel de 20~kg, mode déterministe, sévérité de 0,05 à 1 (39 simulations ; bandes : stades ACVIM tels que le module les répartit). De gauche à droite : fraction régurgitée, pression moyenne de l'oreillette gauche, fréquence cardiaque, PO$_2$ artérielle (libellés en anglais, figure de la version à soumettre). Le module agrandit l'orifice régurgitant et, tard dans la maladie, ajoute une rétention hydrosodée et un déséquilibre autonome. La pression de l'oreillette gauche, la fréquence cardiaque et la PO$_2$ artérielle sont des sorties. L'hypoxémie apparaît quand la pression de l'oreillette gauche dépasse le seuil d'œdème du modèle (24~mmHg).}
+\label{fig:sweep}
+\end{figure}
+
+\paragraph{Rejeu de protocoles qui n'avaient pas servi au calage.} Comparer un modèle aux données qui ont servi à l'ajuster apprend peu. Nous avons donc rejoué des protocoles canins publiés qui n'avaient joué aucun rôle dans le calage : troubles acido-basiques métaboliques, pneumonie, crise addisonienne, bloc atrioventriculaire complet, hémorragie, oxygénation sous anesthésie, réveil, hypothermie peropératoire et perfusions continues. Cet exercice a mis au jour un défaut du moteur (le cycle cardiaque n'avait pas atteint un régime périodique en hypovolémie, ce qui surestimait la pression artérielle), une loi physiologique fausse (la compensation respiratoire de l'acidose métabolique) et onze erreurs de calage. Le tableau~\ref{tab:validation} en donne des exemples. Dès qu'une valeur publiée a servi à corriger un paramètre, l'accord de la dernière colonne n'est plus un test indépendant. Le seul contrôle du tableau portant sur des données tenues hors de l'ajustement est la perfusion de dexmédétomidine à 2~\textmu g/kg/h. Quatre écarts n'ont pas été corrigés parce qu'ils demanderaient un mécanisme absent du modèle ; trois d'entre eux figurent dans le tableau.
+
+\begin{table}[t]
+\caption{Exemples tirés du rejeu de protocoles canins publiés. «~Avant~» : moteur tel que calé ; «~après~» : moteur après correction. Les valeurs marquées $^{a}$ n'ont été lues que dans le résumé de la source. Les lignes au-dessus du filet ont été corrigées ; après correction, la valeur publiée a servi à l'ajustement, sauf pour la ligne marquée $^{b}$. Les lignes sous le filet n'ont pas été corrigées.}
+\label{tab:validation}
+\small
+\begin{tabularx}{\linewidth}{@{}LP{2.1cm}P{2.3cm}P{4.4cm}@{}}
+\toprule
+Grandeur & Avant & Après & Publié\\
+\midrule
+Compensation respiratoire, $\Delta$PaCO$_2$/$\Delta$HCO$_3^-$ (mmHg par mmol/L) & 0,41 & 0,74 & 0,74$^{a}$ \citep{madias1984}\\
+Pneumonie à un gradient A-a de 47~mmHg : PaCO$_2$ (mmHg) ; fréquence cardiaque (/min) & 38,1 ; 87 & 29,9 ; 118 & 28,8 \citep{viitanen2017} ; 117--130 \citep{goggs2022,young2022}\\
+Bloc atrioventriculaire complet : fréquence ventriculaire (/min) & 57 & 42 & 43--47 \citep{vanbavel2023}\\
+PaO$_2$ sous oxygène, chien anesthésié (mmHg) & 628--660 & 523--550 & 523--579 \citep{kato2024,itami2019,mosing2025}\\
+Décubitus sternal après 2~h d'isoflurane à 1 CAM (min) & 104 & 16 & 14,7--18,0 \citep{rastas2025}\\
+Baisse de la température à 60, 120, 180~min d'anesthésie ($^\circ$C) & 1,4 ; 2,7 ; 4,0 & 2,0 ; 2,6 ; 2,8 & 2,0 ; 2,6 ; 2,9$^{a}$ \citep{redondo2012}\\
+Épargne de CAM de l'isoflurane, dexmédétomidine 2~\textmu g/kg/h (\%)$^{b}$ & 69 & 50 & 43,4 \citep{acevedo2014}\\
+\midrule
+Écart de fréquence cardiaque de repos entre un chien de 5~kg et un chien de 55~kg (/min) & 56 & inchangé & environ 10$^{a}$ \citep{hezzell2013}\\
+Réveil après 2~h d'isoflurane à 1,5 CAM (min) & extubation 44 & extubation 39 & station debout à 26$^{a}$ \citep{lopez2009}\\
+Fréquence respiratoire en pneumonie (/min) & 24 & 28 & 41--61 \citep{viitanen2017,young2022}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Vérification automatique.} Chaque modification du moteur déclenche quatre familles de tests. Un banc bibliographique rejoue 21 vérifications à l'état stationnaire, chacune avec un intervalle publié et sa source, ainsi que des scénarios d'hémorragie et d'anesthésie. Un jeu de référence de 2~024 valeurs est comparé à une seconde implémentation indépendante du modèle, en Python, écrite pour contrôler la première. Des tests de propriétés vérifient le comportement qualitatif, par exemple que le grade du souffle croît avec la sévérité de la maladie mitrale et que chaque effet anesthésique disparaît dans un essai témoin sans l'agent. Enfin, la version pour navigateur recalcule les cas de référence et les compare bit à bit au programme natif avant la publication du site.
+
+%=====================================================================
+\section*{L'application}
+%=====================================================================
+
+L'application web est l'interface de test du modèle : chaque sortie du moteur peut y être inspectée, par le développeur qui la vérifie comme par l'étudiant qui apprend. L'étudiant choisit un poids, une maladie et un stade, puis ouvre l'une des huit vues (figure~\ref{fig:app}). La vue \emph{Patient} montre les constantes vitales, l'électrocardiogramme, les courbes de pression, l'hémodynamique, les gaz du sang et la biochimie. \emph{Respiration} détaille les échanges gazeux. \emph{Schéma du modèle} affiche les blocs de la figure~\ref{fig:architecture} et marque les paramètres que la maladie ou les médicaments ont modifiés, avec leur niveau de preuve. \emph{Auscultation} joue les bruits du cœur à l'apex ou à la base, avec un phonocardiogramme et un spectrogramme. \emph{Cœur animé} montre les événements mécaniques et électriques de chaque battement, y compris le devenir de chaque influx au nœud atrioventriculaire. \emph{Échographie} propose une sonde orientable, des coupes de référence, le mode TM, le Doppler et des calipers dont les mesures peuvent être comparées aux valeurs vraies du modèle ; un téléphone peut servir de sonde grâce à son gyroscope. \emph{Traitement} prend un schéma posologique et affiche sur plusieurs jours les concentrations plasmatiques, les effets, la volémie, les électrolytes et les marqueurs rénaux, avec un examen complet à l'instant choisi. \emph{Anesthésie} déroule la session en temps réel décrite plus haut et produit une feuille d'anesthésie.
+
+\begin{figure}[p]
+\centering
+\begin{tabular}{@{}c@{\hspace{2mm}}c@{}}
+\includegraphics[width=0.49\linewidth]{shot_patient.png} & \includegraphics[width=0.49\linewidth]{shot_heart.png}\\[-1mm]
+\small (a) & \small (b)\\[1mm]
+\includegraphics[width=0.49\linewidth]{shot_echo.png} & \includegraphics[width=0.49\linewidth]{shot_treatment.png}\\[-1mm]
+\small (c) & \small (d)
+\end{tabular}
+\caption{Vues de l'application (l'interface est actuellement en français). (a) Vue Patient, maladie mitrale au stade~C chez un chien de 20~kg : constantes vitales, électrocardiogramme et pressions de l'aorte, du ventricule gauche et de l'oreillette gauche. (b) Cœur animé dans un bloc atrioventriculaire du premier degré, avec électrocardiogramme, activation, pressions et débits valvulaires synchronisés. (c) Échocardiographie virtuelle, coupe parasternale droite grand axe. (d) Sept jours de furosémide et de pimobendane chez le chien du panneau (a) : concentrations plasmatiques, effet, déficit de volume sanguin et diurèse induite cumulée.}
+\label{fig:app}
+\end{figure}
+
+%=====================================================================
+\section*{Usages pédagogiques}
+%=====================================================================
+
+L'outil n'a pas encore été évalué avec des apprenants, et les usages suivants sont des propositions. Ils ont été retenus parce que chacun repose sur quelque chose qu'un cas scénarisé ne peut pas offrir. Le tableau~\ref{tab:uses} les présente sous une forme qu'un enseignant peut adapter.
+
+\begin{table}[t]
+\caption{Activités d'apprentissage proposées. Chacune peut être distribuée par un lien qui ouvre le cas dans la vue indiquée.}
+\label{tab:uses}
+\small
+\begin{tabularx}{\linewidth}{@{}P{3.0cm}P{2.2cm}LL@{}}
+\toprule
+Activité & Public & Tâche & Ce qu'apporte le modèle\\
+\midrule
+De l'orifice à l'œdème & physiologie préclinique & Augmenter pas à pas la sévérité de la maladie mitrale ; prédire, puis observer, les variations de la pression de l'oreillette gauche, de la fréquence cardiaque et de la PaO$_2$ & Une chaîne causale qui se suit bloc par bloc dans le schéma du modèle\\
+Lire un trouble acido-basique & préclinique et clinique & Comparer gaz du sang et électrolytes dans la maladie rénale chronique, la crise addisonienne et la pneumonie ; nommer le trouble primaire et la compensation & Variables des ions forts et compensation calculées, non tabulées\\
+Diurétique et rein & pharmacologie, médecine interne & Concevoir un schéma de furosémide pour un chien au stade~C ; l'examiner au pic et au creux ; trouver la dose à laquelle la créatinine monte & Évolutions temporelles, délai au site d'effet, freinage, azotémie prérénale\\
+Rythme et mécanique & cardiologie & Dans la fibrillation atriale et à chaque degré de bloc atrioventriculaire, relier l'électrocardiogramme aux pressions, au cœur animé et à ce que l'on entend & Un même état montré en tracé, en son, en image et en nombre\\
+Trouver les coupes & imagerie & Obtenir les coupes échocardiographiques de référence, mesurer le rapport oreillette gauche sur aorte et le comparer à la valeur vraie & Une sonde à orienter et un retour immédiat sur l'erreur de mesure\\
+Première anesthésie & anesthésie & Prémédiquer, induire et entretenir un chien sain pour une ovariohystérectomie ; gérer l'hypotension, l'apnée et l'hypothermie ; recommencer chez un chien atteint de maladie mitrale & Conséquences de la dose, de la vitesse d'injection et du moment, sans risque\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trois caractéristiques de la conception servent ce que l'on sait d'une simulation efficace \citep{issenberg2005}. La pratique peut être répétée à volonté, sur un appareil personnel, sans coût. La difficulté peut être graduée, du chien sain à une combinaison de maladies et de médicaments. La rétroaction est immédiate et explicative, parce que l'étudiant voit quels paramètres ont bougé. L'écran ne ressemble en rien à une clinique. Ce que le modèle reproduit, ce sont les relations entre les variables, et c'est le type de fidélité qu'appelle un objectif d'apprentissage conceptuel \citep{hamstra2014}.
+
+%=====================================================================
+\section*{Du navigateur à la salle de simulation}
+%=====================================================================
+
+La finalité première du moteur se situe au-delà de l'application web. Un écran peut enseigner les relations entre les variables, mais il ne peut pas apprendre à un étudiant à trouver un pouls fémoral, à poser un stéthoscope, à lire un moniteur tout en tournant un vaporisateur, ni à travailler en équipe autour d'un animal anesthésié. Les salles de simulation le font, avec des mannequins et du matériel réel \citep{musk2017,amitrano2023}. Dans la plupart d'entre elles, les réponses du patient sont choisies par un instructeur à un pupitre ou suivent un scénario préétabli, ce qui ramène la limite du cas scénarisé : le mannequin ne répond qu'à ce qui a été prévu. Nous voulons donner à la salle un patient qui calcule ses propres réponses.
+
+Le dispositif prévu comporte deux niveaux. Un ordinateur monocarte de la classe du Raspberry Pi fait tourner le moteur et détient l'état du patient, dans la session en temps réel que la vue Anesthésie utilise déjà. Des microcontrôleurs, cartes Arduino et ESP32, forment le corps du patient et les instruments de la salle, et échangent des messages avec le moteur par une liaison série ou sans fil. Le tableau~\ref{tab:room} liste les couplages que permettent les sorties et les entrées actuelles du modèle. Chaque sortie du tableau est déjà calculée, et chaque entrée est déjà une action de la session d'anesthésie ; il reste à construire l'électronique et la liaison.
+
+\begin{table}[t]
+\caption{Couplages prévus entre le moteur et la salle de simulation. À gauche : grandeurs que le moteur calcule déjà et qu'un microcontrôleur restituerait sur le mannequin ou sur un instrument. À droite : actions que la session d'anesthésie accepte déjà et qu'un capteur relèverait sur le matériel réel. Aucun de ces dispositifs n'a encore été construit.}
+\label{tab:room}
+\small
+\begin{tabularx}{\linewidth}{@{}LL@{}}
+\toprule
+Du moteur vers la salle & De la salle vers le moteur\\
+\midrule
+Instants des battements et pression artérielle : un pouls palpable sur le mannequin, dont la force suit la pression pulsée simulée & Position de la molette du vaporisateur et débit de gaz frais\\
+Bruits du cœur synthétisés à l'apex ou à la base : un haut-parleur sous la paroi thoracique ou dans un stéthoscope d'enseignement & Réglages du ventilateur, masque ou intubation\\
+Fréquence respiratoire : mouvement du thorax, ou son arrêt en apnée & Médicament, dose et vitesse d'une injection, à partir d'une seringue ou d'un pousse-seringue instrumentés\\
+Électrocardiogramme, pressions, saturation en oxygène, gaz expirés et température : un moniteur qui a l'aspect et les sons de celui de la clinique & Remplissage, réchauffement et temps opératoires déclenchés par l'instructeur ou par les étudiants\\
+Diamètre pupillaire, profondeur d'anesthésie et réflexes : des signes à rechercher sur le mannequin & Position du stéthoscope ou d'une sonde d'échographie sur le thorax\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trois propriétés du moteur rendent ce projet plausible. Il est déterministe : un scénario rejoué en salle donne le même patient, et une séance peut être reconstituée ensuite pour le débriefing avec tout l'état interne, y compris ce qu'aucun moniteur ne montre. Il avance par pas de temps réel et borne déjà le coût de chaque pas dans le navigateur. Et l'orientation de la sonde d'échographie virtuelle peut déjà être pilotée par le gyroscope d'un téléphone, premier exemple d'un objet physique qui commande le modèle.
+
+Le choix des cartes Arduino, Raspberry Pi et ESP32 est délibéré. Elles coûtent peu, leurs plans et leurs outils sont ouverts, et une école vétérinaire peut les construire, les réparer et les modifier sans contrat avec un fabricant. Une salle ainsi équipée serait à la portée d'écoles qui ne peuvent pas acheter de simulateurs de patient commerciaux, et chaque dispositif pourrait être partagé sous la forme d'un plan que d'autres reproduisent. Le même cas servirait alors deux fois : l'étudiant le prépare dans le navigateur à partir d'un lien, puis le retrouve en salle, les instruments en main. Ce qui compte pour l'apprentissage est que la réponse du patient à un geste réel soit cohérente \citep{hamstra2014}, et la cohérence est ce que fournit un modèle mécanistique.
+
+Cette partie du projet est un plan. Aucun dispositif n'a été construit, et le moteur n'a été ni exécuté ni chronométré sur ces cartes. Une évaluation de l'état stationnaire prend environ 5~ms sur un ordinateur de bureau et environ 120~ms dans la maladie mitrale, où l'orifice régurgitant est résolu par itérations. Un ordinateur monocarte tient-il le temps réel dans tous les cas ? Quelle latence un pouls ou un bruit du cœur tolère-t-il avant que les étudiants la remarquent ? Un microcontrôleur pourra-t-il un jour faire tourner le moteur seul ? Ce sont des questions ouvertes auxquelles seul un prototype répondra.
+
+%=====================================================================
+\section*{Autres perspectives}
+%=====================================================================
+
+\paragraph{Les enseignants comme auteurs.} Les maladies, les médicaments et les interventions étant des fichiers déclaratifs contrôlés par un schéma, un enseignant peut en principe ajouter une affection sans programmer, en indiquant quels paramètres elle modifie et sur quelles preuves. Un éditeur de modules sous forme de formulaire est prévu pour rendre cela praticable. Écrire un module est aussi un exercice exigeant pour des étudiants avancés ou des résidents, qui doivent décider de ce qu'une maladie fait à l'organisme et défendre chaque nombre.
+
+\paragraph{Populations et évaluation.} Une graine définit un chien. Un enseignant peut donner à chaque étudiant un chien différent atteint de la même maladie, ce qui rend la copie inutile et enrichit la discussion en classe, ou produire des cohortes pour des exercices d'épidémiologie clinique et d'interprétation des intervalles de référence. L'état vrai du patient virtuel étant connu, le diagnostic, la mesure ou le plan de traitement d'un étudiant peuvent être notés par rapport à lui.
+
+\paragraph{Raisonner dans l'incertitude.} Une extension prévue inverse le modèle : à partir d'un ensemble de résultats de gaz du sang et de biochimie, elle estimerait quelles maladies et quelles sévérités sont compatibles avec eux, et avec quelles probabilités. Les étudiants auraient ainsi une image quantitative d'un diagnostic différentiel et de la valeur de chaque examen supplémentaire.
+
+\paragraph{Intégration et jeux.} Le moteur expose une interface de programmation versionnée et tourne aussi sur les plateformes mobiles et de bureau. Les travaux prévus comprennent une connexion aux plateformes d'enseignement, pour qu'une activité puisse enregistrer ce que l'étudiant a fait, et l'emploi du moteur comme patient dans des jeux sérieux, un format qui se répand dans l'enseignement vétérinaire \citep{toftaker2026}.
+
+\paragraph{Préparation à la clinique et à la simulation pratique.} L'outil n'entraîne pas aux gestes. Il peut préparer le raisonnement qui les entoure, avant une séance d'anesthésie sur mannequin \citep{musk2017,amitrano2023}, avant l'auscultation de patients réels \citep{wood2024} ou avant une formation à l'échographie cardiaque ciblée \citep{huh2024}. Là où des travaux pratiques de physiologie ou de pharmacologie recourent encore à des animaux vivants pour montrer des effets cardiovasculaires ou anesthésiques, une simulation mécanistique est un remplacement candidat, à évaluer \citep{knight2007}.
+
+\paragraph{Évaluation.} Les affirmations qui précèdent sont des hypothèses. Nous prévoyons d'étudier d'abord l'utilisabilité et l'acceptation, puis les résultats d'apprentissage par comparaison avec des cas scénarisés et avec l'enseignement habituel, en portant attention au transfert : les étudiants qui ont travaillé avec le modèle raisonnent-ils mieux sur des patients réels ? Un risque particulier mérite d'être étudié. Un étudiant peut prendre pour un fait une sortie plausible mais fausse. L'affichage des niveaux de preuve et des écarts connus est notre première réponse, et son effet sur les apprenants est lui-même une question de recherche.
+
+%=====================================================================
+\section*{Limites}
+%=====================================================================
+
+VetTwin est un outil pédagogique. Ses paramètres sont en partie calés sur des moyennes canines publiées et ne sont pas validés cliniquement, et aucune sortie ne doit servir à décider d'une dose, d'un traitement ou d'un pronostic pour un animal réel. Cet avertissement est affiché dans l'application.
+
+La comparaison avec la littérature a été faite par l'auteur et n'est pas une relecture extérieure. Plusieurs valeurs publiées n'ont été lues que dans les résumés, comme l'indique le tableau~\ref{tab:validation}. De nombreuses constantes sont des valeurs provisoires, parmi lesquelles la pharmacodynamie de trois des cinq médicaments du patient vigile, toutes les amplitudes de variation dans le temps, les intensités de la stimulation chirurgicale et la plupart des constantes acoustiques et anatomiques de l'échocardiographie, dont la forme du cœur est humaine.
+
+Des écarts connus subsistent. La fréquence cardiaque de repos dépend trop du poids. La fréquence respiratoire en pneumonie est trop basse, le réveil après une anesthésie profonde aux halogénés est trop lent, et la désaturation en apnée est trop rapide. À deux fois la concentration alvéolaire minimale d'un halogéné, la pression artérielle baisse davantage et la fréquence cardiaque monte moins que dans les données publiées, et les cibles de l'anesthésie n'ont pas été rejouées depuis la dernière révision du moteur hémodynamique. La maladie rénale chronique ne reproduit pas encore l'acidose précoce ni les variations du potassium rapportées chez le chien. La maladie mitrale n'a pas de remodelage atrial chronique dans l'échocardiographie, et le deuxième bruit du cœur arrive trop tard après le premier. Seul le chien est modélisé.
+
+Le raccordement à une salle de simulation décrit plus haut est un plan : aucun matériel n'a été construit ni testé. Enfin, l'interface est pour l'instant en français ; une version anglaise est nécessaire avant un usage ailleurs. Et cet article ne rapporte aucune donnée sur l'apprentissage.
+
+%=====================================================================
+\section*{Conclusion}
+%=====================================================================
+
+VetTwin donne aux étudiants vétérinaires un patient dont les résultats sont calculés, dans un navigateur, avec l'origine et la faiblesse de chaque nombre sous les yeux. Le modèle est incomplet, et plusieurs de ses sorties sont fausses d'une manière que nous avons listée. L'application dans le navigateur est son banc d'essai. Le patient est destiné à la salle de simulation, piloté par des cartes que toute école peut s'offrir, où les étudiants poseront les mains sur de vrais instruments et où le modèle leur répondra. Ni cette salle ni l'effet sur l'apprentissage n'existent encore comme résultats. L'une et l'autre sont le travail à venir.
+
+\singlespacing
+\nolinenumbers
+
+\section*{Disponibilité}
+L'application est accessible à l'adresse \url{https://vinlmoe.github.io/VetTwin/}. \todo{indiquer la disponibilité et la licence du code source et des modules, et archiver la version décrite ici avec un DOI}
+
+\section*{Déclarations}
+\noindent\textbf{Éthique.} Ce travail n'a impliqué ni participant humain ni animal. \todo{confirmer la formulation exigée par la revue}\\
+\textbf{Financement.} \todo{déclaration de financement}\\
+\textbf{Conflits d'intérêts.} \todo{déclaration}\\
+\textbf{Usage de l'intelligence artificielle générative.} Le logiciel décrit ici (moteur de simulation, bancs de test et application web) a été programmé à l'aide de Claude (Anthropic), un outil d'intelligence artificielle générative. L'auteur a dirigé le développement et assume l'entière responsabilité du modèle, de ses valeurs et du contenu de cet article. \todo{ajouter la mention relative à la préparation du manuscrit et adapter la formulation à la politique de la revue}\\
+\textbf{Remerciements.} \todo{remerciements}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}
