@@ -33,6 +33,7 @@ const A = {
   machine: { o2: 2, circuit: 'circle', vap: null, pct: 0, vent: false, rr: 10, vt: 12 },
   prep: { agent: null, conc: '', vol: 10, pAgent: null, pConc: '', pVol: 50, pRate: 5 },
   procedure: '', rec: null, lastWave: 0, err: null,
+  journal: [], setup: null, patient: null, startedAt: null, student: '',
   form: { agent: null, dose: '', route: 'iv', push: 30, cri: '', vap: 'isoflurane', pct: 2, fgf: 2, rr: 10, vt: 12, block: null, territory: null, fluids: 5, bolus: 10, bleed: 5 },
 };
 
@@ -68,6 +69,13 @@ function start(ctl, inputs, key) {
   const opts = { seed: inputs.seed || 1 };
   if (A.procedure) opts.procedure = A.procedure;
   const r = ctl.withPatient(inputs, ({ id }) => ctl.call('message', JSON.stringify({ op: 'anesthesia_start', patient: id, options: opts })));
+  A.journal = []; A.startedAt = new Date().toISOString();
+  A.patient = { bw: inputs.bw, disease: inputs.disease || null, stage: inputs.stage || null, seed: opts.seed };
+  A.setup = {
+    syringes: A.syr.map((x) => ({ agent: x.agent, mg_per_ml: x.conc, ml: x.vol })),
+    pumps: A.pumps.map((x) => ({ agent: x.agent, mg_per_ml: x.conc, ml: x.vol, ml_per_h: x.rate })),
+    machine: { ...A.machine, vent: false },
+  };
   A.session = r.session; A.key = key; A.costPerStep = null; A.hist = [r.snapshot]; A.snap = r.snapshot; A.rec = null; A.waves = null; A.lastWave = -1e9; A.mon = null;
   // nouvelle session : seringues et pousse-seringues préparés conservés (pleins, à l'arrêt)
   for (const x of A.syr) x.left = x.vol;
@@ -84,7 +92,7 @@ function describe(ev) {
     bolus: () => `${ev.agent} ${String(ev.mg_per_kg).replace('.', ',')} mg/kg ${ev.route.toUpperCase()}${ev.route === 'iv' ? ` (injection ${ev.duration_s ?? 30} s)` : ''}`,
     cri: () => (ev.mg_per_kg_h ? `perfusion de ${ev.agent} ${ev.mg_per_kg_h} mg/kg/h` : `arrêt de la perfusion de ${ev.agent}`),
     vaporizer: () => (ev.pct ? `vaporisateur ${ev.agent} ${ev.pct} %` : `vaporisateur ${ev.agent} fermé`),
-    fresh_gas: () => `gaz frais ${ev.l_min} L/min`, intubate: () => 'intubation', extubate: () => 'extubation',
+    fresh_gas: () => `gaz frais ${ev.l_min} L/min`, circuit: () => `circuit ${ev.kind === 'circle' ? 'filtre (réinhalation)' : 'sans réinhalation'}`, intubate: () => 'intubation', extubate: () => 'extubation',
     ventilation: () => (ev.mode === 'controlled' ? `ventilation contrôlée ${ev.rr}/min, ${ev.vt_ml_kg} mL/kg` : 'ventilation spontanée'),
     oxygen: () => (ev.on ? 'oxygène au masque' : "arrêt de l'oxygène"), stimulus: () => 'stimulus test (30 s)',
     procedure_step: () => 'temps opératoire', end_surgery: () => 'fin de chirurgie', local_block: () => `bloc ${ev.agent} (${ev.territory})`,
@@ -94,15 +102,40 @@ function describe(ev) {
   return d ? d() : ev.type;
 }
 
+/**
+ * Journal de la session (export) : tout ce que fait l'étudiant (`action`, y compris les actions
+ * refusées par le moteur), la conduite de la simulation (`session` : lecture, pause, vitesse) et
+ * les réactions du modèle (`model` : alarmes, changements de plan, décès). `t_s` est le temps
+ * simulé, `wall` l'heure réelle.
+ */
+function log(kind, text, ok = true, extra = {}) {
+  const e = { t_s: A.snap ? A.snap.t_s : 0, wall: new Date().toISOString(), kind, text, ok, ...extra };
+  A.journal.push(e);
+  return e;
+}
+/** Action de l'étudiant : journalisée et affichée dans la barre d'état. */
+function note(text, ok = true, extra = {}) { A.last = log('action', text, ok, extra); return A.last; }
+
 function event(ctl, ev) {
   A.err = null;
   try {
     ctl.call('message', JSON.stringify({ op: 'anesthesia_event', options: { session: A.session, event: ev } }));
-    A.last = { t: A.snap ? A.snap.t_s : 0, text: describe(ev), ok: true };
+    note(describe(ev), true, { event: ev });
   } catch (e) {
     A.err = e.message.replace(/^.*entrée invalide : /, '');
-    A.last = { t: A.snap ? A.snap.t_s : 0, text: `${describe(ev)} : refusé (${A.err})`, ok: false };
+    note(`${describe(ev)} : refusé (${A.err})`, false, { event: ev, error: A.err });
   }
+}
+
+/** Réactions du modèle entre deux instantanés consécutifs, ajoutées au journal. */
+function observe(prev, s) {
+  const at = (text, ok = true) => { A.journal.push({ t_s: s.t_s, wall: new Date().toISOString(), kind: 'model', text, ok }); };
+  const a0 = prev ? prev.alarms : [];
+  for (const a of s.alarms) if (!a0.includes(a)) at(`alarme : ${ALARM_FR[a] || a}`, false);
+  for (const a of a0) if (!s.alarms.includes(a)) at(`fin d'alarme : ${ALARM_FR[a] || a}`);
+  if (prev && prev.depth.plane !== s.depth.plane) at(`plan : ${PLANE_FR[prev.depth.plane]} → ${PLANE_FR[s.depth.plane]}`);
+  if (s.agitation && !(prev && prev.agitation)) at('réveil agité : douleur probable', false);
+  if (s.dead && !(prev && prev.dead)) at(`décès : ${DEATH_FR[s.dead] || s.dead}`, false);
 }
 
 /**
@@ -144,7 +177,7 @@ function advance(ctl, wallS, v, budget = false) {
       A.effSpeed = wallS > 0 ? (n * dt) / wallS : null;
     }
     const t0 = A.snap ? A.snap.t_s : 0;
-    for (const s of r.snapshots) A.hist.push(s);
+    for (const s of r.snapshots) { observe(A.hist[A.hist.length - 1], s); A.hist.push(s); }
     if (A.hist.length > 20000) A.hist.splice(0, A.hist.length - 20000);
     A.snap = r.snapshots[r.snapshots.length - 1];
     if (r.ecg) { A.waves = { ecg: r.ecg, fs: r.ecg_fs, pr: r.pressures, at: performance.now() }; A.lastWave = performance.now(); feedMonitor(r); }
@@ -220,7 +253,11 @@ function layout(ctl, inputs, key) {
   </div>
   <div class="card">
     <h3>Feuille d'anesthésie</h3>
-    <div class="row"><button id="an-rec">Actualiser</button></div>
+    <div class="row"><button id="an-rec">Actualiser</button>
+      <label>Étudiant (facultatif) <input id="an-student" type="text" value="${esc(A.student)}" placeholder="nom ou identifiant"></label>
+      <button id="an-exp-csv" title="Chronologie pour tableur : constantes toutes les 10 s, actions de l'étudiant et réactions du modèle">Exporter le suivi (CSV)</button>
+      <button id="an-exp-json" title="Session complète : patient, matériel, journal horodaté, instantanés du modèle, feuille d'anesthésie">Exporter la session (JSON)</button></div>
+    <p class="sub">L'export retrace tout ce qu'a fait l'étudiant (actions refusées comprises) et la réponse du modèle. Le fichier est produit dans le navigateur ; rien n'est envoyé.</p>
     <div id="an-record"></div>
   </div>` : `<p class="sub prep-hint">Préparez seringues, pousse-seringues et machine, puis démarrez la session.</p>${stations(false)}`}`;
 }
@@ -233,12 +270,12 @@ function wire(v, ctl, inputs, key, ctx) {
   const ev = (e) => { event(ctl, e); advance(ctl, 0.0001, v); rerender(); };
   const sel = document.getElementById('an-proc'); if (sel) sel.onchange = () => { A.procedure = sel.value; };
   on('an-start', () => {
-    try { start(ctl, inputs, key); A.err = null; A.last = { t: 0, text: 'session démarrée', ok: true }; } catch (e) { A.err = e.message; }
+    try { start(ctl, inputs, key); A.err = null; A.last = log('session', 'session démarrée'); } catch (e) { A.err = e.message; }
     rerender(); play(ctl, v); rerender();
   });
-  on('an-play', () => { if (A.running) stop(); else play(ctl, v); rerender(); });
-  for (const b of v.querySelectorAll('[data-speed]')) b.onclick = () => { A.speed = +b.dataset.speed; A.costPerStep = null; rerender(); };
-  on('an-step', () => { const s0 = A.speed; A.speed = 60; advance(ctl, 1, v); A.speed = s0; rerender(); });
+  on('an-play', () => { if (A.running) { stop(); log('session', 'pause'); } else { play(ctl, v); log('session', `lecture ×${A.speed}`); } rerender(); });
+  for (const b of v.querySelectorAll('[data-speed]')) b.onclick = () => { A.speed = +b.dataset.speed; A.costPerStep = null; if (A.session) log('session', `vitesse ×${A.speed}`); rerender(); };
+  on('an-step', () => { log('session', 'avance de 1 min'); const s0 = A.speed; A.speed = 60; advance(ctl, 1, v); A.speed = s0; rerender(); });
   on('an-sound', () => {
     A.sound = !A.sound;
     if (A.sound && !A.audio) { try { A.audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { A.sound = false; } }
@@ -252,10 +289,11 @@ function wire(v, ctl, inputs, key, ctx) {
     if (A.steth && !A.audio) { try { A.audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { A.steth = false; } }
     if (A.audio && A.audio.state === 'suspended') A.audio.resume();
     const b = document.getElementById('an-steth'); if (b) b.textContent = A.steth ? '🩺 Stéthoscope' : '🩺 Stéthoscope coupé';
+    if (A.session) log('session', A.steth ? `stéthoscope posé (${A.stethSite === 'apex' ? 'apex gauche' : 'base'})` : 'stéthoscope retiré');
     if (A.steth) refreshWaves();
   });
   const site = document.getElementById('an-steth-site');
-  if (site) site.onchange = () => { A.stethSite = site.value; if (A.steth) refreshWaves(); };
+  if (site) site.onchange = () => { A.stethSite = site.value; if (A.steth && A.session) log('session', `stéthoscope déplacé (${A.stethSite === 'apex' ? 'apex gauche' : 'base'})`); if (A.steth) refreshWaves(); };
   wireStations(v, ctl, ev, rerender);
   if (!A.session || A.key !== key) return;
   const f = A.form;
@@ -274,7 +312,95 @@ function wire(v, ctl, inputs, key, ctx) {
   on('an-warm', () => ev({ type: 'warming', on: true }));
   on('an-warm-off', () => ev({ type: 'warming', on: false }));
   on('an-rec', () => { try { A.rec = ctl.call('message', JSON.stringify({ op: 'anesthesia_record', options: { session: A.session } })); } catch (e) { A.err = e.message; } paintRecord(); });
+  const st = document.getElementById('an-student'); if (st) st.oninput = () => { A.student = st.value; };
+  on('an-exp-csv', () => download('csv', exportCsv(sessionExport(ctl)), 'text/csv;charset=utf-8'));
+  on('an-exp-json', () => download('json', JSON.stringify(sessionExport(ctl), null, 1), 'application/json'));
   paintRecord();
+}
+
+// ------------------------------------------------------------------ export de la session
+const EXPORT_EVERY_S = 10;
+
+/**
+ * Chronologie exportée : un instantané du modèle toutes les `EXPORT_EVERY_S` secondes simulées,
+ * plus un à chaque entrée du journal (l'instantané qui suit l'action ou porte la réaction).
+ */
+function timeline() {
+  const rows = [], J = A.journal;
+  let j = 0, lastT = -Infinity;
+  A.hist.forEach((s, i) => {
+    const entries = [];
+    while (j < J.length && J[j].t_s <= s.t_s) entries.push(J[j++]);
+    if (entries.length || s.t_s - lastT >= EXPORT_EVERY_S || i === A.hist.length - 1) { rows.push({ s, entries }); lastT = s.t_s; }
+  });
+  // entrées postérieures au dernier instantané (action faite en pause, pas encore simulée)
+  if (j < J.length && rows.length) rows[rows.length - 1].entries.push(...J.slice(j));
+  return rows;
+}
+
+/** Session complète, sérialisable : c'est le contenu du fichier JSON et la source du CSV. */
+function sessionExport(ctl) {
+  let rec = null;
+  try { rec = ctl.call('message', JSON.stringify({ op: 'anesthesia_record', options: { session: A.session } })); } catch (e) { /* session libérée */ }
+  const last = A.snap || {};
+  return {
+    format: 'vettwins-anesthesia-session', version: 1,
+    notice: 'Simulation pédagogique (VetTwins). Aucune valeur ne doit servir à une anesthésie réelle.',
+    exported_at: new Date().toISOString(), started_at: A.startedAt,
+    student: A.student.trim() || null,
+    patient: A.patient,
+    procedure: A.procedure || null,
+    setup: A.setup,
+    duration_s: last.t_s ?? 0,
+    outcome: { dead: last.dead || null, plane: last.depth ? last.depth.plane : null, intubated: !!last.intubated },
+    milestones: rec ? rec.milestones : null,
+    journal: A.journal,
+    timeline: timeline().map(({ s }) => s),
+    record: rec ? rec.record : null,
+    engine_log: rec ? rec.log : null,
+  };
+}
+
+/** CSV pour tableur français : séparateur « ; », virgule décimale, BOM UTF-8. */
+function exportCsv(x) {
+  const q = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const f = (v, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? '' : Number(v).toFixed(d).replace('.', ','));
+  const yn = (b) => (b ? 'oui' : 'non');
+  const head = [
+    ['Format', x.format + ' v' + x.version], ['Avertissement', x.notice], ['Étudiant', x.student || ''],
+    ['Début (heure réelle)', x.started_at], ['Export (heure réelle)', x.exported_at],
+    ['Patient', `${f(x.patient.bw, 1)} kg, ${x.patient.disease ? `${x.patient.disease}${x.patient.stage ? ' stade ' + x.patient.stage : ''}` : 'sain'}`],
+    ['Scénario', x.procedure || 'aucun'], ['Durée simulée', clock(x.duration_s)],
+    ['Issue', x.outcome.dead ? `décès : ${DEATH_FR[x.outcome.dead] || x.outcome.dead}` : `vivant, ${PLANE_FR[x.outcome.plane] || ''}`],
+    ...(x.milestones ? MS_FR.filter(([k]) => x.milestones[k] !== null).map(([k, l]) => [l, clock(x.milestones[k])]) : []),
+    ['Seringues préparées avant le départ', x.setup.syringes.map((s) => `${s.agent} ${s.mg_per_ml} mg/mL × ${s.ml} mL`).join(', ') || 'aucune'],
+    ['Pousse-seringues préparés avant le départ', x.setup.pumps.map((s) => `${s.agent} ${s.mg_per_ml} mg/mL × ${s.ml} mL à ${s.ml_per_h} mL/h`).join(', ') || 'aucun'],
+  ];
+  const cols = ['Temps', 't (s)', "Actions de l'étudiant", 'Conduite de la simulation', 'Réactions du modèle', 'FC (/min)', 'PAS (mmHg)', 'PAD (mmHg)', 'PAM (mmHg)', 'SpO2 (%)', 'EtCO2 (mmHg)', 'FR (/min)',
+    'T (°C)', 'FiO2 (%)', 'Agent inhalé', 'Fi (%)', 'Fe (%)', 'Delta (éq. MAC)', 'Plan', 'Conscience (%)', 'Stimulus', 'Nociception nette', 'Antinociception (%)', 'Douleur (0-10)',
+    'Débit cardiaque (L/min)', 'pH', 'PaCO2 (mmHg)', 'PaO2 (mmHg)', 'Lactate (mmol/L)', 'Intubé', 'Ventilation contrôlée', 'Apnée', 'Mouvement', 'Alarmes actives', 'Concentrations (Cp/Ce mg/L)'];
+  const lines = [...head.map((r) => r.map(q).join(';')), '', cols.map(q).join(';')];
+  for (const { s, entries } of timeline()) {
+    const vi = s.vitals || {}, d = s.depth, n = s.nociception;
+    const gas = s.inhalants.find((i) => i.vaporizer > 0) || s.inhalants.reduce((a, b) => (b.fe > (a ? a.fe : 0.001) ? b : a), null);
+    const txt = (k) => entries.filter((e) => e.kind === k).map((e) => (e.t_s === s.t_s ? e.text : `[${clock(e.t_s)}] ${e.text}`)).join(' | ');
+    lines.push([clock(s.t_s), f(s.t_s), txt('action'), txt('session'), txt('model'), f(vi.hr), f(vi.sap), f(vi.dap), f(vi.map), f(vi.spo2), f(s.etco2), f(s.rr),
+      f(s.temp_c, 1), f(100 * s.fio2), gas ? gas.id : '', gas ? f(gas.fi, 2) : '', gas ? f(gas.fe, 2) : '', f(d.delta, 2), PLANE_FR[d.plane], f(100 * d.awareness), f(n.stimulus, 2), f(n.nu, 2), f(100 * n.antinociception), f(n.pain_score, 1),
+      f(vi.co, 2), f(vi.ph, 2), f(vi.paco2), f(vi.pao2), f(vi.lactate, 1), yn(s.intubated), yn(s.controlled), yn(s.apnea), yn(s.reflexes.movement), s.alarms.map((a) => ALARM_FR[a] || a).join(' | '),
+      s.agents.filter((a) => a.cp > 0 || a.ce > 0).map((a) => `${a.id} ${f(a.cp, 4)}/${f(a.ce, 4)}`).join(' | ')].map(q).join(';'));
+  }
+  return '\ufeff' + lines.join('\r\n') + '\r\n';
+}
+
+function download(ext, text, type) {
+  const who = A.student.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = `vettwins-anesthesie${who ? '_' + who : ''}_${stamp}.${ext}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ------------------------------------------------------------------ dessin
@@ -371,7 +497,7 @@ function paintStatus() {
   const vi = s.vitals || {};
   const slow = A.running && A.effSpeed && A.effSpeed < 0.85 * A.speed;
   const state = s.dead ? '<b class="warn">décès</b>' : A.running ? `▶ lecture ×${A.speed}${slow ? ` <span class="warn" title="calcul du modèle limité pour garder l'interface réactive">(effectif ×${fmt(A.effSpeed, A.effSpeed < 10 ? 1 : 0)} : patient coûteux à simuler)</span>` : ''}` : '<b class="warn">⏸ en pause : appuyer sur Lecture</b>';
-  const last = A.last ? `<span class="${A.last.ok ? '' : 'warn'}">${clock(A.last.t)} ${esc(A.last.text)}</span>` : '';
+  const last = A.last ? `<span class="${A.last.ok ? '' : 'warn'}">${clock(A.last.t_s)} ${esc(A.last.text)}</span>` : '';
   el.innerHTML = `<span class="clock">${clock(s.t_s)}</span> ${state}
     <span>FC <b>${fmt(vi.hr)}</b></span><span>PA <b>${fmt(vi.sap)}/${fmt(vi.dap)} (${fmt(vi.map)})</b></span>
     <span>SpO₂ <b>${fmt(vi.spo2)}</b></span><span>EtCO₂ <b>${fmt(s.etco2)}</b></span>
@@ -567,7 +693,7 @@ function pumpTick(ctl, dt) {
     p.left = Math.max(0, p.left - (p.rate * dt) / 3600);
     if (p.left <= 0) {
       p.on = false; syncCri(ctl, p.agent);
-      A.last = { t: A.snap.t_s, text: `pousse-seringue ${agentName(p.agent)} vide : perfusion arrêtée`, ok: false };
+      A.last = log('model', `pousse-seringue ${agentName(p.agent)} vide : perfusion arrêtée`, false);
     }
   }
 }
@@ -658,7 +784,7 @@ function wireStations(v, ctl, ev, rerender) {
     const conc = val('pr-conc'), vol = val('pr-vol');
     if (!(conc > 0 && vol > 0)) return;
     A.syr.push({ id: A.nextId++, agent: P.agent, conc, vol, left: vol, route: routesOf(P.agent).includes('im') && P.agent === 'dexmedetomidine' ? 'im' : 'iv', dur: 30 });
-    A.last = { t: A.snap ? A.snap.t_s : 0, text: `seringue préparée : ${agentName(P.agent)} ${n2(conc)} mg/mL, ${n2(vol, 1)} mL`, ok: true };
+    note(`seringue préparée : ${agentName(P.agent)} ${n2(conc)} mg/mL, ${n2(vol, 1)} mL`, true, { syringe: { agent: P.agent, mg_per_ml: conc, ml: vol } });
     rerender();
   }, 'onclick');
   bind('pp-agent', () => { P.pAgent = g('pp-agent').value; P.pConc = ''; rerender(); });
@@ -669,7 +795,7 @@ function wireStations(v, ctl, ev, rerender) {
     const conc = val('pp-conc'), vol = val('pp-vol'), rate = val('pp-rate');
     if (!(conc > 0 && vol > 0 && rate >= 0)) return;
     A.pumps.push({ id: A.nextId++, agent: P.pAgent, conc, vol, left: vol, rate, on: false });
-    A.last = { t: A.snap ? A.snap.t_s : 0, text: `pousse-seringue préparé : ${agentName(P.pAgent)} ${n2(conc, 3)} mg/mL, ${n2(rate, 1)} mL/h`, ok: true };
+    note(`pousse-seringue préparé : ${agentName(P.pAgent)} ${n2(conc, 3)} mg/mL, ${n2(rate, 1)} mL/h`, true, { pump: { agent: P.pAgent, mg_per_ml: conc, ml: vol, ml_per_h: rate } });
     rerender();
   }, 'onclick');
   const find = (arr, id) => arr.find((x) => x.id === +id);
@@ -681,19 +807,19 @@ function wireStations(v, ctl, ev, rerender) {
   for (const el of v.querySelectorAll('[data-syr-dur]')) el.onchange = () => { find(A.syr, el.dataset.syrDur).dur = parseFloat(el.value); };
   for (const el of v.querySelectorAll('[data-syr-go]')) el.onclick = () => {
     const x = find(A.syr, el.dataset.syrGo), ml = Math.min(x.inj || 0, x.left);
-    if (!(ml > 0)) { A.last = { t: A.snap.t_s, text: 'indiquer le volume à injecter (mL)', ok: false }; paintStatus(); return; }
+    if (!(ml > 0)) { A.last = { t_s: A.snap.t_s, text: 'indiquer le volume à injecter (mL)', ok: false }; paintStatus(); return; }
     const route = x.route || 'iv', e = { type: 'bolus', agent: x.agent, mg_per_kg: (ml * x.conc) / A.bw, route };
     if (route === 'iv' && Number.isFinite(x.dur)) e.duration_s = x.dur;
     event(ctl, e);
-    if (A.last && A.last.ok) { x.left -= ml; A.last.text += ` (${n2(ml, 2)} mL de la seringue)`; }
+    if (A.last && A.last.ok) { x.left -= ml; A.last.text += ` (${n2(ml, 2)} mL de la seringue)`; A.last.syringe = { mg_per_ml: x.conc, ml, ml_left: x.left }; }
     advance(ctl, 0.0001, v); rerender();
   };
-  for (const el of v.querySelectorAll('[data-syr-del]')) el.onclick = () => { A.syr = A.syr.filter((x) => x.id !== +el.dataset.syrDel); rerender(); };
+  for (const el of v.querySelectorAll('[data-syr-del]')) el.onclick = () => { const x = find(A.syr, el.dataset.syrDel); note(`seringue jetée : ${agentName(x.agent)} (reste ${n2(x.left, 1)} mL)`); A.syr = A.syr.filter((x) => x.id !== +el.dataset.syrDel); rerender(); };
   for (const el of v.querySelectorAll('[data-pump-set]')) el.onclick = () => {
     const x = find(A.pumps, el.dataset.pumpSet), r = parseFloat(v.querySelector(`[data-pump-newrate="${x.id}"]`).value);
     if (!(r >= 0)) return; x.rate = r;
     if (x.on) syncCri(ctl, x.agent);
-    A.last = { t: A.snap ? A.snap.t_s : 0, text: `${agentName(x.agent)} : débit ${n2(r, 1)} mL/h`, ok: true }; rerender();
+    const e = note(`${agentName(x.agent)} : débit ${n2(r, 1)} mL/h`); e.pump = { agent: x.agent, mg_per_ml: x.conc, ml_per_h: r, on: x.on }; rerender();
   };
   for (const el of v.querySelectorAll('[data-pump-toggle]')) el.onclick = () => {
     const x = find(A.pumps, el.dataset.pumpToggle); x.on = !x.on; syncCri(ctl, x.agent);
@@ -701,7 +827,8 @@ function wireStations(v, ctl, ev, rerender) {
     advance(ctl, 0.0001, v); rerender();
   };
   for (const el of v.querySelectorAll('[data-pump-del]')) el.onclick = () => {
-    const x = find(A.pumps, el.dataset.pumpDel); A.pumps = A.pumps.filter((y) => y !== x); if (x.on) syncCri(ctl, x.agent); rerender();
+    const x = find(A.pumps, el.dataset.pumpDel); A.pumps = A.pumps.filter((y) => y !== x); if (x.on) syncCri(ctl, x.agent);
+    note(`pousse-seringue retiré : ${agentName(x.agent)}`); rerender();
   };
   const live = (e) => { if (A.session) ev(e); else rerender(); };
   for (const el of v.querySelectorAll('[data-m]')) el.onclick = () => {

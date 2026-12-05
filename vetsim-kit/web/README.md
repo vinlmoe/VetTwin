@@ -37,6 +37,7 @@ Le workflow `.github/workflows/pages.yml` publie le site à chaque fusion dans `
   - Chaque schéma se modifie sur place (dose ±10 %, voie, intervalle, nombre de prises, début).
   - Cliquer ou glisser sur une courbe déplace l'instant d'examen ; les constantes à cet instant s'affichent en direct, sans examen.
   - Une fois l'examen complet demandé, il suit l'instant choisi (curseur, creux, pic) sans quitter l'onglet.
+- Anesthésie, export de la session (carte « Feuille d'anesthésie ») : le journal horodaté (temps simulé et heure réelle) retient chaque action de l'étudiant, y compris celles que le moteur refuse, la conduite de la simulation (lecture, pause, vitesse, stéthoscope) et les réactions du modèle (début et fin d'alarme, changement de plan, réveil agité, décès). « Exporter le suivi (CSV) » donne une chronologie pour tableur (séparateur « ; », virgule décimale) : constantes toutes les 10 s simulées et à chaque entrée du journal, avec les actions et les réactions en regard. « Exporter la session (JSON) » donne la session complète (patient, matériel préparé, journal avec l'événement brut envoyé au moteur, instantanés du modèle, feuille d'anesthésie, jalons). Les fichiers sont produits dans le navigateur ; rien n'est envoyé. « Recommencer » efface le journal : exporter avant.
 - Anesthésie : le calcul de chaque seconde réelle est borné ; un patient coûteux (MMVD) avance moins vite que la vitesse demandée au lieu de geler l'interface, et la vitesse effective est affichée.
 
 ## Cas partageables par l'adresse
