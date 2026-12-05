@@ -36,10 +36,10 @@
 \noindent\textbf{Target journal:} \emph{Journal of Veterinary Medical Education}. \todo{confirm the article category (description of an educational innovation, without learner data) and adjust length, abstract format and reference style to the author guidelines}
 
 \begin{abstract}
-\noindent In a scripted virtual patient, the findings are written by the case author. A learner who changes a dose or examines the animal a day later gets no answer. VetTwin is a virtual dog whose findings are computed. Its engine couples circulation, baroreflex, cardiac conduction, gas exchange, acid-base chemistry, renal function, pharmacokinetics and an anesthesia session that runs in real time. Diseases and drugs are data files that change physiological parameters; the engine then solves the same equations as for the healthy dog. Nine diseases, five drugs for conscious patients, twelve injectable anesthetic agents and two inhalants are available. From one simulated state the application draws an electrocardiogram, heart sounds, an animated heart, an echocardiography view, blood gases, biochemistry and the course of a treatment over days. It runs in a web browser without installation, and a case is sent to a class as a link. Each module declares the strength of its evidence, and automated tests replay published canine data at every change. Replaying published protocols revealed thirteen errors, which were corrected, and discrepancies that remain and are listed here. The tool has not been evaluated with learners. The browser application is also the test bench of an engine written to drive, next, the manikin and instruments of a simulation room through inexpensive electronics (Raspberry Pi, Arduino, ESP32); nothing of that room is built yet. VetTwin is a teaching tool and must not be used for clinical decisions.
+\noindent In a scripted virtual patient, the findings are written by the case author. A learner who changes a dose or examines the animal a day later gets no answer. VetTwin is a virtual dog whose findings are computed. Its engine couples circulation, baroreflex, cardiac conduction, gas exchange, acid-base chemistry, renal function, pharmacokinetics and an anesthesia session that runs in real time. Diseases and drugs are data files that change physiological parameters; the engine then solves the same equations as for the healthy dog. Nine diseases, five drugs for conscious patients, twelve injectable anesthetic agents and two inhalants are available. From one simulated state the application draws an electrocardiogram, heart sounds, an animated heart, an echocardiography view, blood gases, biochemistry and the course of a treatment over days. It runs in a web browser without installation, and a case is sent to a class as a link. Each module declares the strength of its evidence, and automated tests replay published canine data at every change. Replaying published protocols revealed thirteen errors, which were corrected, and discrepancies that remain and are listed here. The tool has not been evaluated with learners. The engine is written to drive, next, the manikin and instruments of a simulation room through inexpensive electronics; that room is not built. VetTwin is a teaching tool and must not be used for clinical decisions.
 \end{abstract}
 
-\noindent\textbf{Keywords:} virtual patient; simulation; simulation room; computational physiology; canine; cardiology; anesthesia; pharmacology.
+\noindent\textbf{Keywords:} virtual patient; simulation; computational physiology; canine; cardiology; anesthesia; pharmacology.
 
 \doublespacing
 \linenumbers
@@ -50,11 +50,11 @@
 
 In a scripted virtual patient, an author writes the history, the examination findings and the laboratory results, sometimes with a branching tree of consequences. Such a case stays close to the real patient it comes from, and that is its strength. Its limit is that the patient knows only what the author wrote. If the learner halves the diuretic dose or examines the dog six hours later, the case has nothing to say.
 
-Simulation has a strong evidence base in health professions education. Compared with no intervention, it is associated with large gains in knowledge and skills \citep{cook2011}, and its effective features are known: feedback, repeated practice, graded difficulty and integration into the curriculum \citep{issenberg2005,scalese2007}. On-screen virtual patients do at least as well as traditional teaching for knowledge, and better for skills \citep{cook2010,kononowicz2019}. Veterinary schools use manikins for anesthesia and clinical skills \citep{musk2017,amitrano2023}, a high-fidelity canine simulator has been described in this journal \citep{fletcher2012}, and virtual patients serve from the basic sciences to the clinical years \citep{byron2014,kleinsorgen2017,reeh2022}. Simulation also answers the wish to use fewer live animals in teaching \citep{knight2007,valliyate2012}.
+Simulation has a strong evidence base in health professions education. Compared with no intervention, it is associated with large gains in knowledge and skills \citep{cook2011}, and its effective features are known: feedback, repeated practice, graded difficulty and integration into the curriculum \citep{issenberg2005,scalese2007}. On-screen virtual patients do at least as well as traditional teaching for knowledge, and better for skills \citep{cook2010,kononowicz2019}. Veterinary schools use manikins for anesthesia and clinical skills \citep{musk2017,amitrano2023}, and virtual patients serve from the basic sciences to the clinical years \citep{byron2014,kleinsorgen2017,reeh2022}. Simulation also answers the wish to use fewer live animals in teaching \citep{knight2007,valliyate2012}.
 
-In a model-driven virtual patient, the software holds a mathematical model of the organism and the findings are its outputs. Human medicine has such engines, some of them open, for example HumMod \citep{hester2011} and BioGears \citep{baird2020}. I did not find an equivalent for the dog that is free and opens in a browser, but I did not search systematically. \todo{run and report a structured search before keeping this statement} Despite its name, VetTwin is not a digital twin in the strict sense, which implies a model updated from the data of one real individual \citep{katsoulakis2024}. It is a generic virtual dog.
+In a model-driven virtual patient, the software holds a mathematical model of the organism and the findings are its outputs. Human medicine has such engines, some of them open, for example HumMod \citep{hester2011}, BioGears \citep{baird2020} and Pulse \citep{bray2019}. In veterinary teaching, students have been trained on a human patient simulator \citep{modell2002} and on a canine simulator built from the components of one \citep{fletcher2012}, and a commercial physiology simulation package has been used for self-directed learning \citep{lopezubeda2022}. A search of OpenAlex on 5 December 2026 (twelve queries combining dog or veterinary, physiological model, simulator, virtual patient, anesthesia and digital twin; the 25 most relevant titles of each query screened, 221 distinct records) found no integrative model of canine physiology that is free and opens in a browser. This search covers one database and titles only, so it does not exclude that one exists. Despite its name, VetTwin is not a digital twin in the strict sense, which implies a model updated from the data of one real individual \citep{katsoulakis2024}. It is a generic virtual dog.
 
-This article presents the design of VetTwin, its model, the origin and the checking of its values, its known errors, and the teaching uses proposed. It reports no learner data. The engine is also written to become the patient of a simulation room, and one section describes that plan.
+This article presents the design of VetTwin, its model, the origin and the checking of its values, its known errors, and the teaching uses proposed. It reports no learner data.
 
 %=====================================================================
 \section*{Design principles}
@@ -70,7 +70,7 @@ This article presents the design of VetTwin, its model, the origin and the check
 
 \paragraph{A case is a link.} The address of the page encodes the body weight, the disease and its stage, the view, the treatment plan and the time of examination. A teacher sends a link, and a student can send back the link of the state that puzzles them.
 
-\paragraph{The engine is separate from the screen.} The engine only receives and returns messages. It already runs as a native program, in the browser and in a mobile application, which is what allows the patient to leave the browser.
+\paragraph{The engine is separate from the screen.} The engine only receives and returns messages. It already runs as a native program, in the browser and in a mobile application, so it can later be connected to something other than a screen.
 
 %=====================================================================
 \section*{The model}
@@ -236,41 +236,14 @@ First anesthetic & anesthesia & Premedicate, induce and maintain a healthy dog f
 The tool allows repeated practice on a personal device, graded difficulty, and feedback that shows which parameters moved, three features associated with effective simulation \citep{issenberg2005}. The screen does not look like a clinic. For a conceptual objective, what counts is that the relations between variables are right, more than physical resemblance \citep{hamstra2014}.
 
 %=====================================================================
-\section*{From the browser to the simulation room}
+\section*{Perspectives}
 %=====================================================================
 
-A screen cannot teach a student to find a femoral pulse, to place a stethoscope, or to read a monitor while turning a vaporizer. Simulation rooms do, with manikins and real equipment \citep{musk2017,amitrano2023,fletcher2012}. When the responses of the manikin are chosen by an instructor or follow a preset scenario, the limit of the scripted case returns: the patient answers only what was foreseen. \todo{support with a reference or a survey of current veterinary simulators} The engine was written to give the room a patient that computes its answers.
+\paragraph{Simulation room.} A screen cannot teach a student to find a femoral pulse, to place a stethoscope, or to read a monitor while turning a vaporizer. Simulation rooms do, with manikins and real equipment \citep{musk2017,amitrano2023,fletcher2012}. The engine was written to become the patient of such a room. A single-board computer such as a Raspberry Pi would run it in its real-time session; Arduino and ESP32 microcontrollers would render the pulse, the heart sounds, the chest movement and the monitor, and read the vaporizer, the ventilator and the syringes. These boards are cheap and their designs are open, so a school could build and repair the devices itself. Nothing is built, and the engine has not been run on these boards. On a desktop computer, one evaluation of the steady state takes about 12~ms, and about 120~ms in mitral valve disease; only a prototype will show whether a single-board computer keeps pace with real time.
 
-In the planned arrangement, a single-board computer such as a Raspberry Pi runs the engine in its real-time session. Arduino and ESP32 microcontrollers drive the manikin and read the instruments, and exchange messages with the engine. Table~\ref{tab:room} lists the couplings considered. The engine already computes every output in the table; the electronics and the link remain to be built.
+\paragraph{Authoring and assessment.} Diseases, drugs and procedures are data files. A teacher could add a condition without programming, by stating which parameters it changes and on what evidence; a form-based editor is planned. Since a seed defines a dog, each student can receive a different dog with the same disease, and a diagnosis or a measurement can be scored against the true state of the patient. Where practical classes still use live animals to demonstrate cardiovascular or anesthetic effects, the simulation is a candidate replacement to be evaluated \citep{knight2007}.
 
-\begin{table}[t]
-\caption{Planned couplings between the engine and the simulation room. No device has been built.}
-\label{tab:room}
-\small
-\begin{tabularx}{\linewidth}{@{}LL@{}}
-\toprule
-From the engine to the room & From the room to the engine\\
-\midrule
-Beat times and arterial pressure: a palpable pulse whose strength follows the simulated pulse pressure & Position of the vaporizer dial and fresh gas flow\\
-Heart sounds at the apex or base: a speaker under the chest wall or in a teaching stethoscope & Ventilator settings, mask or intubation\\
-Respiratory rate: movement of the chest, or its arrest in apnea & Drug, dose and speed of an injection, from an instrumented syringe or infusion pump\\
-Electrocardiogram, pressures, oxygen saturation, expired gases and temperature: a monitor like the clinical one & Fluids, warming and surgical events triggered by the instructor or the students\\
-Pupil diameter and reflexes: signs to look for on the manikin & Position of the stethoscope on the chest\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-These boards are cheap and their designs are open, so a school can build, repair and modify the devices itself and share their plans. The same case would serve twice: prepared in the browser from a link, then met in the room with instruments in hand. Because the engine is deterministic, a session can be replayed for the debriefing with the full internal state of the patient.
-
-The engine has not been run on these boards. On a desktop computer, one evaluation of the steady state takes about 12~ms, and about 120~ms in mitral valve disease. Whether a single-board computer keeps pace with real time, and how much delay a pulse or a heart sound tolerates before students notice, will be known only from a prototype.
-
-%=====================================================================
-\section*{Other perspectives}
-%=====================================================================
-
-Diseases, drugs and procedures are data files. A teacher could add a condition without programming, by stating which parameters it changes and on what evidence; a form-based editor is planned. Since a seed defines a dog, each student can receive a different dog with the same disease, and a diagnosis or a measurement can be scored against the true state of the patient. Where practical classes still use live animals to demonstrate cardiovascular or anesthetic effects, the simulation is a candidate replacement to be evaluated \citep{knight2007}.
-
-The evaluation will start with usability and acceptance. It will then compare learning with scripted cases and with usual teaching, and look at transfer to reasoning about real patients. \todo{name the design, the instruments and the outcomes once the protocol is written} One risk needs study: a learner may take a plausible but wrong output for a fact. Showing evidence levels and known errors is a first answer, and its effect on learners is unknown.
+\paragraph{Evaluation.} The evaluation will start with usability and acceptance. It will then compare learning with scripted cases and with usual teaching, and look at transfer to reasoning about real patients. \todo{name the design, the instruments and the outcomes once the protocol is written} One risk needs study: a learner may take a plausible but wrong output for a fact. Showing evidence levels and known errors is a first answer, and its effect on learners is unknown.
 
 %=====================================================================
 \section*{Limitations}
