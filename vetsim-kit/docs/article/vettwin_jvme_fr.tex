@@ -26,22 +26,22 @@
 \captionsetup{font=small,labelfont=bf}
 \graphicspath{{figures/}}
 
-\title{VetTwin : un patient canin virtuel mécanistique dans le navigateur pour enseigner la physiologie intégrative, la pharmacologie, la cardiologie et l'anesthésie}
+\title{VetTwin : un patient canin virtuel mécanistique dans le navigateur}
 \author{Sébastien Lefebvre\textsuperscript{1}\\[0.4em]
 \small\textsuperscript{1}\todo{département, établissement, ville, pays ; courriel ; ORCID}}
 \date{}
 
 \begin{document}
-\hypersetup{pdfauthor={Sébastien Lefebvre},pdftitle={VetTwin : un patient canin virtuel mécanistique}}
+\hypersetup{pdfauthor={Sébastien Lefebvre},pdftitle={VetTwin : un patient canin virtuel mécanistique dans le navigateur}}
 \maketitle
 
 \noindent\fbox{\parbox{0.92\linewidth}{\textbf{Version française de travail, pour relecture.} Traduction de \texttt{vettwin\_jvme.tex}, section par section et dans le même ordre. La version à soumettre est la version anglaise : toute correction retenue ici doit y être reportée. Les lignes sont numérotées pour faciliter les remarques.}}
 
 \medskip
-\noindent\textbf{Revue visée :} \emph{Journal of Veterinary Medical Education}. \todo{confirmer la catégorie d'article (description d'une innovation pédagogique, sans données sur les apprenants) et ajuster la longueur, le format du résumé et le style des références aux consignes aux auteurs}
+\noindent\textbf{Revue visée :} \emph{Journal of Veterinary Medical Education}. \todo{confirmer la catégorie d'article (description d'une innovation pédagogique, sans données sur les étudiants) et ajuster la longueur, le format du résumé et le style des références aux consignes aux auteurs}
 
 \begin{abstract}
-\noindent Dans un patient virtuel scénarisé, les résultats sont écrits par l'auteur du cas. L'étudiant qui change une dose ou examine l'animal un jour plus tard n'obtient pas de réponse. VetTwin est un chien virtuel dont les résultats sont calculés. Son moteur couple la circulation, le baroréflexe, la conduction cardiaque, les échanges gazeux, l'équilibre acido-basique, la fonction rénale, la pharmacocinétique et une session d'anesthésie en temps réel. Les maladies et les médicaments sont des fichiers de données qui modifient des paramètres physiologiques ; le moteur résout ensuite les mêmes équations que pour le chien sain. Neuf maladies, cinq médicaments pour le patient vigile, douze agents anesthésiques injectables et deux agents inhalés sont disponibles. D'un même état simulé, l'application tire un électrocardiogramme, des bruits du cœur, un cœur animé, une vue d'échocardiographie, des gaz du sang, une biochimie et l'évolution d'un traitement sur plusieurs jours. Elle fonctionne dans un navigateur sans installation, et un cas s'envoie à une promotion sous la forme d'un lien. Chaque module déclare la force de ses preuves, et des tests automatiques rejouent des données canines publiées à chaque modification. Le rejeu de protocoles publiés a révélé treize erreurs, qui ont été corrigées, et des écarts qui subsistent et sont listés ici. L'outil n'a pas été évalué auprès d'étudiants. Le moteur est écrit pour piloter ensuite le mannequin et les instruments d'une salle de simulation, au moyen d'une électronique peu coûteuse ; cette salle n'est pas construite. VetTwin est un outil pédagogique et ne doit pas servir à une décision clinique.
+\noindent Dans un patient virtuel scénarisé, les résultats sont écrits par l'auteur du cas. L'étudiant qui change une dose ou examine l'animal un jour plus tard n'obtient pas de réponse. VetTwin est un chien virtuel dont les résultats sont calculés. Son moteur couple la circulation, le baroréflexe, la conduction cardiaque, les échanges gazeux, l'équilibre acido-basique, la fonction rénale, la pharmacocinétique et une session d'anesthésie en temps réel. Les maladies et les médicaments sont des fichiers de données qui modifient des paramètres physiologiques ; le moteur résout ensuite les mêmes équations que pour le chien sain. Neuf maladies, cinq médicaments pour le patient vigile, douze agents injectables pour l'anesthésie, dont deux antagonistes, et deux agents inhalés sont disponibles. D'un même état simulé, l'application tire un électrocardiogramme, des bruits du cœur, un cœur animé, une vue d'échocardiographie, des gaz du sang, une biochimie et l'évolution d'un traitement sur plusieurs jours. Elle fonctionne dans un navigateur sans installation, et un cas s'envoie à une promotion sous la forme d'un lien. Chaque module déclare la force de ses preuves, et des tests automatiques rejouent des données canines publiées à chaque modification. Le rejeu de protocoles publiés a révélé treize erreurs, qui ont été corrigées, et des écarts qui subsistent et sont listés ici. L'outil n'a pas été évalué auprès d'étudiants. Le moteur est écrit pour piloter ensuite le mannequin et les instruments d'une salle de simulation, au moyen d'une électronique peu coûteuse ; cette salle n'est pas construite. VetTwin est un outil pédagogique et ne doit pas servir à une décision clinique.
 \end{abstract}
 
 \noindent\textbf{Mots-clés :} patient virtuel ; simulation ; physiologie computationnelle ; chien ; cardiologie ; anesthésie ; pharmacologie.
@@ -57,9 +57,11 @@ Dans un patient virtuel scénarisé, un auteur écrit l'anamnèse, les résultat
 
 La simulation repose sur des preuves solides dans la formation des professions de santé. Comparée à l'absence d'intervention, elle s'accompagne de gains importants de connaissances et de compétences \citep{cook2011}, et ses caractéristiques efficaces sont connues : rétroaction, pratique répétée, difficulté graduée et intégration au cursus \citep{issenberg2005,scalese2007}. Les patients virtuels sur écran font au moins aussi bien que l'enseignement traditionnel pour les connaissances, et mieux pour les compétences \citep{cook2010,kononowicz2019}. Les écoles vétérinaires utilisent des mannequins pour l'anesthésie et les gestes cliniques \citep{musk2017,amitrano2023}, et les patients virtuels servent des sciences fondamentales aux années cliniques \citep{byron2014,kleinsorgen2017,reeh2022}. La simulation répond aussi au souhait d'utiliser moins d'animaux vivants dans l'enseignement \citep{knight2007,valliyate2012}.
 
-Dans un patient virtuel piloté par un modèle, le logiciel contient un modèle mathématique de l'organisme et les résultats en sont les sorties. La médecine humaine dispose de tels moteurs, dont certains sont ouverts, par exemple HumMod \citep{hester2011}, BioGears \citep{baird2020} et Pulse \citep{bray2019}. Dans l'enseignement vétérinaire, des étudiants ont été formés sur un simulateur de patient humain \citep{modell2002} et sur un simulateur canin construit avec les composants d'un tel simulateur \citep{fletcher2012}. PhysioEx, un logiciel commercial de travaux pratiques virtuels de physiologie, a été utilisé avec des étudiants vétérinaires, qui l'ont bien noté \citep{lopezubeda2022}. Chacun de ses exercices isole un mécanisme de physiologie générale sur une paillasse virtuelle. VetTwin vise l'étape suivante : les mêmes mécanismes couplés chez un chien malade et traité. Une recherche dans OpenAlex le 5 décembre 2026 (douze requêtes combinant chien ou vétérinaire, modèle physiologique, simulateur, patient virtuel, anesthésie et jumeau numérique ; les 25 titres les plus pertinents de chaque requête examinés, 221 notices distinctes) n'a trouvé aucun modèle intégratif de la physiologie du chien qui soit gratuit et s'ouvre dans un navigateur. Cette recherche porte sur une seule base et sur les titres seulement : elle n'exclut pas qu'il en existe un. Malgré son nom, VetTwin n'est pas un jumeau numérique au sens strict, qui suppose un modèle mis à jour à partir des données d'un individu réel \citep{katsoulakis2024}. C'est un chien virtuel générique.
+Dans un patient virtuel piloté par un modèle, le logiciel contient un modèle mathématique de l'organisme et les résultats en sont les sorties. La médecine humaine dispose de plusieurs moteurs de ce type, dont certains sont ouverts, notamment HumMod \citep{hester2011}, BioGears \citep{baird2020} et Pulse \citep{bray2019}. Des étudiants vétérinaires ont été formés sur un simulateur de patient humain \citep{modell2002} et sur un simulateur canin construit avec les composants d'un tel simulateur \citep{fletcher2012}. PhysioEx, un logiciel commercial de travaux pratiques virtuels de physiologie, a été utilisé avec des étudiants vétérinaires, qui l'ont très bien noté \citep{lopezubeda2022}. Chacun de ses exercices isole un mécanisme de physiologie générale sur une paillasse virtuelle. VetTwin vise l'étape suivante : les mêmes mécanismes, couplés, chez un seul chien malade et traité.
 
-Cet article présente la conception de VetTwin, son modèle, l'origine et la vérification de ses valeurs, ses erreurs connues et les usages pédagogiques proposés. Il ne rapporte aucune donnée sur les apprenants.
+Une recherche dans OpenAlex le 5 décembre 2026 n'a trouvé aucun modèle intégratif de la physiologie du chien qui soit gratuit et fonctionne dans un navigateur. Douze requêtes combinaient chien ou vétérinaire avec modèle physiologique, simulateur, patient virtuel, anesthésie et jumeau numérique, et les 25 titres les plus pertinents de chacune ont été examinés (221 notices distinctes). La recherche porte sur une seule base et sur les titres seulement : elle n'exclut pas qu'un tel modèle existe. Malgré son nom, VetTwin n'est pas un jumeau numérique au sens strict, qui suppose un modèle mis à jour avec les données d'un individu réel \citep{katsoulakis2024}. C'est un chien virtuel générique.
+
+Cet article présente la conception de VetTwin, son modèle, l'origine et la vérification de ses valeurs, ses erreurs connues et les usages pédagogiques proposés. Il ne rapporte aucune donnée sur les étudiants.
 
 %=====================================================================
 \section*{Principes de conception}
@@ -114,17 +116,17 @@ La figure~\ref{fig:architecture} montre la structure. Les équations, les valeur
 \label{fig:architecture}
 \end{figure}
 
-\paragraph{Chien sain et format.} Chaque paramètre du chien sain varie avec le poids à partir d'une référence de 20~kg : les débits à la puissance 0,75, la fréquence cardiaque à la puissance $-0{,}25$, les volumes linéairement. Quatorze paramètres varient aussi d'un individu à l'autre, si bien qu'une promotion peut recevoir une population de chiens au lieu d'un patient de manuel.
+\paragraph{Chien sain et format.} Le point de départ est un chien sain de 20~kg. Chaque paramètre varie avec le poids à partir de cette référence : les débits à la puissance 0,75, la fréquence cardiaque à la puissance $-0{,}25$, les volumes linéairement. Quatorze paramètres varient aussi d'un individu à l'autre, si bien qu'une promotion peut recevoir une population de chiens au lieu d'un seul patient de manuel.
 
-\paragraph{Circulation.} La boucle compte six compartiments : les deux ventricules, l'aorte, les veines systémiques avec l'oreillette droite, l'artère pulmonaire, et les veines pulmonaires avec l'oreillette gauche. Les oreillettes se contractent après un délai égal à l'intervalle PR. Les valves fuient selon l'équation de l'orifice : une surface d'orifice régurgitant en centimètres carrés a le même sens dans le modèle que sur un compte rendu d'échocardiographie.
+\paragraph{Circulation.} Le sang circule dans six compartiments : les deux ventricules, l'aorte, les veines systémiques avec l'oreillette droite, l'artère pulmonaire, et les veines pulmonaires avec l'oreillette gauche. Les oreillettes se contractent après un délai égal à l'intervalle PR, ce qui lie le remplissage à la conduction. Les valves fuient selon l'équation de l'orifice : une surface d'orifice régurgitant en centimètres carrés a le même sens dans le modèle que sur un compte rendu d'échocardiographie.
 
-\paragraph{Régulation, rythme et décompensation.} Un baroréflexe règle les tonus sympathique et vagal, qui agissent sur la fréquence cardiaque, la contractilité, les résistances vasculaires et le volume veineux. Une couche de conduction simule le nœud sinusal, le nœud atrioventriculaire avec sa période réfractaire, le système de His-Purkinje et les rythmes d'échappement. L'acidémie, l'hypoxie et une perfusion coronaire basse dépriment le cœur et les vaisseaux. Quand aucun état stable n'existe, le moteur annonce la mort du patient et sa cause.
+\paragraph{Régulation, rythme et décompensation.} La pression artérielle alimente un baroréflexe qui règle les tonus sympathique et vagal, lesquels agissent à leur tour sur la fréquence cardiaque, la contractilité, les résistances vasculaires et le volume veineux. Le rythme vient d'une couche de conduction qui modélise le nœud sinusal, le nœud atrioventriculaire avec sa période réfractaire, le système de His-Purkinje et les rythmes d'échappement. La compensation a des limites : l'acidémie, l'hypoxie et une perfusion coronaire basse dépriment le cœur et les vaisseaux, et quand aucun état stable n'existe, le moteur annonce que le patient est mort, et pourquoi.
 
-\paragraph{Échanges gazeux et équilibre acido-basique.} La ventilation répond au dioxyde de carbone, au pH et à l'hypoxémie. Le pH plasmatique suit l'approche des ions forts avec des constantes canines \citep{constable2005} : une variation du sodium, du chlore, de l'albumine, du lactate ou des anions non mesurés déplace le pH. Le lactate monte avec l'extraction d'oxygène.
+\paragraph{Échanges gazeux et équilibre acido-basique.} La ventilation répond au dioxyde de carbone, au pH et à l'hypoxémie. Le pH plasmatique est calculé par l'approche des ions forts, avec des constantes canines \citep{constable2005} : une variation du sodium, du chlore, de l'albumine, du lactate ou des anions non mesurés déplace donc le pH. Le lactate lui-même monte quand les tissus extraient une plus grande part de l'oxygène apporté.
 
-\paragraph{Rein.} La filtration glomérulaire dépend de la masse néphronique, de la pression artérielle, du débit cardiaque et du tonus sympathique. Une couche dynamique suit le sodium, le potassium, le volume extracellulaire, l'aldostérone, la créatinine et l'urée sur plusieurs jours. Elle a été calée sur des études du furosémide d'une durée maximale de 14 jours et n'est pas testée au-delà.
+\paragraph{Rein.} La filtration glomérulaire dépend de la masse néphronique, de la pression artérielle, du débit cardiaque et du tonus sympathique, ce qui relie le rein à la circulation. S'y ajoute une couche dynamique qui suit le sodium, le potassium, le volume extracellulaire, l'aldostérone, la créatinine et l'urée sur plusieurs jours. Cette couche a été calée sur des études du furosémide d'une durée maximale de 14 jours et n'a pas été testée au-delà.
 
-\paragraph{Médicaments.} Chaque médicament a une cinétique à deux compartiments, des voies orale, intramusculaire et sous-cutanée, une clairance qui dépend des fonctions rénale et hépatique, et un délai entre le plasma et l'effet. Les effets toxiques sont modélisés à part des effets thérapeutiques. Cinq médicaments sont disponibles pour le patient vigile : le furosémide, calé sur des données canines publiées \citep{koh2021}, le pimobendane, l'atropine, un bêta-bloquant générique et un opioïde générique. Plusieurs de leurs constantes pharmacodynamiques sont provisoires.
+\paragraph{Médicaments.} Chaque médicament a une cinétique à deux compartiments, des voies orale, intramusculaire et sous-cutanée, une clairance qui dépend des fonctions rénale et hépatique, et un délai entre la concentration plasmatique et l'effet. Les effets toxiques sont modélisés à part des effets thérapeutiques. Cinq médicaments sont disponibles pour le patient vigile : le furosémide, calé sur des données canines publiées \citep{koh2021}, le pimobendane, l'atropine, un bêta-bloquant générique et un opioïde générique. Plusieurs de leurs constantes pharmacodynamiques sont encore provisoires.
 
 \paragraph{Maladies.} Le tableau~\ref{tab:diseases} liste les neuf modules. Les stades suivent la classification ACVIM pour la maladie valvulaire mitrale dégénérative \citep{keene2019} et la classification IRIS pour la maladie rénale chronique \citep{iris2026}.
 
@@ -149,11 +151,11 @@ Maladie du sinus & bloc sino-atrial, fréquences d'échappement & pauses, bradyc
 \end{tabularx}
 \end{table}
 
-\paragraph{Signaux.} L'électrocardiogramme en dérivation~II est construit à partir des événements de conduction, avec les effets du potassium sur ses ondes. La variabilité de la fréquence cardiaque est calée sur des enregistrements de chiens sains \citep{bogucki2015}. Les bruits du cœur sont synthétisés à partir des événements valvulaires et du débit régurgitant simulés ; leurs caractéristiques ont été mesurées sur la bibliothèque de bruits cardiaques de l'université vétérinaire de Hanovre \citep{tiho}, et aucun enregistrement n'est copié. La vue d'échocardiographie transforme les volumes et les débits simulés en images mode B, mode M et Doppler. La forme du cœur vient d'un cœur humain segmenté ouvert \citep{rodero2021,rodero2021data}, faute d'avoir trouvé un cœur canin ouvert ; ses dimensions sont celles du modèle canin.
+\paragraph{Signaux.} Les signaux montrés à l'étudiant sont tous dérivés de l'état simulé. L'électrocardiogramme en dérivation~II est construit à partir des événements de conduction et traduit les effets du potassium sur ses ondes ; la variabilité de la fréquence cardiaque est calée sur des enregistrements de chiens sains \citep{bogucki2015}. Les bruits du cœur sont synthétisés à partir des événements valvulaires et du débit régurgitant simulés ; leurs caractéristiques acoustiques ont été mesurées sur des enregistrements de la bibliothèque de bruits cardiaques de l'université vétérinaire de Hanovre \citep{tiho}, mais aucun enregistrement n'est reproduit. La vue d'échocardiographie convertit les volumes et les débits simulés en images mode B, mode M et Doppler. Faute d'équivalent canin ouvert, la forme du cœur est celle d'un cœur humain segmenté en accès libre \citep{rodero2021,rodero2021data}, mise aux dimensions du modèle canin.
 
-\paragraph{Anesthésie.} Une session avance en temps réel ou plus vite. Elle ajoute douze agents injectables, dont deux antagonistes, l'isoflurane et le sévoflurane délivrés par un circuit respiratoire, les réserves d'oxygène et de dioxyde de carbone de l'organisme, la profondeur d'anesthésie, la nociception de deux interventions chirurgicales, les pertes de chaleur, le remplissage et l'hémorragie. L'étudiant prépare seringues et perfusions, règle le vaporisateur et le ventilateur, et surveille un moniteur.
+\paragraph{Anesthésie.} Une session d'anesthésie se déroule en temps réel ou plus vite. Elle ajoute douze agents injectables, dont deux antagonistes, ainsi que l'isoflurane et le sévoflurane délivrés par un circuit respiratoire. Elle suit aussi les réserves d'oxygène et de dioxyde de carbone de l'organisme, la profondeur d'anesthésie, la nociception de deux interventions chirurgicales, les pertes de chaleur, le remplissage et l'hémorragie. L'étudiant prépare seringues et perfusions, règle le vaporisateur et le ventilateur, et surveille un moniteur.
 
-\paragraph{Un chien suivi dans le temps.} Un chien est tiré avec sa physiologie et sa pharmacocinétique propres, puis suivi sous traitement avec une fluctuation d'un jour à l'autre et une imprécision analytique. Les amplitudes de ces variations sont provisoires.
+\paragraph{Un chien suivi dans le temps.} Enfin, un chien peut être généré avec sa physiologie et sa pharmacocinétique propres, puis suivi pendant un traitement, avec une fluctuation d'un jour à l'autre et une imprécision analytique. Les amplitudes de ces variations sont provisoires.
 
 %=====================================================================
 \section*{Sources, calage et vérification}
@@ -199,7 +201,27 @@ Réveil après 2~h d'isoflurane à 1,5 CAM (min) & extubation 44 & extubation 39
 \section*{L'application}
 %=====================================================================
 
-L'étudiant choisit un poids, une maladie et un stade, puis ouvre l'une des huit vues (figure~\ref{fig:app}). \emph{Patient} montre les constantes vitales, l'électrocardiogramme, les courbes de pression, l'hémodynamique, les gaz du sang et la biochimie. \emph{Respiration} détaille les échanges gazeux. \emph{Schéma du modèle} affiche les blocs de la figure~\ref{fig:architecture} et marque les paramètres que la maladie ou les médicaments ont modifiés, avec leur niveau de preuve. \emph{Auscultation} fait entendre les bruits du cœur à l'apex ou à la base, avec un phonocardiogramme. \emph{Cœur animé} montre les événements mécaniques et électriques de chaque battement. \emph{Échocardiographie} offre une sonde orientable, des coupes de référence, le mode M, le Doppler et des mesures que l'on peut comparer aux valeurs vraies du modèle ; un téléphone peut servir de sonde grâce à son gyroscope. \emph{Traitement} prend un plan de doses et affiche concentrations, effets, volémie, électrolytes et marqueurs rénaux sur plusieurs jours. \emph{Anesthésie} lance la session en temps réel et produit une feuille d'anesthésie.
+L'étudiant choisit un poids, une maladie et un stade, puis ouvre l'une des huit vues du tableau~\ref{tab:views} (figure~\ref{fig:app}).
+
+\begin{table}[t]
+\caption{Les huit vues de l'application.}
+\label{tab:views}
+\small
+\begin{tabularx}{\linewidth}{@{}P{3.2cm}L@{}}
+\toprule
+Vue & Contenu\\
+\midrule
+Patient & Constantes vitales, électrocardiogramme, courbes de pression, hémodynamique, gaz du sang et biochimie\\
+Respiration & Échanges gazeux en détail\\
+Schéma du modèle & Les blocs de la figure~\ref{fig:architecture}, avec les paramètres modifiés par la maladie ou les médicaments et leur niveau de preuve\\
+Auscultation & Bruits du cœur à l'apex ou à la base, avec un phonocardiogramme\\
+Cœur animé & Événements mécaniques et électriques de chaque battement\\
+Échocardiographie & Sonde orientable, coupes de référence, mode M, Doppler, et mesures comparables aux valeurs vraies du modèle ; un smartphone peut servir de sonde grâce à son gyroscope\\
+Traitement & Plan de doses, puis concentrations, effets, volémie, électrolytes et marqueurs rénaux sur plusieurs jours\\
+Anesthésie & Session en temps réel et feuille d'anesthésie\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \begin{figure}[p]
 \centering
@@ -223,7 +245,7 @@ Les activités du tableau~\ref{tab:uses} sont des propositions ; aucune n'a ét�
 \caption{Activités d'apprentissage proposées. Chacune peut être distribuée par un lien qui ouvre le cas dans la bonne vue. La dernière colonne donne l'erreur connue que l'enseignant doit annoncer.}
 \label{tab:uses}
 \small
-\begin{tabularx}{\linewidth}{@{}P{2.6cm}P{2.0cm}LP{3.6cm}@{}}
+\begin{tabularx}{\linewidth}{@{}P{2.5cm}P{2.4cm}LP{3.4cm}@{}}
 \toprule
 Activité & Public & Tâche & Erreur connue à annoncer\\
 \midrule
@@ -257,7 +279,7 @@ VetTwin n'est pas validé cliniquement, et aucune sortie ne doit servir à déci
 
 La comparaison avec la littérature a été faite par l'auteur seul, et plusieurs valeurs publiées n'ont été lues que dans des résumés. De nombreuses constantes sont provisoires : la pharmacodynamie de trois des cinq médicaments du patient vigile, les amplitudes de variation dans le temps, les intensités de la stimulation chirurgicale, et la plupart des constantes acoustiques et anatomiques de la vue d'échocardiographie.
 
-Des erreurs connues subsistent. La fréquence cardiaque de repos dépend trop du poids : les petits chiens, patients habituels de la maladie mitrale, sont les moins bien représentés. Dans la maladie mitrale, l'œdème et l'hypoxémie n'apparaissent qu'au stade~D (la pression de l'oreillette gauche est de 15~mmHg au milieu du stade~C), la fréquence respiratoire ne monte pas en insuffisance cardiaque, et le deuxième bruit arrive trop tard. Le réveil d'une anesthésie inhalée profonde est trop lent. À deux fois la concentration alvéolaire minimale d'un agent inhalé, la pression artérielle baisse plus et la fréquence cardiaque monte moins que dans les données publiées. La maladie rénale chronique ne reproduit pas l'acidose précoce ni les variations du potassium décrites chez le chien. Seul le chien est modélisé.
+Des erreurs connues subsistent ; elles sont regroupées ici par domaine. \emph{Circulation et cardiologie.} La fréquence cardiaque de repos dépend trop du poids : les petits chiens, patients habituels de la maladie mitrale, sont les moins bien représentés. Dans la maladie mitrale, l'œdème et l'hypoxémie n'apparaissent qu'au stade~D (la pression de l'oreillette gauche est de 15~mmHg au milieu du stade~C), la fréquence respiratoire ne monte pas en insuffisance cardiaque, et le deuxième bruit arrive trop tard. \emph{Anesthésie.} Le réveil d'une anesthésie inhalée profonde est trop lent. À deux fois la concentration alvéolaire minimale d'un agent inhalé, la pression artérielle baisse plus, et la fréquence cardiaque monte moins, que dans les données publiées. \emph{Rein.} La maladie rénale chronique ne reproduit pas l'acidose précoce ni les variations du potassium décrites chez le chien. \emph{Périmètre.} Seul le chien est modélisé.
 
 L'interface est en français, et une version anglaise est nécessaire avant un usage ailleurs.
 
