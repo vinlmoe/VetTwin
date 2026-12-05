@@ -2,7 +2,7 @@
 
 Contenu
 - `PROMPT.md` : le prompt de développement.
-- `CLAUDE.md` : règles de projet pour l'outillage de développement.
+- `CONVENTIONS.md` : règles de projet.
 - `docs/` : architecture, spécification du modèle, DSL, contrat du CLI, API KMP, feuille de route, provenance des données.
 - `schema/` : JSON Schema (expressions, maladies, médicaments, patient).
 - `modules/` : patient sain, 4 maladies (MMVD, MRC, Addison, pneumonie), 5 médicaments ; `modules/anesthesia/` : module d'anesthésie en temps réel (12 agents, 2 halogénés, constantes, 2 scénarios chirurgicaux ; `docs/ANESTHESIE.tex`).

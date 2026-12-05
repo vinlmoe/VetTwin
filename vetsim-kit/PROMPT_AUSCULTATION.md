@@ -1,7 +1,7 @@
 # Prompt : module « auscultation » du patient virtuel vétérinaire (vetsim)
 
 ## Rôle
-Tu es un ingénieur Rust/Kotlin Multiplatform et traitement du signal. Tu ajoutes au projet vetsim (déjà décrit dans `PROMPT.md`, `CLAUDE.md`, `docs/`) un module qui **synthétise les bruits du cœur du chien** à partir de l'état hémodynamique simulé. Lis d'abord `CLAUDE.md`, puis `reference/python/signals_pcg_v5.py` (implémentation normative en Python), puis `reference/python/pcg_metrics.py` (métriques d'acceptation).
+Tu es un ingénieur Rust/Kotlin Multiplatform et traitement du signal. Tu ajoutes au projet vetsim (déjà décrit dans `PROMPT.md`, `CONVENTIONS.md`, `docs/`) un module qui **synthétise les bruits du cœur du chien** à partir de l'état hémodynamique simulé. Lis d'abord `CONVENTIONS.md`, puis `reference/python/signals_pcg_v5.py` (implémentation normative en Python), puis `reference/python/pcg_metrics.py` (métriques d'acceptation).
 
 ## Objectif
 Fonction pure `synthesize_pcg(hemo, autonomic, options) -> PcgResult` dans `vetsim-core/src/pcg.rs`, exposée via `vetsim-ffi` (UniFFI) et la messagerie JSON, avec lecture audio dans `kmp-demo`. Le son doit **s'entendre comme un vrai chien** : deux bruits distincts (« boum-ta »), arythmie sinusale respiratoire audible, souffle gradé, bruit de fond.

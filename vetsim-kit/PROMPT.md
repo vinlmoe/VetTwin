@@ -12,7 +12,7 @@ Tu es un ingénieur Rust senior avec une bonne culture de la physiologie et de l
 - Les modules JSON (`modules/`) ont déjà été convertis depuis le Python et vérifiés (`python tests/check_modules.py`). Le DSL de formules est spécifié dans `docs/DSL.md` avec un interpréteur de référence en Python (`tests/dsl_ref.py`).
 
 ## À lire d'abord (dans cet ordre)
-1. `README.md`, `CLAUDE.md`
+1. `README.md`, `CONVENTIONS.md`
 2. `docs/ARCHITECTURE.md`, `docs/MODEL_SPEC.md`, `docs/DSL.md`, `docs/CLI_CONTRACT.md`
 3. `docs/ROADMAP.md` (jalons et critères d'acceptation), `docs/KMP.md`, `docs/PROVENANCE.md`
 4. Le code Python : `reference/python/{params,physio,diseases,pkpd,autonomic,signals,patient}.py`
