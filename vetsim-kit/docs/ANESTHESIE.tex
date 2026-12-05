@@ -247,6 +247,14 @@ L'onglet « Anesthésie » de l'application web (\vp{web/anesthesia.js}) affiche
 par le moteur, capnogramme schématique, valeurs, alarmes), les signes cliniques, trois tendances, les actions et la feuille d'anesthésie ;
 vitesse ×1, ×10 ou ×60.
 
+\textbf{Export de la session} (05/12/2026). L'onglet tient un journal horodaté (temps simulé et heure réelle) à trois types d'entrées :
+\vp{action} (chaque action de l'étudiant, avec l'événement brut envoyé au moteur, y compris les actions refusées et leur motif),
+\vp{session} (lecture, pause, vitesse, stéthoscope) et \vp{model} (début et fin d'alarme, changement de plan, réveil agité, décès),
+ces dernières déduites de la comparaison de deux instantanés consécutifs. La carte « Feuille d'anesthésie » propose deux fichiers, produits dans le navigateur
+sans aucun envoi : un CSV pour tableur (séparateur « ; », virgule décimale ; constantes toutes les 10~s simulées et à chaque entrée du journal,
+actions et réactions en regard) et un JSON complet (\vp{format} : \vp{vettwins-anesthesia-session}, \vp{version} : 1 ; patient, matériel préparé avant le départ,
+journal, instantanés, feuille et jalons de \vp{anesthesia\_record}). L'export est une fonction de l'interface : le moteur n'est pas modifié.
+
 \textbf{Auscultation en temps réel} (20/11/2026). Avec l'option \vp{pcg} (\vp{true}, ou un objet avec \vp{site} : \vp{base} ou \vp{apex}, et \vp{fs}),
 \vp{anesthesia_step} renvoie avec les courbes un son cardiaque (\vp{pcg.wav_base64}, \vp{fs}, instants des battements, grade et type de souffle)
 synthétisé par le module auscultation (\vp{pcg::patient_pcg}) sur l'évaluation courante de la session, avec la même graine et la même durée
