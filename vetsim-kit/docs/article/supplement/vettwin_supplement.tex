@@ -1,0 +1,183 @@
+% Supplementary material of vettwin_jvme.tex.
+% Parts A to D are an English translation of docs/GUIDE_MODELE.tex (the reference document, in French).
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array,tabularx,longtable,ltablex}
+\keepXColumns
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage[hidelinks]{hyperref}
+\usepackage{textcomp}
+\usepackage{siunitx}
+\sisetup{detect-all}
+
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\fvset{fontsize=\small,frame=single,framesep=2mm,rulecolor=\color{black!30}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+% name of a parameter or variable of the code, usable in text and in math
+\newcommand{\vp}[1]{\text{\texttt{\detokenize{#1}}}}
+\newcommand{\evA}{\textcolor{green!45!black}{\textbf{A}}}
+\newcommand{\evB}{\textcolor{green!45!black}{\textbf{B}}}
+\newcommand{\evC}{\textcolor{orange!80!black}{\textbf{C}}}
+\newcommand{\evD}{\textcolor{red!70!black}{\textbf{D}}}
+\newcommand{\acc}[1]{\textsl{#1}}
+\newcommand{\limite}[1]{\par\textbf{Limitations and known discrepancies.} #1}
+\newcommand{\sources}[1]{\par\textbf{Sources.} #1}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[\textbf{To complete:} #1]}}
+
+\title{Supplementary Material S1\\[0.3em]
+\large VetTwin: a mechanistic virtual canine patient that runs in the browser\\[0.3em]
+\normalsize Software design, equations, parameter values and sources of the \emph{vetsim} engine}
+\author{Sébastien Lefebvre}
+\date{}
+
+\begin{document}
+\hypersetup{pdfauthor={Sébastien Lefebvre},pdftitle={VetTwin: Supplementary Material S1}}
+\sloppy
+\maketitle
+
+\begin{center}
+\fbox{\parbox{0.92\linewidth}{\textbf{For teaching only.} \emph{vetsim} is a virtual canine patient built for education. Its parameters are partly fitted to published averages and have not been clinically validated; many values are placeholders (evidence level D). No output of the model may be used to decide a dose, a treatment or a prognosis for a real animal.}}
+\end{center}
+
+\noindent This supplement has two parts. Section~\ref{sec:design} describes the design of the software. The sections that follow give the equations, the parameter values and their sources, block by block; they are an English translation of the model guide kept in the project repository (\cmd{docs/GUIDE\_MODELE.tex}, dated 24 November 2026), which remains the reference in case of doubt. Names in typewriter font are the names used in the code and in the module files. \todo{state the repository URL, the license and the archived version (DOI)}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Software design}\label{sec:design}
+%=====================================================================
+
+\subsection{Components}
+
+The engine is a library written in Rust, \cmd{vetsim-core}. It performs no input or output: the caller reads the module files and passes their content to the engine as text. Around this core, thin layers expose it to each platform (Figure~\ref{fig:components}).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=9mm, inner sep=4pt, font=\small, fill=black!4},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (mod) at (-5.6,0) {Module files (JSON)\\healthy dog, diseases, drugs,\\anesthesia, kidney, echo, sounds};
+\node[box, minimum width=3.6cm] (core) at (0,0) {\cmd{vetsim-core}\\engine, no I/O};
+\node[box] (api) at (0,-2.0) {\cmd{vetsim-api}\\versioned JSON messages};
+\node[box] (cli) at (5.4,0) {\cmd{vetsim-cli}\\native program,\\conformance tests};
+\node[box] (wasm) at (-4.2,-4.0) {\cmd{vetsim-wasm}\\WebAssembly};
+\node[box] (ffi) at (4.2,-4.0) {\cmd{vetsim-ffi}\\UniFFI bindings};
+\node[box] (web) at (-4.2,-5.8) {Web application\\(static files, Web Worker)};
+\node[box] (kmp) at (4.2,-5.8) {Mobile and desktop application\\(Kotlin Multiplatform)};
+\draw[arr] (mod) -- (core);
+\draw[arr] (core) -- (cli);
+\draw[arr] (core) -- (api);
+\draw[arr] (api) -| (wasm);
+\draw[arr] (api) -| (ffi);
+\draw[arr] (wasm) -- (web);
+\draw[arr] (ffi) -- (kmp);
+\end{tikzpicture}
+\caption{Components. The engine receives the module files as text and exchanges JSON messages with its callers.}
+\label{fig:components}
+\end{figure}
+
+\begin{tabularx}{\linewidth}{@{}P{3.2cm}L@{}}
+\toprule
+Component & Role\\
+\midrule
+\cmd{vetsim-core} & The model: expression interpreter, module loading and validation, healthy patient and allometry, hemodynamics, gas exchange and acid-base, baroreflex loop, pharmacokinetics and pharmacodynamics, autonomic system, conduction, signals, anesthesia session, echocardiography\\
+\cmd{vetsim-api} & Message interface shared by all front ends, with a version number (\cmd{api\_version}); a breaking change increments the major version\\
+\cmd{vetsim-cli} & Native command-line program used by the tests; its output format is a contract (\cmd{docs/CLI\_CONTRACT.md})\\
+\cmd{vetsim-wasm} & WebAssembly build loaded by the web application, where the engine runs in a Web Worker\\
+\cmd{vetsim-ffi} & Bindings for Kotlin and Swift, used by the mobile and desktop application\\
+\cmd{reference/python} & Secondary implementation in Python of the steady-state core, by the same author, used as a cross-check\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Design rules}
+
+\begin{enumerate}
+\item \textbf{The engine has no code specific to a disease or a drug.} It reads modules, applies their modifications to the parameters of the patient, and simulates. A new mechanism (for example atrioventricular block) is written as a named function of the engine, which a module switches on; modules contain no program.
+\item \textbf{Parameters are declared in data files; equations are in code.} Module formulas are restricted to a small expression language (Section~\ref{sec:dsl}).
+\item \textbf{Results are reproducible.} Randomness comes from an explicit seed (Section~\ref{sec:determinism}).
+\item \textbf{The core performs no input or output,} which makes it usable on Android, iOS and in WebAssembly.
+\item \textbf{Provenance is mandatory.} Each module carries an evidence level from A to D, its references, and validation targets replayed by the tests.
+\item \textbf{The Rust engine is the normative implementation.} A difference between Rust and Python is reported and analyzed; the Rust engine is never changed only to match.
+\end{enumerate}
+
+\subsection{Module files and expression language}\label{sec:dsl}
+
+Modules are JSON files checked against a schema: one for the healthy dog, one per disease (nine), one per drug for the conscious patient (five), the renal model, the anesthesia model with its agents, inhalants and procedures, and the constants of auscultation, echocardiography and variation over time.
+
+An expression in a module is a number, a boolean, the name of a variable, or an object with a single key that names an operator and gives its arguments. The operators are \cmd{add}, \cmd{mul}, \cmd{sub}, \cmd{div}, \cmd{pow}, \cmd{exp}, \cmd{log}, \cmd{neg}, \cmd{abs}, \cmd{min}, \cmd{max}, \cmd{clip}, \cmd{if}, \cmd{lt}, \cmd{le}, \cmd{gt}, \cmd{ge}, \cmd{not}, \cmd{and} and \cmd{or}. There are no loops and no function definitions. The variables available depend on the context:
+
+\begin{tabularx}{\linewidth}{@{}P{4.2cm}L@{}}
+\toprule
+Context & Variables\\
+\midrule
+Healthy patient & \cmd{bw} (body weight, kg) and \cmd{s} = \cmd{bw}/20\\
+Disease & \cmd{s} (severity, 0 to 1), the random draws of the module, and the intermediate values already defined\\
+Drug effect & \cmd{E} (normalized effect, 0 to 1) and, for a diuretic, \cmd{D} (volume deficit, mL) and \cmd{U} (effective diuresis, mL/kg)\\
+\bottomrule
+\end{tabularx}
+
+Evaluation is strict: an unknown variable, a division by zero or the logarithm of a non-positive number is an error, never a silent invalid number. A disease formula cannot read the parameters of the patient; it can only modify them.
+
+A disease module lists \emph{effects}. Each effect names a parameter, an operation (multiply or add), an expression, and optionally a condition and bounds. Effects are applied in the order in which they are written. A module can also declare random draws, each drawn once per case: a log-normal multiplier of mean 1, $\exp\!\big(\mathcal{N}(-\sigma^2/2,\ \sigma^2)\big)$, or a Bernoulli variable. A case is generated either by drawing a stage from the prior probabilities of the module and then a severity uniformly within that stage, or by imposing the severity.
+
+\subsection{Evaluation of a patient}
+
+One evaluation proceeds as follows; the equations of each step are given in the sections below.
+
+\begin{enumerate}
+\item Build the healthy dog for the body weight, with individual variability if requested.
+\item Apply the effects of each disease module, then the pharmacodynamic effects of each drug at its current concentration.
+\item Inner loop: iterate the baroreflex. Each pass simulates conduction and hemodynamics, compares the resulting arterial pressure with the set point, and adjusts autonomic tone.
+\item Compute gas exchange, acid-base status, oxygen transport, lactate and renal function from the hemodynamic state.
+\item Outer loop: apply the effects of acidemia, hypoxia and low coronary perfusion on the heart and vessels and repeat from step 3 until the state is stable. If no stable state exists, the engine returns the cause of death.
+\item Derive the signals (electrocardiogram, heart sounds, echocardiography) from the state.
+\end{enumerate}
+
+Three layers use this evaluation without changing it: the dynamic kidney, which advances over days; the dog followed over time, which repeats evaluations with drawn variations; and the anesthesia session, which advances in steps of real time.
+
+\subsection{Numerical integration}
+
+The six hemodynamic state variables are integrated with the explicit Dormand--Prince 5(4) method with adaptive step size, relative and absolute tolerances of $10^{-6}$ and a maximum step of 4~ms. Indicators are computed on samples taken every 2~ms over the last two beats, obtained by dense interpolation. The integration loop allocates no memory. The method is explicit: a module that made the system stiff would require a smaller maximum step or an implicit solver.
+
+One limitation is known. The baroreflex loop stops when the change in its control variable falls below a threshold. A case that crosses this threshold by a margin smaller than the numerical error of the solver can take one pass more or one pass fewer, and its output then jumps to the neighboring fixed point. This was observed for one case outside the reference set.
+
+\subsection{Randomness and reproducibility}\label{sec:determinism}
+
+The random generator is ChaCha8, initialized from an explicit 64-bit seed; the engine reads no system entropy. Each use has its own stream for a given seed (patient, autonomic system, electrocardiogram, heart sounds), so adding a disease does not change the noise of the electrocardiogram. Draws are made in a fixed order: individual variability first, then, for each disease in the order added, the stage, the severity and the draws of the module.
+
+In the mode without noise, used by the tests and by the command-line \cmd{eval}, log-normal draws equal 1, Bernoulli draws are false, the stage is the most probable one and the severity is the middle of the stage.
+
+All transcendental functions of the engine ($\exp$, $\ln$, powers, $\tanh$, $\cos$, $\sin$) go through a software library written in pure Rust (\cmd{libm}); the use of the platform's own functions is forbidden by a lint checked in continuous integration. Square roots and arithmetic are correctly rounded under IEEE~754, and the compiler does not fuse multiplications and additions. Continuous integration compares the outputs of the native Linux build and of a WebAssembly build bit for bit, and the browser build recomputes reference cases before the site is published. Other platforms (Android, iOS, macOS) have not been compared. The Python implementation uses a different generator, so stochastic cohorts are compared statistically, not value by value.
+
+\subsection{Interfaces}
+
+Front ends talk to the engine through JSON messages of the form \cmd{\{"op": ..., "patient": ..., "options": ...\}}. The operations cover the creation of a patient, the addition of a disease, the steady state (\cmd{state}), the signals, the heart sounds (\cmd{pcg}), the animated heart (\cmd{heart}), the course of a treatment (\cmd{timecourse}), and the anesthesia session (start, events such as a bolus, an infusion, a vaporizer setting or a surgical stimulus, and end). An examination under treatment is requested by giving a list of doses and a time: the engine simulates the pharmacokinetics of that patient up to that time and evaluates the state there.
+
+The command-line program offers \cmd{eval} (steady state without noise, as a flat list of values), \cmd{pk} (plasma concentrations after a dose), and diagnostic commands for parameters, calibration cohorts, signals and heart sounds. A non-viable patient produces an error message that states the cause.
+
+\subsection{Verification}
+
+Every change runs the tests of the engine, a lint pass, the validation of the modules against their schemas, the literature bench (21 steady-state checks with their published ranges, plus hemorrhage and anesthesia scenarios), the comparison of 2,024 reference values with the Python implementation within stated tolerances, and the bit-for-bit comparison of the native and WebAssembly builds. Project rules forbid changing a module, a calibration target or a reference value in order to make a test pass.
+
+\newpage
+\input{part_a}
+\input{part_b}
+\input{part_c}
+\input{part_d}
+
+\end{document}
