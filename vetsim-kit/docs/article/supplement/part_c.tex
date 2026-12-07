@@ -1,0 +1,292 @@
+\section{Pharmacokinetics and pharmacodynamics}\label{sec:pk}
+%=====================================================================
+
+\subsection{Common pharmacokinetics}
+Two compartments and a gastrointestinal depot per drug (\cmd{pkpd.rs}):
+\begin{gather}
+\text{CL} = \vp{cl}\cdot 10^{-3}\cdot 60\cdot 20\,(\vp{bw}/20)^{0.75}\cdot\vp{nephron_mass}^{\vp{renal_exp}}\cdot\vp{hepatic_fn}^{\vp{hep_exp}}~\text{(L/h)},\\
+V_c = \vp{vc}\cdot\vp{bw},\quad V_p = \vp{vp}\cdot\vp{bw},\quad Q = \vp{q}\cdot 10^{-3}\cdot 60\cdot\vp{bw},\\
+\dot A_g = -k_a A_g,\qquad
+\dot A_c = k_a A_g - \frac{\text{CL}}{V_c}A_c - \frac{Q}{V_c}A_c + \frac{Q}{V_p}A_p,\qquad
+\dot A_p = \frac{Q}{V_c}A_c - \frac{Q}{V_p}A_p,
+\end{gather}
+with \vp{cl} and \vp{q} in mL/min/kg (20~kg dog), $C = A_c/V_c$ (mg/L). IV dose: $A_c \mathrel{+}= \text{dose}\cdot\vp{bw}$; oral dose: $A_g \mathrel{+}= \text{dose}\cdot\vp{bw}\cdot F$.
+
+\subsection{Pharmacodynamics and toxicity}
+\begin{equation}
+E = \frac{E_\text{max}\,C^h}{\text{EC}_{50}^h + C^h},\qquad T = \frac{E_\text{max}^\text{tox}\,C^{h_t}}{(\text{EC}_{50}^\text{tox})^{h_t} + C^{h_t}}.
+\end{equation}
+\cmd{apply\_drug\_effects} applies, drug by drug in alphabetical order of the identifiers, the JSON effects with $E$ (and $D$, $U$ for the diuretic), then the toxic terms with $T$. The therapeutic effect remains capped (receptor occupancy); the toxic term extends the relationship beyond that, through a different mechanism. Overlaps between drugs are only multiplicative: the order changes the result only to within rounding.
+
+{\small\setlength{\tabcolsep}{3pt}\begin{tabularx}{\linewidth}{@{}P{2.1cm}*{7}{>{\centering\arraybackslash}X}P{2.2cm}P{0.5cm}@{}}
+\caption{PK and PD constants of the modules (\cmd{modules/drugs/*.json}).}\label{tab:pk}\\
+\toprule
+Module & $V_c$ L/kg & $V_p$ L/kg & CL mL/min/kg & $Q$ mL/min/kg & $k_a$ /h & $F$ & renal / hep & EC$_{50}$ mg/L; $h$ & Ev.\\
+\midrule\endfirsthead
+\toprule
+Module & $V_c$ L/kg & $V_p$ L/kg & CL mL/min/kg & $Q$ mL/min/kg & $k_a$ /h & $F$ & renal / hep & EC$_{50}$ mg/L; $h$ & Ev.\\
+\midrule\endhead
+furosemide 1.4.0 & 0.2073 & 0.4602 & 10.724 & 3.341 & 0.724 & 0.55 & 0.7 / 0 & 0.2412; 3 & B\\
+pimobendan 1.1.0 & 2.0 & 1.1 & 27.9 & 16.7 & 1.08 & 0.5 & 0 / 1 & 0.03; 1.2 & C\\
+atropine 1.1.0 & 1.0 & 2.2 & 44.0 & 44.0 & 2.0 (IM 5.94) & 0.8 (IM 1) & 0.3 / 0.5 & 0.0106; 1.5 ($k_{e0}$ 20 /h) & C\\
+beta-blocker 1.1.0 & 1.0 & 1.2 & 3.0 & 5.0 & 0.5 & 0.6 & 0.9 / 0 & 0.15; 1.2 ($E_\text{max}$ 0.85) & D\\
+opioid 1.2.0 & 3.0 & 4.0 & 25.0 & 30.0 & 1.0 & 0.5 & 0 / 1 & 0.015; 1.3 & C\\
+\bottomrule
+\end{tabularx}}
+
+\subsection{Furosemide (module 1.4.0, evidence B)}\label{sec:furo}
+\textbf{PK.} Fitted to Koh 2021 (2~mg/kg IV and tablet, 5 beagles of about 11.7~kg; \acc{read}, PMC8420016): CL 735.7~mL/h/kg scaled to the 20~kg dog by $\vp{bw}^{0.75}$ (10.724~mL/min/kg), $V_{ss}$ 0.6675~L/kg, $C_0$ 9.65~mg/L, $t_{1/2}$ 2.07~h; $k_a$ and $F$ from the tablet ($C_\text{max}$ 0.61~mg/L, $F$ 0.55). \vp{renal_exp} = 0.7: source not documented.
+
+\textbf{Effect driven by urinary excretion} (\vp{drive}: \vp{urinary_excretion}). Furosemide acts from the tubular lumen: the effect variable is $X = C\cdot\vp{nephron_mass}$ (proxy for urinary excretion), for diuresis as well as for the JSON effects. In the dog with renal failure, the urinary excretion--effect relationship is unchanged whereas the plasma--effect relationship is shifted (Miyazaki 1990, Nihon Juigaku Zasshi 52:265, doi:10.1292/jvms1939.52.265; Hirai 1992; \acc{abstracts}).
+
+\textbf{Diuresis and volume status.} State variables $D$ (deficit, mL), $U$ (cumulative effective diuresis, mL/kg), $W$ (adaptation, mL/kg):
+\begin{gather}
+u = \vp{urine_max}\cdot E(X)\quad(\text{mL/kg/min}),\qquad \vp{urine_max} = 0.2044,\\
+\frac{\dd D}{\dd t} = \vp{f_plasma}\cdot u\cdot\vp{bw}\cdot 60 - \frac{D}{\tau_\text{refill}},\qquad
+\frac{\dd U}{\dd t} = 60\,u - \frac{U}{\tau_\text{elect}},\qquad
+\frac{\dd W}{\dd t} = \frac{U - W}{\tau_\text{adapt}},\\
+U_\text{eff} = U - \varphi\,W,
+\end{gather}
+per hour, with $\vp{f_plasma} = 0.3$, $\tau_\text{refill} = 4$~h, $\tau_\text{elect} = 200$~h, $\tau_\text{adapt} = 12$~h, $\varphi = 0.9808$. The recovery constants are those of the first diuretic dosed. The $u$ series returned by \cmd{timecourse} and used by the effects is $U_\text{eff}$.
+
+\textbf{Effects} (in JSON order):
+\begin{gather}
+\vp{vol_shift} \mathrel{-}= D,\qquad \vp{ven_cap} \mathrel{\times}= (1 + 0.36\,E),\\
+\vp{k} \mathrel{\times}= e^{-0.0030\,U_\text{eff}},\qquad \vp{cl} \mathrel{\times}= e^{-0.00225\,U_\text{eff}},\qquad \vp{na} \mathrel{\times}= e^{-0.00032\,U_\text{eff}},\\
+\vp{hb} \mathrel{\times}= \frac{V_b}{V_b - D},\qquad \vp{alb} \mathrel{\times}= \frac{V_p}{V_p - D}\qquad\text{(hemoconcentration, 19 November 2026)},\\
+\vp{nephron_mass} \mathrel{\times}= \max\bigl(0.5,\ 1 - 3.4\,D/V_b\bigr)\qquad\text{(prerenal azotemia, 1.4.0, 20 November 2026)}.
+\end{gather}
+$V_b = 85\,\vp{bvf}\,\vp{bw}$~mL and $V_p = V_b\,(1 - \text{Hct})$: the deficit is drawn from the
+plasma. The model gives $+7$\% albumin and $+2$\% hematocrit at 2~h after 2~mg/kg IV, versus
+total protein measured at $5.90 \pm 0.36 \to 6.32 \pm 0.29$~g/dL and an unchanged
+hematocrit (Lee 2021, BMC Vet Res, PMC8420016, \acc{read}; $n = 5$); hematocrit and total solids
+rising during an infusion of 3.3~mg/kg over 5~h (Adin 2021, PMC8163123, \acc{read}).
+Losses are proportional to concentration, hence never negative (correction 1 of 18 November: K$^+$ at 200~mg/kg goes from $-0.60$ to 2.09~mmol/L). Version 1.4.0 (20 November 2026): K loss coefficient reduced from 0.00585 to 0.0030 (Adin 2020, TEST 2017, Giorgi 2022, \acc{read}) and prerenal azotemia through depletion (Giorgi 2022, \acc{read}). In time-course mode, the dynamic kidney (Section~\ref{sec:reindyn}) replaces these fitted terms with balances (direct effects with $D = U = 0$).
+
+\sources{
+\begin{itemize}
+\item Diuresis: \vp{urine_max} and EC$_{50}$ fitted to the urine volumes of Koh 2021 per interval (baseline flow subtracted, IV and PO together); Hill coefficient fixed at 3 (bound; the free fit gives $\approx 5$). The plasma EC$_{50}$ of 0.24~mg/L differs from the half-response of 1.5~\textmu g/mL of Hirai 1992 (anesthetized dogs, 5~mg/kg, \acc{abstract}).
+\item Electrolytes: $a_K$, $a_{Cl}$, $a_{Na}$ and $\tau_\text{elect}$ fitted together to Koh 2021 (serum K, Cl, Na at 1--8~h, \acc{read}); Wong 1977 (1~mg/kg IV/day $\times$ 7~days: K 4.48 $\to$ 4.09; doi:10.1007/BF03006233, \acc{abstract}, anesthetized dogs) is no longer reproduced (model 4.49): it conflicted with the cohorts that were read.
+\item Adaptation $W$ ($\tau$ 12~h, $\varphi$ 0.98; aldosterone, intake, fractional excretion of K): fitted to Adin 2020 (\acc{read}; stage C, 3.5~mg/kg/day: K 4.50 versus 4.70, $-4$\%) and the TEST trial (Chetboul 2017, PMC5697186, \acc{read}; K 4.50 at day 84; Adin 2020: PMC6979094). $\tau_\text{adapt}$ = 12~h is a D placeholder: 12 and 24~h reproduce the cohorts equally well, 12~h limits the transient trough (K 3.5 at day 2 under 2~mg/kg PO every 12~h, undocumented). Test \cmd{chronic\_furosemide\_kalemia\_matches\_cardiac\_cohorts}: 1.75~mg/kg PO every 12~h for 28~days, mean K$^+$ between 92 and 99.5\% of baseline; without adaptation, K$^+ < 3$.
+\item Venodilation $\vp{ven_cap} \times (1 + 0.36E)$, with $E$ following urinary excretion: Bayne \& Williamson 1979 (Res Commun Chem Pathol Pharmacol 25:399, \acc{abstract}: peripheral venous compliance 120\% at 10~min and 136\% at 60~min after 2~mg/kg in dogs with ligated ureters, no effect in nephrectomized dogs). The amplitude 0.36 is the published value; only \vp{mr_k} is fitted to Suzuki 2013.
+\item \vp{f_plasma} and $\tau_\text{refill}$: D placeholders.
+\end{itemize}}
+
+\limite{Oral diuresis overestimated by 26\% (27.9 versus 22.1~mL/kg over 8~h); Hill coefficient at its bound. In CKD, effective diuresis still $\approx +25$\% versus the healthy dog whereas the source describes a decrease (correction 5 ``partial''). MAP of the healthy dog about $-10$\% at 1--2~h, whereas one study finds no decrease at 1~h after 5~mg/kg (PMC10357252, 5 dogs, \acc{abstract}). At low doses (1--2~mg/kg IV), LAP falls more than in Suzuki 2011: venodilation saturates even at low concentrations. Ototoxicity not modeled: the dose--response relationship exists in the beagle IV (decrease in the N1 action potential before the microphonic potential, without histological lesion) but no quantitative threshold is accessible (Brown 1979--1981 and Goldman 1973: titles only; Oishi 2012, PMC3490132, \acc{read}: mostly transient effect). Hypochloremic metabolic alkalosis (HCO$_3^-$ $+6.6$~mEq/L in 4~days, Bosch 1977, \acc{abstract}; Adin 2021) and hypokalemic arrhythmias (prolonged QT below 3.3~mmol/L, Hanton 2007; VT and torsades below 2~mmol/L, Weissenburger 1991, \acc{abstracts}) emerge from the existing mechanisms (Stewart SID, ectopic foci below \vp{k_vpc}), without dedicated fitting.}
+
+\subsection{Pimobendan (module 1.1.0, evidence C)}
+\begin{gather}
+\vp{ees_lv} \mathrel{\times}= (1 + 0.35\,E),\quad \vp{ees_rv} \mathrel{\times}= (1 + 0.20\,E),\quad \vp{r_sys} \mathrel{\times}= (1 - 0.20\,E),\\
+\vp{pr} \mathrel{\times}= (1 - 0.25\,E),\qquad \vp{av_erp} \mathrel{\times}= (1 - 0.25\,E),\\
+\text{toxic (vasodilation, PDE3)}: \vp{r_sys} \mathrel{\times}= (1 - 0.8\,T),\quad \text{EC}_{50}^\text{tox} = 0.3~\text{mg/L},\ h_t = 3.
+\end{gather}
+\sources{PK fitted to Her 2020, Front Vet Sci 7:423, doi:10.3389/fvets.2020.00423 (\acc{read}; oral arm 0.5~mg/kg, $n = 7$): $C_\text{max}$ 43.8 versus $49.1 \pm 28.7$~ng/mL, $t_{1/2}$ 1.66 versus $1.8 \pm 0.8$~h, AUC 149.3 versus $148.4 \pm 71.6$; $F = 0.5$ assumed. PD: placeholder. Toxic term: EC$_{50}^\text{tox} = 10\times$ EC$_{50}$, Hill 3, no source (\evD{}).
+AV conduction (added 19 November 2026): PQ $93 \pm 1.8 \to -11.8$\% at 60~min after 0.15~mg/kg IV
+(Pichayapaiboon 2021, Front Vet Sci, PMC8417876, \acc{read}; $n = 9$), where $E \approx 0.45$ in the
+model; atrial, ventricular and AV nodal refractoriness reduced, AH and PR shortened
+(Kitzen 1988, J Pharmacol Exp Ther 244:929, \acc{abstract}); PR and QT shortened at 4 times the dose
+for 6 months (Kuntz 2018, \acc{abstract}). The same factor is applied to \vp{av_erp}: value not
+published in the abstract (\evD{}).}
+\limite{$T_\text{max}$ 0.95~h versus $2.1 \pm 0.9$~h. No IV route in the module. The hypertension reported in overdose (2 dogs out of 7, 2.6--21.3~mg/kg PO, Pet Poison Helpline database, \acc{abstract}) is impossible in the model; tachycardia (4 out of 7) and hypotension (2 out of 7), on the other hand, emerge from the vasodilator term and the baroreflex. No plasma concentration after overdose has been published. Inotropy reduces LAP only slightly in MMVD at a single dose (the studies concern treatments lasting several days).}
+
+\subsection{Atropine (module 1.1.0, evidence C)}\label{sec:atropine}
+Refitted on 19 November 2026 to the canine literature. \textbf{PK}: $V$ 3.2~L/kg split into
+$\vp{vc} = 1.0$ and $\vp{vp} = 2.2$ (split \evD{}), CL 44~mL/min/kg,
+$\vp{ka_im} = \ln 2 / 7~\text{min} = 5.94$/h, $\vp{f_im} = 1$ (Thiermann 1996, Arch Toxicol,
+doi:10.1007/s002040050276, \acc{abstract}: 2~mg IM by autoinjector, $C_\text{max}$ 33~ng/mL,
+absorption $t_{1/2}$ 7~min, elimination $t_{1/2}$ 52~min); consistent with Smallridge 1989
+(doi:10.1097/00003246-198912000-00003, \acc{abstract}: 0.05~mg/kg IM, peak $20.6 \pm 4.9$~ng/mL,
+$V_d$ $3.21 \pm 0.63$~L/kg). Oral route ($\vp{ka}$, $\vp{f}$): \evD{} placeholders.
+
+\textbf{Main effect, at the effect site} ($\vp{ke0} = 20$/h, equilibration $t_{1/2}$ $\approx 2$~min,
+\evD{}): $\vp{vagal_block} \mathrel{+}= E$ and $\vp{pupil_block} \mathrel{+}= E$, bounded to $[0, 1]$,
+EC$_{50} = 0.0106$~mg/L, $h = 1.5$.
+
+\textbf{Secondary terms} (\vp{toxicity} array, each with its source in the module):
+\begin{gather}
+\text{paradoxical vagal (plasma)}: \vp{vagal_add} \mathrel{+}= 0.2\,T,\quad \text{EC}_{50} = 0.004,\ h = 2,\\
+\text{peripheral antimuscarinic (effect site)}: \vp{musc_block} \mathrel{+}= T,\quad \text{EC}_{50} = 0.0015,\ h = 1.5,\\
+\text{excess tachycardia (plasma)}: \vp{hr} \mathrel{\times}= (1 + 0.2\,T),\quad \text{EC}_{50} = 0.045,\ h = 3.
+\end{gather}
+The low-dose paradox emerges from the \emph{temporal dissociation}: the vagal term acts at the
+plasma site, without delay, whereas the blockade goes through the effect compartment. The model
+therefore gives an initial bradycardia followed by tachycardia, like the cohorts.
+\sources{
+\begin{itemize}
+\item EC$_{50}$ of the blockade fitted for $+50$\% HR at $39.5 \pm 6.2$~\textmu g/kg IV (Hendrix \& Robinson 1997, J Vet Pharmacol Ther, doi:10.1046/j.1365-2885.1997.00084.x, \acc{abstract}; $n = 6$), in the presence of the paradoxical term.
+\item Complete blockade: HR $\times 1.74$ in the model, versus $\times 1.9$ measured after a cumulative 0.06~mg/kg IV (Little 1999, Am J Physiol, doi:10.1152/ajpheart.1999.276.2.H758, \acc{abstract}; CIPA vagal index at $1.3 \pm 0.7$\% of baseline); intrinsic HR 141--146/min (Billman 2015, PMC4451292, \acc{abstract}).
+\item Paradoxical effect: slowing of the sinus node and of AV conduction at 6.25~\textmu g/kg IV (Kantelip 1985, Br J Anaesth, doi:10.1093/bja/57.2.214, \acc{abstract}; $n = 12$); potentiation of bradycardia ($-16$~bpm) for 1.4~min IV, 4.6 IM, 9.1 SC after 0.02~mg/kg, with second-degree AV block in 100\% of dogs IV (Rishniw 1996, Am J Vet Res 57:337, \acc{abstract}; $n = 7$); HR lowered in 5/6 by 0.01~mg/kg IV under oxymorphone (Copland 1992, \acc{abstract}).
+\item Excess tachycardia: $+26 \pm 6$~bpm above the vagotomy HR at 0.1~mg/kg IV (Rigel 1984, Am J Physiol, doi:10.1152/ajpheart.1984.246.2.H168, \acc{abstract}); also described at intermediate doses, a ganglionic mechanism being suggested (Vicenzi 1995, \acc{abstract}).
+\item Peripheral antimuscarinic, more sensitive than the sinus node: small intestinal motility $-93 \pm 13.9$\% at 39.5~\textmu g/kg IV (Hendrix 1997); antral arrest $\geq 30$~min at 0.02~mg/kg IM (Burger 2006, \acc{abstract}); secretions reduced from 0.3--1~\textmu g/kg IV (Daly 1982, PMC2071796, \acc{abstract}); LES 47.9 $\to$ 13.2~mmHg (Strombeck 1985).
+\item Mydriasis: at the same doses as the tachycardia (de Ponti 1993, J Pharmacol Exp Ther 264:789, \acc{abstract}; ED$_{50}$ 87~nmol/kg); maximum at $30.0 \pm 11.6$~min after 0.06~mg/kg IM (Kovalcuka 2015, doi:10.1111/vop.12138, \acc{abstract}); 0.02~mg/kg SC without significant change (Kim 2015, PMC4427750, \acc{read}).
+\end{itemize}}
+\limite{No IV PK in the conscious dog was found: the PK comes from an IM study. The amplitude
+of the mydriasis in mm is not published in any accessible abstract (the test therefore checks only the
+direction, the peak between 10 and 45~min and the depression of the reflex). No canine data on the
+dose--temperature relationship: only the evaporative loss from the lateral nasal gland is modeled
+(\evD{} hypothesis). Anticholinergic delirium not modeled (Section~\ref{sec:periph}). Also not
+modeled: VPCs and bigeminy under halothane (Muir 1978), worsening of the
+hypertension caused by $\alpha_2$-agonists (Alvaides 2008; drugs absent from the catalog), lowering
+of the ventricular fibrillation threshold (Yoon 1977), bronchodilation.}
+
+\subsection{Generic beta-blocker, atenolol profile (module 1.1.0, evidence D)}
+$\vp{beta_block} \mathrel{+}= E$, bounded to $[0, 1]$, with $E_\text{max} = 0.85$. Elimination mostly renal (\vp{renal_exp} 0.9). Indirect effects: HR, inotropy and AV conduction via $s_\text{eff}$ (Sections~\ref{sec:auto}, \ref{sec:rythme}).
+\sources{Atenolol profile (choice of 18 November 2026): $T_\text{max}$ 1--2~h, weak but significant effect on resting HR (Waterman 2019, Am J Vet Res, PMID 30801219, \acc{search engine}). Membrane-stabilizing toxic term removed: a property of propranolol (Love 2000, J Toxicol Clin Toxicol 38:421, \acc{search engine}).}
+\limite{PK and PD are placeholders. Overdose now benign at rest ($\times 100$: HR $-7$\%, MAP 103); no quantitative canine data to settle the question. Hypoglycemia not modeled.}
+
+\subsection{Generic opioid, conscious dog (module 1.2.0, evidence C)}
+\begin{gather}
+\vp{vent_drive} \mathrel{\times}= (1 - 0.25\,E),\qquad \vp{vagal_add} \mathrel{+}= 0.27\,E,\qquad \vp{r_sys} \mathrel{\times}= (1 + 0.36\,E),\\
+\vp{t_set} \mathrel{-}= 2.0\,E,\qquad \vp{pupil_ew} \mathrel{+}= E,\qquad \vp{gi_inhib} \mathrel{+}= 0.9\,E,\qquad \vp{sedation} \mathrel{+}= 0.2\,E,\\
+\text{toxic (respiratory depression)}: \vp{vent_drive} \mathrel{\times}= (1 - 0.9\,T),\quad \text{EC}_{50}^\text{tox} = 1~\text{mg/L},\ h_t = 3.
+\end{gather}
+At maximal effect: HR $-32$\%, MAP $+6$\%, PaCO$_2$ $+3$~mmHg; PaCO$_2$ plateau $\approx 65$~mmHg without apnea at very high concentration. The toxic amplitude was raised from 0.8 to 0.9 on 20 November 2026: the refitted ventilatory compensation for pH brought the plateau down to 57~mmHg; 0.9 restores it to 65.5~mmHg.
+\sources{
+Methadone-type PK ($V_d \approx 7$~L/kg, CL 25~mL/min/kg; Ingvast-Larsson 2010: 9.2~L/kg and 27.9~mL/min/kg, \acc{abstract}). PD refitted on 18 November 2026:
+\begin{itemize}
+\item HR: methadone 1~mg/kg IV, 110 $\to$ 75/min (Mills 2025, J Vet Pharmacol Ther, doi:10.1111/jvp.13515, PMC12415812, \acc{read}); $-32$ to $-46$\% (Maiante 2009, \acc{abstract}); infusion at $\approx 30$~ng/mL, 87 $\to$ 55--66 (Amon 2021, PMC7814539, \acc{read}).
+\item MAP maintained or rising through vasoconstriction (SVR $+57$ to $+165$\%, Maiante 2009; Garofalo 2012, \acc{abstract}; SAP unchanged, Amon 2021).
+\item PaCO$_2$: hydromorphone 0.2~mg/kg SC, max 44.4~mmHg (Wunsch 2010, Res Vet Sci 88:154, PMC4235959, \acc{read}); methadone 1~mg/kg without significant change (Maiante 2009).
+\item Effect plateau: Arndt 1984 (\acc{abstract}).
+\item Toxic term (\evD{}, bounded by the literature): no rise in PaCO$_2$ at 1~mg/kg of methadone (Maiante 2009; $C \approx 0.33$~mg/L), neither apnea nor PaCO$_2 > 67$~mmHg with 125 to 3000~\textmu g/kg of fentanyl IV in the conscious dog (Bailey 1987, Anesth Analg 66:542, \acc{abstract}).
+\item Therapeutic EC$_{50}$ 0.015~mg/L: placeholder consistent with antinociception above 17~ng/mL (Amon 2021).
+\item Periphery (additions of 19 November 2026). Thermal set point lowered by 2~\degre C at maximal effect: $T$ $38.4 \pm 0.1 \to 37.1 \pm 0.4$~\degre C (maximal drop $-1.9$) during a methadone infusion of 0.1~mg/kg/h (Amon 2021, \acc{read}); $-0.7$ / $-1.7$ / $-2.3$~\degre C at 0.3 / 0.5 / 1.0~mg/kg IM (cited by Amon); panting emerges from the deviation from the set point, a mechanism put forward by Lucas 2001 (JAVMA, doi:10.2460/javma.2001.218.884, \acc{abstract}).
+\item Miosis: \vp{pupil_ew} $+ E$ (Edinger-Westphal nucleus, Lee \& Wang 1975); amplitude \evD{}, the data being discordant (Section~\ref{sec:pupille}).
+\item Motility: \vp{gi_inhib} $+ 0.9E$, inhibition of the migrating motor complex complete at 500--1000~\textmu g/kg/h of morphine, resistant to vagotomy (Sarna 1985, \acc{abstract}); regurgitation in 4/7 during methadone infusion (Amon 2021).
+\item Only mild sedation in the conscious dog: \vp{sedation} $+ 0.2E$, i.e., a score of 2 to 7 out of 21 (hydromorphone 0.1~mg/kg IM no more sedative than saline, Hofmeister 2010, \acc{abstract}; methadone 0.5~mg/kg IV mild, KuKanich 2008).
+\end{itemize}}
+\limite{The steady-state evaluation has no ``anesthetized'' state: \vp{anesth_mac} acts there only on the periphery. The anesthetized state (volatile anesthetics, IV agents, apnea, controlled ventilation) is represented by the real-time anesthesia session (Section~\ref{sec:anesth}), where the opioids of \cmd{modules/anesthesia/agents} (methadone, fentanyl) have their own modules; the generic opioid described here remains that of the conscious dog. Dysphoria and vomiting not modeled (Section~\ref{sec:periph}; the generic opioid has a methadone profile, for which vomiting is rare: 0/6 to 0/8). Histamine release from rapid IV morphine (histamine 0.55 $\to$ 531~ng/mL at 2~mg/kg, Robinson 1988, \acc{abstract}) not modeled. The decompensation fixed point is fragile in combination (sick sinus syndrome + massive opioid dose: death by spiral at $\times 10$ and $\times 100$, not at $\times 30$).}
+
+%=====================================================================
+\section{Periphery: thermoregulation, pupil, gastrointestinal tract, CNS}\label{sec:periph}
+%=====================================================================
+\cmd{periph} block (added 19 November 2026, useful for anesthesia). These four effectors read
+the parameters (modified by the drugs and by the scenario: ambient conditions, anesthesia,
+lighting) and the steady-state autonomic tone, then produce clinical indicators.
+Only temperature feeds back onto the rest of the model. Scenario inputs:
+\vp{t_amb}, \vp{warming}, \vp{anesth_mac}, \vp{light}, \vp{excitation}; drug-driven
+inputs: \vp{t_set}, \vp{musc_block}, \vp{pupil_block}, \vp{pupil_ew}, \vp{gi_inhib},
+\vp{sedation}.
+
+\medskip\noindent\textbf{Warning.} In the steady-state evaluation, \vp{anesth_mac} acts only on the periphery: the
+hemodynamic and respiratory effects of volatile anesthetics are not modeled there. They are modeled in the anesthesia session
+(Section~\ref{sec:anesth}), which applies its own JSON effects before each evaluation.
+
+\subsection{Thermoregulation}\label{sec:thermo}
+Two-compartment heat balance, core and shell ($T_c$, $T_s$ in \degre C):
+\begin{gather}
+f_c\,c\,\frac{\dd T_c}{\dd t} = M - E - K\,(T_c - T_s),\qquad
+(1 - f_c)\,c\,\frac{\dd T_s}{\dd t} = K\,(T_c - T_s) - G\,(T_s - T_a) + W,\\
+M = M_0\,(1 - 0.10\,I)\,Q_{10}^{(T_c - 38.6)/10} + M_0\,\text{shivering},\qquad
+E = \big(0.20\,M_\text{basal} + M_0\,\text{panting}\big)\,(1 - 0.27\,\vp{musc_block}),\\
+K = K_0\,e^{(1 - I)\,\text{clip}(3\,(T_c - \vp{t_set}),\ \ln 0.2,\ \ln 3)},\qquad I = \text{clip}(\vp{anesth_mac}, 0, 1),
+\end{gather}
+with $M_0 = \vp{vo2}\cdot 20.1/60$~W/kg, $c = 3470$~J/kg/\degre C, $f_c = 0.69$. The conductances
+$K_0$ (core $\to$ shell, $\propto \vp{bw}^{-0.25}$) and $G$ (shell $\to$ ambient,
+$\propto \vp{bw}^{-1/3}$) are set by the equilibrium of the reference dog at thermoneutrality
+(38.6 and 34.6~\degre C at $T_a = 26$~\degre C). Responses proportional to the deviation from the set point
+(Hammel 1963), abolished by anesthesia ($1 - I$):
+\begin{gather}
+\text{shivering} = (1 - I)\cdot 3\cdot\text{clip}\!\left(\frac{\vp{t_set} - T_c - 0.5}{1.5}, 0, 1\right),\qquad
+\text{panting} = (1 - I)\cdot 4\cdot\text{clip}\!\left(\frac{T_c - \vp{t_set} - 0.2}{1.0}, 0, 1\right).
+\end{gather}
+RK4 integration with a 60~s step; the initial equilibrium is obtained over 72~h. \cmd{thermal\_course}
+applies at each step the drug effects at the concentrations from \cmd{timecourse}.
+
+\textbf{Feedback onto the model} (\cmd{apply\_temperature}, called at the start of \cmd{evaluate}):
+\begin{gather}
+\vp{hr} \mathrel{\times}= 1.51^{\Delta T/10},\qquad
+\vp{vo2} \mathrel{\times}= (1 - 0.10\,I)\,1.7^{\Delta T/10} + \text{shivering},\qquad
+\vp{p50} \mathrel{\times}= 10^{0.021\,\Delta T},
+\end{gather}
+$\Delta T = T_c - 38.6$; exact identity at 38.6~\degre C without anesthesia or shivering. The effective
+MAC follows $\vp{anesth_mac}\cdot e^{-0.086\,\Delta T}$.
+
+\sources{
+\begin{itemize}
+\item Reference $T_c$ 38.6~\degre C, range 37.7--39.5 (Dorn 2024, Animals 14:1970, doi:10.3390/ani14131970, PMC11240782, \acc{read}; $n = 9117$): \evA{}.
+\item $f_c = 0.69$ fitted to the drop under anesthesia: $38.7 \pm 0.6 \to 36.7 \pm 1.3$ / $36.1 \pm 1.4$ / $35.8 \pm 1.5$~\degre C at 1 / 2 / 3~h (Redondo 2012, Vet Rec 171:374, doi:10.1136/vr.100476, \acc{abstract}; $n = 1525$); plateau profile at around 75~min (Sage 2023, \acc{abstract}, $n = 1097$): \evC{}.
+\item $Q_{10}$ of VO$_2$ = 1.7: 4.7 $\pm$ 0.4 $\to$ 3.2 $\pm$ 0.3~mL/kg/min from 37.7 to 30.5~\degre C (Gutierrez 1986, J Appl Physiol 60:751, \acc{abstract}): \evC{}.
+\item Shivering $\times 4$: VO$_2$ $+300$\% (Auld 1980, Clin Sci 58:501, \acc{abstract}); $\times 4.5$ at $-21$~\degre C (Minaire 1982, \acc{abstract}): \evB{}.
+\item Thermoneutrality 26--29~\degre C in summer, 22--26 in winter (Sugano 1981, Jpn J Physiol 31:465, \acc{abstract}): \evC{}.
+\item Lateral nasal gland: 19--36\% of the rise in respiratory evaporation (Blatt 1972, Science 177:804, \acc{abstract}); its cholinergic control is a hypothesis (\evD{}).
+\item $Q_{10}$ of HR = 1.51: HR $-17$\% from 38.5 to $\approx 34$~\degre C under isoflurane (Yoshida 2001, Anesthesiology 94:678, \acc{abstract}; $n = 30$), derived value: \evC{}.
+\item P50: $\Delta\log_{10}\text{P50}/\Delta T = 0.022$ (Reeves 1982, \acc{abstract}) and 0.020 (Cambier 2004, \acc{abstract}): \evB{}.
+\item MAC: 1.20 $\pm$ 0.17 versus 0.89 $\pm$ 0.18\% at 34.5~\degre C, $-26$\% (Wilson 2006, JAVMA 228:1042, \acc{abstract}): \evC{}.
+\item Active warming (\vp{warming}, W/kg): heated circuit and water blanket, 37.7 $\pm$ 0.6 versus 36.6 $\pm$ 1.0~\degre C at extubation (Jones 2023, JAVMA 261:1181, \acc{abstract}).
+\end{itemize}}
+\limite{No published canine value was found for the specific heat of the body
+(3470~J/kg/\degre C: human value, \evD{}), the dry conductance, the thresholds for
+vasoconstriction and shivering (at rest as well as under anesthesia; only substitute found: rabbit,
+Imamura 2003) and the respiratory losses in W/kg. $f_c$, the neutral $T_s$ (34.6), the respiratory
+share (0.20), the vasomotor gains and the recruitment ranges are therefore
+\evD{} placeholders fitted to the cooling kinetics alone. The model of Potter 2020
+(J Therm Biol 91:102651, paywalled) probably contains these constants.}
+
+\subsection{Pupil}\label{sec:pupille}
+Reciprocal innervation (Yoshitomi 1986, IOVS 27:83, \acc{abstract}): dilator ($\alpha_1$, total
+sympathetic tone $s$) versus sphincter (muscarinic M3, Edinger-Westphal drive modulated by
+illuminance):
+\begin{gather}
+D = D_\text{min} + (D_\text{max} - D_\text{min})\,\frac{d}{d + \sigma},\qquad
+d = d_0\,\frac{\max(s, 0)}{0.2},\\
+\sigma = (1 + \vp{pupil_ew})\,\big(\sigma_\text{dark} + (1 - \sigma_\text{dark})\,\vp{light}\big)\,(1 - \vp{pupil_block}),
+\end{gather}
+$D_\text{min} = 1.0$ and $D_\text{max} = 11.0$~mm (maximal miosis and mydriasis). The gains $d_0$,
+$\sigma_\text{dark}$ and that of the flash are set exactly by three measured diameters:
+8.53~mm in ambient light, 10.06 in darkness, 6.57 at the trough of the pupillary light reflex. The model
+then reproduces a reflex amplitude of 23\%, versus $23.5 \pm 7.0$\% measured.
+\sources{Mills 2022, Front Vet Sci, doi:10.3389/fvets.2022.1020710, PMC9643214 (\acc{read}; 126 eyes,
+209--236~lux: MAX $8.53 \pm 1.30$, MIN $6.57 \pm 1.41$, constriction $23.5 \pm 7.0$\%): \evA{}.
+Darkness $10.06 \pm 0.54$ (Whiting 2013, cited by Mills 2022) and pharmacological extremes
+$11.02 \pm 0.83$ / $1.02 \pm 0.32$ (Weisse 1975, doi:10.1007/BF00501796, \acc{abstract};
+142 beagles): \evB{}. Opioid miosis through excitation of the Edinger-Westphal nucleus, abolished by section
+of cranial nerve III (Lee \& Wang 1975, J Pharmacol Exp Ther 192:415, \acc{abstract}).}
+\limite{Static: the kinetics of the reflex (latency $0.22 \pm 0.05$~s, velocities) are not
+simulated. No published diameter--isoflurane concentration relationship in the dog; the position
+of the globe and the palpebral and corneal reflexes, which are used in practice to judge the depth
+of anesthesia, are not modeled. The amplitudes of \vp{pupil_ew} and \vp{pupil_block} are
+\evD{}: the opioid data are discordant (morphine: marked miosis; methadone 0.3~mg/kg:
+no change, Raušer 2022, \acc{abstract}).}
+
+\subsection{Gastrointestinal tract and secretions}
+\begin{gather}
+\text{motility} = (1 - \vp{musc_block})(1 - \vp{gi_inhib})\,(1 - 0.727\,\min(\text{MAC}_\text{eff}, 1)),\\
+\vp{les} = 47.9\,(1 - 0.724\,\vp{musc_block})~\text{mmHg},\qquad \text{salivation} = 1 - \vp{musc_block}.
+\end{gather}
+\sources{Lower esophageal sphincter pressure $47.9 \pm 1.2$~mmHg, $13.2 \pm 2.0$ under
+atropine (Strombeck 1985, PMID 4014848, \acc{abstract}): \evB{}. Gastric contraction force
+11~(8--20) $\to$ 3~(1--10)~mmHg under sevoflurane, recovery in 12--15~h (Boscan 2014,
+doi:10.1111/vaa.12093, \acc{abstract}; $n = 12$): \evC{}. Arrest of antral motility $\geq 30$~min
+at 0.02~mg/kg of atropine IM, $> 3$~h at 0.04 (Burger 2006, doi:10.1111/j.1439-0442.2006.00787.x,
+\acc{abstract}); small intestinal motility $-93 \pm 13.9$\% at 39.5~\textmu g/kg IV (Hendrix 1997,
+\acc{abstract}). Opioid inhibition of the migrating motor complex, dose-dependent, complete at
+500--1000~\textmu g/kg/h of morphine and resistant to vagotomy (Sarna 1985, PMID 2993596,
+\acc{abstract}): \evC{}.}
+\limite{Relative indices, without absolute salivary flow: no canine value in mL/min in the
+conscious dog, and no dose--saliva reduction curve under atropine or glycopyrrolate at
+clinical doses was found. Vomiting and regurgitation not modeled (frequencies published
+only per protocol: morphine 70--76\%, hydromorphone 0.2~mg/kg IM 87\%, methadone
+0/6--0/8). Postoperative ileus and gastric emptying not simulated.}
+
+\subsection{Central nervous system}
+\begin{gather}
+\text{drive} = \vp{sedation} + \left(\frac{\text{MAC}_\text{eff}}{0.4}\right)^{4},\qquad
+\text{score} = 1 + 20\,\frac{\text{drive}}{1 + \text{drive}}.
+\end{gather}
+The BIS is interpolated from the measured table and equals \cmd{None} outside the 0.8--2.0~MAC domain.
+\sources{Grint sedation scale, 7 items, 0--21 (Wagner 2017, BMC Vet Res,
+doi:10.1186/s12917-017-1027-2, PMC5395740, \acc{read}; Cronbach's $\alpha$ 0.89, baseline median 1,
+dexmedetomidine + hydromorphone 11~[1--18], acepromazine + hydromorphone 5~[0--15], loss of jaw
+tone at 17--18/21): \evB{}. BIS as a function of isoflurane MAC: $65 \pm 8$ / $60 \pm 7$ /
+$52 \pm 3$ / $31 \pm 28$ at 0.8 / 1.0 / 1.5 / 2.0~MAC (Greene 2003, Am J Vet Res,
+doi:10.2460/ajvr.2003.64.316, \acc{abstract}; 6 dogs under neuromuscular blockade): \evC{}.}
+\limite{The exponent 4 and the half-effect MAC (0.4) are \evD{}: no published
+concentration--score relationship in the dog. \vp{excitation} remains a scenario input:
+anticholinergic delirium (a single canine case, Fedotova 2025, with concurrent lidocaine and contradictory
+secondary-source thresholds) and opioid dysphoria (present at 1~mg/kg IV of
+methadone, Garofalo 2012; absent at 0.5, KuKanich 2008, \acc{abstracts}) are not modeled,
+for lack of a scale and of a concentration--effect relationship. Seizures not modeled (the only
+quantitative canine data concern lidocaine: $20.8 \pm 4.0$~mg/kg, Feldman 1989).}
+
+%=====================================================================
