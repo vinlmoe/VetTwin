@@ -1,6 +1,7 @@
 //! Rein dynamique : bilans du sodium (volume extracellulaire), du potassium (deux
 //! compartiments), activité du système rénine-angiotensine-aldostérone et cinétique de la
-//! créatinine et de l'urée, en heures et en jours (docs/PROPOSITION_REIN_DYNAMIQUE.md).
+//! créatinine et de l'urée, en heures et en jours (bilan et écarts :
+//! docs/VALIDATION_HORS_CALIBRAGE.tex, section « Rein dynamique »).
 //!
 //! Le rein stationnaire de `engine::metabolic_state` (DFG = masse néphronique × perfusion ×
 //! axe cardio-rénal) reste la filtration. Ce module y ajoute ce qui était absent : la
