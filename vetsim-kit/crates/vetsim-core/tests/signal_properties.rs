@@ -1,4 +1,4 @@
-//! Jalon M6 (partie statistique et qualitative), critères de docs/ROADMAP.md :
+//! Jalon M6 (partie statistique et qualitative) :
 //! - cibles `hrv` dans ±1 ET publié, moyenne sur ≥ 20 graines ;
 //! - propriétés qualitatives ECG/PCG : souffle présent ou absent, grade monotone avec la
 //!   sévérité MMVD, T ample si K > 5,5, P absente si K > 7,8, B3 en surcharge de l'OG.
