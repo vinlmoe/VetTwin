@@ -6,3 +6,4 @@ build.log
 *.fls
 *.log
 *.out
+*.toc
