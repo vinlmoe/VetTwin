@@ -1,7 +1,7 @@
 {
  "schema_version": "1.0.0",
  "id": "echo",
- "version": "0.2.0",
+ "version": "0.3.0",
  "description": "Échocardiographie virtuelle (prototype E0–E1) : géométrie des cavités tirée des volumes simulés (VG, VD, OG, OD), épaississement pariétal par conservation du volume myocardique, oreillettes en observateurs (sans rétroaction sur l'hémodynamique), dimensions allométriques de référence, scène schématique et propriétés acoustiques pour le rendu. Usage pédagogique uniquement.",
  "lv": {
   "shape": "obus (cylindre de hauteur L/2 surmonté d'une demi-ellipsoïde de hauteur L/2) : V = 5π/24 · D² · L ; L = L_ref · (V/V_ref)^long_exponent",
@@ -60,13 +60,14 @@
   "calibre_sur": "non calé"
  },
  "rv": {
-  "model": "croissant autour de l'épicarde du VG : secteur angulaire de demi-ouverture coverage_deg, sur une fraction length_fraction de la longueur du VG ; épaisseur du croissant calculée pour contenir le volume du VD simulé.",
+  "model": "croissant autour de l'épicarde du VG : secteur angulaire de demi-ouverture coverage_deg, sur une fraction length_fraction de la longueur du VG ; épaisseur du croissant calculée pour contenir la part échographiquement visible (echo_visible_fraction) du volume du VD simulé.",
   "coverage_deg": 95.0,
   "length_fraction": 0.8,
   "wall_ratio": 0.45,
-  "source": "Placeholders (forme schématique du VD).",
-  "evidence": "D",
-  "calibre_sur": "non calé"
+  "echo_visible_fraction": 0.51,
+  "source": "coverage_deg, length_fraction, wall_ratio : placeholders (forme schématique du VD). echo_visible_fraction (part du volume du VD que l'échographie montre comme cavité ; appliquée au croissant de la scène, le volume du modèle est inchangé) : rapport du VTD du VD mesuré en échographie 3D chez 116 chiens sains non sédatés (Feldhütter et al. 2022, J Vet Intern Med 36(1):8, PMC8783368, lu : 20,67 mL à 14 kg, mise à l'échelle BW^0,942, soit 24,3 mL à 16,6 kg) au VTD mesuré en IRM chez des Beagles de 16,6 kg (Sieslack et al. 2014, BMC Vet Res, PMC4209227 : 47,7 ± 6,5 mL) : 24,3/47,7 = 0,51. Feldhütter et al. rappellent que l'échographie donne des volumes du VD plus petits que l'IRM (forte trabéculation apicale, forme en croissant). Vérification indépendante sur les aires en coupe apicale 4 cavités centrée sur le VD (mêmes auteurs, 211 chiens : RVEDA prédite 5,73 cm² à 14 kg et 9,51 à 30 kg ; RVESA 3,17 et 5,38) : la scène donne 6,8 et 3,7 cm² à 15 kg, 10,3 et 6,0 à 30 kg (11,7 et 6,5 ; 17,8 et 10,6 sans la fraction).",
+  "evidence": "C",
+  "calibre_sur": "echo_visible_fraction dérivée de deux publications (Feldhütter 2022, Sieslack 2014) et vérifiée sur RVEDA et RVESA (Feldhütter 2022) ; formes du croissant schématique non calées"
  },
  "valves": {
   "mitral_annulus": [0.901, 0.37],

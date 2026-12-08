@@ -285,7 +285,8 @@
     "calibre_sur",
     "coverage_deg",
     "length_fraction",
-    "wall_ratio"
+    "wall_ratio",
+    "echo_visible_fraction"
    ],
    "properties": {
     "source": {
@@ -316,6 +317,11 @@
     "wall_ratio": {
      "type": "number",
      "exclusiveMinimum": 0
+    },
+    "echo_visible_fraction": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1
     }
    }
   },

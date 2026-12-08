@@ -335,8 +335,8 @@ function frameGeometry(r, sc, t) {
 // moteur à cet instant :
 // - VG : rayon endocardique équatorial moyen = d/2, paroi équatoriale moyenne = w (le motif
 //   d'épaisseur du maillage est conservé : septum, paroi libre, apex), longueurs l et epiL ;
-// - VD : cavité réelle (elle enveloppe le septum), dilatée radialement pour contenir le volume
-//   simulé du VD ; paroi libre = rv_wall ;
+// - VD : cavité réelle (elle enveloppe le septum), dilatée radialement pour contenir la part
+//   échographiquement visible du volume simulé du VD ; paroi libre = rv_wall ;
 // - OG, OD : lumières réelles, homothétie autour de leur anneau pour que le corps ait le volume simulé ;
 // - aorte : lumière réelle (sinus compris), mise au diamètre du modèle autour de l'anneau aortique.
 const RAD = new Float64Array(4); // rayons dynamiques (cm) : endocarde VG, épicarde VG, cavité VD, épicarde VD
@@ -372,8 +372,10 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
   G.tunV = 0.9 * fw; G.tunA = 0.6 * fw; // cm : hauteurs des entonnoirs valvulaires (placeholders)
   G.ka = (G.d / 2) / m.a0; G.kd = G.rvw / m.rw0;
   G.kaRef = (sc.st.lv_ref.d / 2) / m.a0; // échelle au volume de référence : la base s'en écarte peu
-  // VD : dilatation radiale de la cavité pour contenir le volume simulé (bissection sur `srv`,
-  // rapport à l'échelle du maillage ; l'excursion est réduite près de la base, comme pour le VG)
+  // VD : dilatation radiale de la cavité pour contenir la part du volume simulé que l'échographie
+  // montre comme cavité (rv_echo_visible_fraction, bloc `rv` de echo.json : trabéculation) ;
+  // bissection sur `srv`, rapport à l'échelle du maillage ; l'excursion est réduite près de la base,
+  // comme pour le VG
   {
     const dz = G.epiL / (m.nz - 1), dph = 2 * Math.PI / m.np, row = Math.round(0.02 * (m.nz - 1));
     const kaR = [], lv = [];
@@ -391,8 +393,9 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
       }
       return v;
     };
+    const vVis = sc.geo.rv_echo_visible_fraction * rvV;
     let lo = 0, hi = 4;
-    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (vol(mid) < rvV) lo = mid; else hi = mid; }
+    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (vol(mid) < vVis) lo = mid; else hi = mid; }
     G.srv = (lo + hi) / 2; G.krv = S * G.srv;
   }
   // anneaux : mitral et aortique solidaires de l'endocarde du VG, tricuspide dans la cavité du VD

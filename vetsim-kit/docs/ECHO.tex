@@ -655,6 +655,43 @@ auparavant). Le LVIDd reste en haut de l'intervalle : à volume égal, la forme 
 70,5\,cm/s à \SI{30}{kg} (76,5 avant), pic aortique 113--125\,cm/s de 20 à \SI{40}{kg} (limité par l'anneau aortique
 trop large de la scène).
 
+\section{Taille du VD dans la scène (08/12/2026)}
+\paragraph{Constat.} Le croissant du VD contenait tout le volume simulé du VD (\SI{58}{mL} à \SI{15}{kg}, 3,9\,mL/kg ;
+IRM de Beagles de \SI{16,6}{kg} : \SI{47,7 \pm 6,5}{mL}, Sieslack et al.\ 2014, BMC Vet Res, PMC4209227). En coupe
+apicale 4 cavités, l'aire télédiastolique du VD valait \SI{11,7}{cm^2} à \SI{15}{kg} et \SI{17,8}{cm^2} à \SI{30}{kg},
+le double des valeurs publiées et au-dessus de la limite haute de leur intervalle de prédiction : RVEDA
+\SI{5,73}{cm^2} (3,75--8,76) à \SI{14}{kg}, \SI{9,51}{cm^2} (6,22--14,54) à \SI{30}{kg}, RVESA 3,17 et
+\SI{5,38}{cm^2}, mise à l'échelle BW$^{2/3}$ (Feldhütter et al.\ 2022, J Vet Intern Med 36(1):8, PMC8783368, lu ;
+211 chiens sains non sédatés, coupe apicale gauche centrée sur le VD). Rapport VD/VG des aires : 0,75.
+\paragraph{Cause.} L'échographie montre comme cavité une part seulement du volume du VD : la forte trabéculation
+apicale et la forme en croissant font tracer le bord endocardique en dedans de la cavité anatomique. Feldhütter et
+al.\ le rappellent : l'échographie 3D donne des volumes du VD plus petits que l'IRM. Le moteur, lui, porte le volume
+total du VD (proche de l'IRM, comme le VG).
+\paragraph{Correction.} Nouveau paramètre \texttt{rv.echo\_visible\_fraction} = \textbf{0,51} (\texttt{echo.json},
+evidence C) : rapport du VTD en échographie 3D (Feldhütter 2022, 116 chiens : \SI{20,67}{mL} à \SI{14}{kg},
+BW$^{0,942}$, soit \SI{24,3}{mL} à \SI{16,6}{kg}) au VTD IRM au même poids (Sieslack 2014 : \SI{47,7}{mL}),
+$24{,}3/47{,}7 = 0{,}51$. Le croissant de la scène (maillage, \texttt{web/echo.js}) et celui du schéma
+(\texttt{rv\_thickness}, \texttt{echo.rs}) contiennent $0{,}51\,V_\mathrm{VD}$ ; le volume du modèle, les pressions et les
+débits ne changent pas. La fraction n'est pas ajustée sur les aires : celles-ci servent de vérification indépendante.
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+kg & RVEDA avant & RVEDA & attendue (IP 95\,\%) & RVESA & attendue & FAC \\
+\midrule
+5 & -- & 3,16 & 2,88 & 1,61 & 1,63 & 49\,\% \\
+15 & 11,69 & 6,81 & 6,00 (3,9--9,2) & 3,65 & 3,39 & 46\,\% \\
+20 & -- & 7,76 & 7,26 (4,75--11,1) & 4,54 & 4,11 & 41\,\% \\
+30 & 17,72 & 10,32 & 9,51 (6,22--14,54) & 6,03 & 5,38 & 42\,\% \\
+40 & -- & 13,47 & 11,54 & 7,31 & 6,52 & 46\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Aires en cm$^2$, coupe apicale gauche 4 cavités de la scène, chien sain ; valeurs attendues : prédictions de Feldhütter
+2022 ramenées au poids par BW$^{2/3}$ (RVESA par le point à \SI{30}{kg}). FAC publiée $> 30\,\%$. Les aires simulées
+dépassent la prédiction médiane de 7 à 17\,\%, comme le Simpson du VG (VG au-dessus de la médiane de Wess 2021), et
+restent dans l'intervalle. Rapport VD/VG des aires télédiastoliques : 0,45. Les mesures du VG et de l'OG
+(\texttt{tools/echo\_visser.mjs}) sont inchangées.
+
 \section{Suite}
 \begin{itemize}
 \item \textbf{Hypertension pulmonaire} : indice RPAD (branche droite dans sa coupe propre), encoche mésosystolique (ligne de transmission pulmonaire avec réflexion), probabilité d'HTP selon le

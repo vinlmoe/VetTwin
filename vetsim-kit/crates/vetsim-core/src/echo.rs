@@ -84,6 +84,9 @@ pub struct EchoConfig {
     pub rv_coverage_deg: f64,
     pub rv_length_fraction: f64,
     pub rv_wall_ratio: f64,
+    /// Part du volume du VD que l'échographie montre comme cavité (trabéculation) : le croissant
+    /// de la scène contient `rv_echo_visible_fraction · V_VD`, le volume du modèle est inchangé.
+    pub rv_echo_visible_fraction: f64,
     /// Diamètre télédiastolique de l'anneau mitral du chien sain (allométrie, cm).
     pub mitral_annulus: Allometry,
     pub leaflet_ratio: f64,
@@ -226,6 +229,7 @@ impl EchoConfig {
             rv_coverage_deg: r.num(&["rv", "coverage_deg"], true),
             rv_length_fraction: r.num(&["rv", "length_fraction"], true),
             rv_wall_ratio: r.num(&["rv", "wall_ratio"], true),
+            rv_echo_visible_fraction: r.num(&["rv", "echo_visible_fraction"], true),
             mitral_annulus: r.allo(&["valves", "mitral_annulus"]),
             leaflet_ratio: r.num(&["valves", "leaflet_ratio"], true),
             open_ref_fraction: r.num(&["valves", "open_ref_fraction"], true),
@@ -272,6 +276,7 @@ impl EchoConfig {
         serde_json::json!({
             "rv_coverage_deg": self.rv_coverage_deg,
             "rv_length_fraction": self.rv_length_fraction,
+            "rv_echo_visible_fraction": self.rv_echo_visible_fraction,
             "la_axes": self.la.axes,
             "mitral_open_deg": self.doppler.mitral_open_deg,
             "tricuspid_open_deg": self.doppler.tricuspid_open_deg,
@@ -377,8 +382,8 @@ impl EchoConfig {
         s * (self.ra.v0_ml_20kg + self.ra.c_ml_per_mmhg_20kg * pass)
     }
 
-    /// Épaisseur du croissant du VD (cm) qui contient le volume `v_rv`, autour de l'épicarde
-    /// du VG (diamètre `epi_d`, longueur `epi_l`).
+    /// Épaisseur du croissant du VD (cm) qui contient la part échographiquement visible du volume
+    /// `v_rv`, autour de l'épicarde du VG (diamètre `epi_d`, longueur `epi_l`).
     pub fn rv_thickness(&self, epi_d: f64, epi_l: f64, v_rv: f64) -> f64 {
         let frac = self.rv_coverage_deg / 180.0;
         let lr = self.rv_length_fraction * epi_l;
@@ -397,7 +402,8 @@ impl EchoConfig {
             }
             frac * acc * h / 3.0
         };
-        bisect(0.0, 3.0 * epi_d, |t| vol(t) - v_rv.max(0.0))
+        let v_vis = self.rv_echo_visible_fraction * v_rv.max(0.0);
+        bisect(0.0, 3.0 * epi_d, |t| vol(t) - v_vis)
     }
 }
 
