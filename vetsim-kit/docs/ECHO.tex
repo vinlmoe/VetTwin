@@ -493,10 +493,47 @@ MMVD stade C, \SI{30}{kg} & 0 & 0 & 0 & 0,88--1,21 \\
 Non revérifié après ce changement : Doppler couleur et spectral (les régions de sang gardent leurs étiquettes), mesures
 aux calipers comparées aux valeurs du modèle.
 
+\section{Voie d'éjection droite et tronc pulmonaire (08/12/2026)}
+La scène s'arrêtait à la chambre de chasse du VD : ni valve pulmonaire, ni tronc, ni branches, alors que la coupe petit
+axe de la base sert à mesurer le rapport AP/Ao et la vitesse pulmonaire.
+\begin{itemize}
+\item \emph{Anneau pulmonaire.} Centre, rayon et axe pris sur le maillage (\texttt{tools/heart\_mesh.py}, anneau
+\texttt{pulmonic} de \texttt{web/heart\_mesh.json}, axe orienté du VD vers l'aval), placés dans le cœur simulé par la même
+loi radiale que la base. Rayon de l'anneau : surface Doppler $a_{pu}$ du moteur (continuité).
+\item \emph{Tronc.} Diamètre = \texttt{mpa\_d} du moteur (observateur MPA/Ao lié à la PAPs, Grosso et al.\ 2023,
+Visser et al.\ 2016) : il se dilate dans l'HTP. Trajet : courbe de Bézier cubique qui part dans l'axe de l'anneau,
+contourne l'aorte et aboutit à la bifurcation, placée à gauche et en région dorsale de l'aorte, une demi-largeur de tronc
+au-delà du plan de l'anneau. Transition anneau--tronc sur les 20 premiers pour cent.
+\item \emph{Branches.} Droite et gauche, de diamètre $d_{MPA}\,2^{-1/3}$ (loi de Murray) et de longueur
+$1{,}6\,d_{MPA}$ ; la gauche part en direction dorsale. Le calage de la scène sur le thorax ne tient compte que du tronc.
+\item \emph{Valve.} Trois cusps, ouverture tirée de \texttt{pu\_open} du moteur. Paroi du tronc : $0{,}6$ fois la
+paroi aortique.
+\item \emph{Doppler.} En amont de l'anneau, le sang du VD converge vers la valve (puits de débit $q_{pu}$) et reçoit le jet
+d'insuffisance pulmonaire. Dans le tronc, l'écoulement suit l'axe local, profil aplati, pic central égal à $v_{pu}$ à
+l'anneau ; la vitesse baisse comme $A_{anneau}/A$ quand la lumière s'élargit (tronc dilaté, branches à moitié du débit).
+\item \emph{Coupe ajoutée} : parasternale droite petit axe de la base, passant par le centre de l'aorte au niveau des cusps,
+l'anneau pulmonaire et la bifurcation. Mesures ajoutées : Vmax pulmonaire (Doppler), diamètre du tronc et AP/Ao.
+\end{itemize}
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+Cas & Ao & Anneau pulmonaire & Tronc & AP/Ao \\
+\midrule
+Sain, \SI{5}{kg} & 1,36 & 1,36 & 1,24 & 0,91 \\
+Sain, \SI{30}{kg} & 2,47 & 2,47 & 2,28 & 0,92 \\
+MMVD stade C, \SI{30}{kg} & 2,47 & 2,47 & 2,45 & 0,99 \\
+HTP (0,85), \SI{30}{kg} & 2,47 & 2,47 & 3,34 & 1,35 \\
+\bottomrule
+\end{tabular}
+\end{center}
+(cm ; diamètres de la scène à \SI{0,05}{s}.) Vitesse lue dans le tronc : pic de 119 pour $v_{pu} = \SI{119}{cm/s}$ chez
+le sain de \SI{30}{kg} ; dans l'HTP, pic de 113 pour 113 et vitesse moyenne le long du tronc réduite de moitié par la
+dilatation. Le rapport $2^{-1/3}$, la longueur des branches et la position de la bifurcation sont des
+choix de construction (niveau de preuve D) ; la courbure du tronc reste celle d'un cœur humain mis à l'échelle.
+
 \section{Suite}
 \begin{itemize}
-\item \textbf{Hypertension pulmonaire} : tronc et branches pulmonaires dans la scène (coupe petit axe de la base),
-indice RPAD, encoche mésosystolique (ligne de transmission pulmonaire avec réflexion), probabilité d'HTP selon le
+\item \textbf{Hypertension pulmonaire} : indice RPAD (branche droite dans sa coupe propre), encoche mésosystolique (ligne de transmission pulmonaire avec réflexion), probabilité d'HTP selon le
 consensus ACVIM 2020.
 \item \textbf{Valves} : résistance propre des valves sigmoïdes, pour que le gradient VD--AP du chien sain tombe vers
 les quelques mmHg publiés.

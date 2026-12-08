@@ -16,7 +16,7 @@ mitral, e3 de la base vers l'apex, e1 vers le VD) :
   compris), face externe de la cavité et de la paroi du VD ;
 - lumières de la base (distance signée, négative dans le sang) : OG, OD, aorte (avec la chambre de
   chasse du VG au-dessus du plan de la base), chambre de chasse du VD ;
-- anneaux mitral, tricuspide et aortique (centre, rayon, axe) ; volumes des oreillettes.
+- anneaux mitral, tricuspide, aortique et pulmonaire (centre, rayon, axe) ; volumes des oreillettes.
 Les anneaux atrio-ventriculaires sont ramenés dans le plan de la base (valves paramétriques).
 
 Usage (depuis vetsim-kit/) :
@@ -229,6 +229,13 @@ def main():
             nrm = -nrm  # vers le haut (aval pour l'aorte)
         rings[nm] = {'c': cq.round(2).tolist(), 'r': round(rad, 2), 'axis': nrm.round(4).tolist()}
         print(f'anneau {nm} : centre {cq.round(1)}, rayon {rad:.1f} mm, axe {nrm.round(2)}')
+    # anneau pulmonaire : axe orienté vers l'aval (à l'opposé du myocarde du VD). Le tronc pulmonaire
+    # de la source est tronqué à environ 1 cm de la valve : il est construit dans echo.js.
+    cq, rad, nrm = ring(PV)
+    if (cq - toh(pts(lab == RV)).mean(0)) @ nrm < 0:
+        nrm = -nrm
+    rings['pulmonic'] = {'c': cq.round(2).tolist(), 'r': round(rad, 2), 'axis': nrm.round(4).tolist()}
+    print(f'anneau pulmonic : centre {cq.round(1)}, rayon {rad:.1f} mm, axe {nrm.round(2)}')
 
     out = {
         'source': 'Rodero et al. 2021, cohorte de cœurs sains à quatre cavités (Zenodo 10.5281/zenodo.4590294, CC BY 4.0), cœur n° 18 (humain) ; prétraité par tools/heart_mesh.py',

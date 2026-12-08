@@ -181,6 +181,8 @@ function buildScene(r) {
     origin0: origin.slice(), epiLmax: Math.max(...E.series.lv_l.map((x, i) => x + E.series.lv_w[i])),
     zLo: center[2] - heartLen * 0.75, zHi: center[2] + heartLen * 0.75, tis,
     geo: E.geometry, st, mesh, Smm, heartLen,
+    // tronc pulmonaire : anneau du Doppler (continuité) et diamètre du tronc du modèle (AP/Ao, suit la PAPs)
+    apu: E.doppler?.static?.a_pu || Math.PI * (st.ao_d / 2) ** 2, mpaD: st.mpa_d || 0.92 * st.ao_d,
     // profondeur utile pour cadrer les repères d'une coupe : 92 % de la profondeur d'image par défaut
     keyDepth: mesh ? 0.92 * Math.min(18, Math.max(5, 4.2 * k13)) : 9.5,
   };
@@ -206,7 +208,8 @@ function leafletMotion(r) {
     for (let i = 0; i < n; i++) { const lo = Math.max(0, i - hw), hi = Math.min(n, i + hw + 1); o[i] = (c[hi] - c[lo]) / (hi - lo); }
     return o;
   };
-  return { mi: S.mi_leaflet, tr: S.tr_leaflet, ao: smooth(S.ao_open.map((x) => Math.pow(x, 0.7))) };
+  return { mi: S.mi_leaflet, tr: S.tr_leaflet, ao: smooth(S.ao_open.map((x) => Math.pow(x, 0.7))),
+    pu: S.pu_open ? smooth(S.pu_open.map((x) => Math.pow(x, 0.7))) : null };
 }
 // Mise en place vérifiée aux instants de plus grand volume (VG, OG, OD) : tout point du cœur (y
 // compris ses vaisseaux) doit rester à 4 mm de la paroi thoracique. On cherche le plus petit
@@ -219,7 +222,7 @@ function fitDynamic(r, sc) {
   for (const t of ts) {
     const G = frameGeometry(r, sc, t), bb = G.bb, st = 0.35, o = sub(sc.origin, sc.origin0);
     for (let x = bb[0]; x < bb[1]; x += st) for (let y = bb[2]; y < bb[3]; y += st) for (let z = bb[4]; z < bb[5]; z += st) {
-      if (!meshVentricles(G, x, y, z, t, 0) && !meshBase(G, x, y, z, t, 0)) continue;
+      if (!meshVentricles(G, x, y, z, t, 0) && !meshBase(G, x, y, z, t, 0) && !(G.pa && paQuery(G, x, y, z) < 0 && PAQ.kind <= 1)) continue;
       rel.push([0, 1, 2].map((k) => o[k] + sc.e1[k] * x + sc.e2[k] * y + sc.e3[k] * z));
     }
   }
@@ -289,7 +292,11 @@ function frameGeometry(r, sc, t) {
   G.LAc = [G.M[0] - 0.05 * la[0], G.M[1] - 0.1 * la[1], -(la[2] / 2 - 0.45)];
   G.RAc = [epiD / 2 + rvt * 0.6 + 0.15 * ra[0], -0.25 * ra[1], -(ra[2] / 2 - 0.25)];
   G.laW = 0.18; G.raW = 0.15; G.aoW = 0.16; G.vth = 0.09; G.vthM = 0.13; G.periW = 0.15; G.envW = 0.3;
-  if (sc.mesh) meshGeometry(sc, G, at(S.la_v), at(S.ra_v), at(r.series.v_rv), S.lv_twist ? at(S.lv_twist) : 0);
+  if (sc.mesh) {
+    meshGeometry(sc, G, at(S.la_v), at(S.ra_v), at(r.series.v_rv), S.lv_twist ? at(S.lv_twist) : 0);
+    const po = sc.vopen && sc.vopen.pu ? at(sc.vopen.pu) : Math.pow(at(S.pu_open || S.ao_open), 0.7);
+    pulmonaryGeometry(sc, G, po);
+  }
   // sac péricardique : ellipsoïde englobante
   const top = Math.min(-la[2] + 0.25, -ra[2] + 0.25, -G.aoLen * 0.6);
   const bot = epiL + 0.25;
@@ -460,6 +467,88 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
   // boîte englobante (repère cardiaque, cm) : maillage agrandi par la plus forte échelle
   const k = Math.max(1, G.kLaMax, G.kRa, G.kAo, G.ka / S, G.krv / S) * S, mg = 1.5;
   G.bb = [m.lo[0] * k - mg, m.hi[0] * k + mg, m.lo[1] * k - mg, m.hi[1] * k + mg, m.lo[2] * k - mg, Math.max(m.hi[2] * k, G.epiL) + mg];
+}
+// Valve, tronc et branches pulmonaires. La source (cœur humain) ne garde du tronc qu'un anneau
+// d'environ 1 cm autour de la valve : seul l'anneau pulmonaire (centre, axe) vient du maillage.
+// - anneau : position du maillage, suivie comme la paroi du VD (rapport au rayon épicardique local) ;
+//   rayon de l'aire de l'anneau du Doppler (continuité : la vitesse affichée est celle du moteur) ;
+// - tronc : diamètre du modèle (AP/Ao, qui suit la PAPs : il se dilate en HTP), courbe de Bézier
+//   qui part dans l'axe de la valve et contourne l'aorte par la gauche jusqu'à la bifurcation,
+//   dorsale à l'aorte (disposition du chien : le tronc naît du cône artériel, à gauche et
+//   crânialement, et se divise au-dessus de la base du cœur) ;
+// - branches droite (dorsale à l'aorte, vers la droite) et gauche (vers la gauche et dorsalement),
+//   de rayon r·2^(−1/3) (loi de Murray, deux branches égales).
+// Longueurs et angles : placeholders (evidence D). Un raccord court en amont de la valve ouvre la
+// chambre de chasse du VD sur l'anneau.
+function pulmonaryGeometry(sc, G, open) {
+  const m = G.mesh, Rp = m.rings.pulmonic;
+  if (!Rp) { G.pa = null; return; }
+  const phm = Math.atan2(Rp.c[1], Rp.c[0]), zn = Math.max(0, Rp.c[2]) / m.L;
+  radii(G, phm - G.twist * zn, zn);
+  const dM = polarAt(m, m.d, phm, zn), rho = Math.hypot(Rp.c[0], Rp.c[1]) * RAD[3] / Math.max(1e-6, dM);
+  const ph = phm - G.twist * zn, h3 = zn <= m.zc ? zn / m.zc * G.l : G.l + (zn - m.zc) / (1 - m.zc) * (G.epiL - G.l);
+  const P = [rho * Math.cos(ph), rho * Math.sin(ph), h3], ax = norm(Rp.axis);
+  const rpv = Math.sqrt(sc.apu / Math.PI), rmpa = sc.mpaD / 2, rbr = rmpa * Math.pow(2, -1 / 3);
+  // directions du thorax dans le repère cardiaque : gauche (+x) et dorsal (+y)
+  const left = norm([sc.e1[0], sc.e2[0], sc.e3[0]]), dors = norm([sc.e1[1], sc.e2[1], sc.e3[1]]);
+  const perp = (v) => norm(sub(v, mul(G.ao, dot(v, G.ao))));
+  // Le tronc s'enroule autour de l'aorte : bifurcation du côté dorsal et un peu à gauche de l'aorte,
+  // peu au-dessus du niveau de la valve (un demi-diamètre le long de l'aorte), assez loin de son axe
+  // pour que la branche droite passe derrière elle. Trajet : courbe de Bézier cubique, tangente à l'axe
+  // de la valve au départ et au cercle autour de l'aorte à l'arrivée.
+  const sB = dot(sub(P, G.A), G.ao) + 0.5 * sc.mpaD, Q = add(G.A, mul(G.ao, sB));
+  const bdir = perp(add(mul(left, 0.35), dors)), B = add(Q, mul(bdir, G.rao + G.aoW + rbr + 0.35));
+  let tB = norm(cross(G.ao, bdir));
+  if (dot(tB, sub(B, P)) < 0) tB = mul(tB, -1);
+  const L0 = Math.hypot(...sub(B, P)), C1 = add(P, mul(ax, 0.45 * L0)), C2 = sub(B, mul(tB, 0.45 * L0));
+  const pts = [], rad = [], kind = [];
+  const push = (p, r, k) => { pts.push(p); rad.push(r); kind.push(k); };
+  push(sub(P, mul(ax, 1.1 * rpv)), rpv, 0); // raccord dans la chambre de chasse du VD (amont)
+  const NB = 12;
+  for (let i = 0; i <= NB; i++) {
+    const u = i / NB, a = (1 - u) ** 3, b = 3 * u * (1 - u) ** 2, c = 3 * u * u * (1 - u), d = u ** 3;
+    push([0, 1, 2].map((k) => a * P[k] + b * C1[k] + c * C2[k] + d * B[k]), rpv + (rmpa - rpv) * Math.min(1, u / 0.2), 1);
+  }
+  const segs = [];
+  for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1], rad[i], rad[i + 1], kind[i + 1]]);
+  const branch = (dir, k) => {
+    const Lb = 1.6 * sc.mpaD, NS = 6;
+    let p = B;
+    for (let i = 1; i <= NS; i++) {
+      const u = i / NS, d = norm(add(mul(tB, 0.35 * (1 - u)), mul(dir, 0.65 + 0.35 * u)));
+      const q = add(p, mul(d, Lb / NS));
+      segs.push([p, q, i === 1 ? rmpa : rbr, rbr, k]);
+      p = q;
+    }
+  };
+  branch(perp(mul(left, -1)), 2);                      // branche droite, derrière l'aorte
+  branch(norm(add(mul(left, 0.75), mul(dors, 0.65))), 3); // branche gauche
+  const wall = 0.6 * G.aoW;
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const [a, b, ra, rb] of segs) for (let k = 0; k < 3; k++) {
+    const r = Math.max(ra, rb) + wall + 0.5;
+    lo[k] = Math.min(lo[k], a[k] - r, b[k] - r); hi[k] = Math.max(hi[k], a[k] + r, b[k] + r);
+  }
+  G.pa = { P, ax, rpv, rmpa, rbr, B, segs, wall, lo, hi, ang: (25 + 55 * Math.max(0, Math.min(1, open))) * D2R };
+  if (G.bb) for (let k = 0; k < 3; k++) { G.bb[2 * k] = Math.min(G.bb[2 * k], lo[k]); G.bb[2 * k + 1] = Math.max(G.bb[2 * k + 1], hi[k]); }
+}
+// Distance signée (cm) à la lumière du tronc et des branches pulmonaires (négative dedans) ; renseigne
+// PAQ : rayon local, tangente, segment (0 raccord amont, 1 tronc, 2 branche droite, 3 gauche) et amont
+// de la valve.
+const PAQ = { r: 0, tan: [0, 0, 1], kind: 0, up: false, rho: 0 };
+function paQuery(G, h1, h2, h3) {
+  const A = G.pa;
+  if (!A || h1 < A.lo[0] || h1 > A.hi[0] || h2 < A.lo[1] || h2 > A.hi[1] || h3 < A.lo[2] || h3 > A.hi[2]) return 30;
+  let best = 30;
+  for (const [a, b, ra, rb, k] of A.segs) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], L2 = ux * ux + uy * uy + uz * uz || 1e-9;
+    const t = Math.max(0, Math.min(1, ((h1 - a[0]) * ux + (h2 - a[1]) * uy + (h3 - a[2]) * uz) / L2));
+    const dx = h1 - a[0] - t * ux, dy = h2 - a[1] - t * uy, dz = h3 - a[2] - t * uz, r = ra + (rb - ra) * t;
+    const rh = Math.sqrt(dx * dx + dy * dy + dz * dz), d = rh - r;
+    if (d < best) { best = d; PAQ.r = r; PAQ.rho = rh; PAQ.kind = k; const l = Math.sqrt(L2); PAQ.tan = [ux / l, uy / l, uz / l]; }
+  }
+  PAQ.up = (h1 - A.P[0]) * A.ax[0] + (h2 - A.P[1]) * A.ax[1] + (h3 - A.P[2]) * A.ax[2] < 0 && PAQ.kind <= 1;
+  return best;
 }
 // Ventricules du cœur segmenté. Renvoie le tissu, ou 0 hors des ventricules ; `g` ≠ 0 : test de l'enveloppe décalée de g.
 function meshVentricles(G, h1, h2, h3, t, g) {
@@ -705,7 +794,26 @@ function heartTissue(G, h1, h2, h3, t, g) {
     if (G.tv ? valveHit(G.tv, h1, h2, h3) && meshVentricles(G, h1, h2, h3, 0, -0.02) : leaflet(rhoT, h3, G.rt, G.rt * 0.9, G.at, G.vth)) { matHeart(h1, h2, h3, 2); if (G.tv) BST = 0.6; return T.VALVE; }
     if (h3 <= 0 && !G.mesh && rhoT < G.rt && meshIn(G, h1, h2, h3)) { matBlood(h1, h2, h3, t, RG.TV); return T.BLOOD; }
   }
-  if (G.mesh) return meshVentricles(G, h1, h2, h3, t, 0) || meshBase(G, h1, h2, h3, t, 0);
+  if (G.mesh) {
+    const pq = G.pa ? paQuery(G, h1, h2, h3) : 30;
+    if (pq < G.pa?.wall) {
+      // valve pulmonaire : cusps semi-lunaires, comme l'aortique
+      const A = G.pa, q1 = h1 - A.P[0], q2 = h2 - A.P[1], q3 = h3 - A.P[2], sp = q1 * A.ax[0] + q2 * A.ax[1] + q3 * A.ax[2];
+      const rp = Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 + q3 * q3 - sp * sp));
+      if (sp > -0.25 && sp < A.rpv * 1.2 && leaflet(rp, sp, A.rpv, A.rpv * 1.02, A.ang, G.vth)) { matHeart(h1, h2, h3, 10); return T.VALVE; }
+    }
+    const up = PAQ.up, kind = PAQ.kind;
+    const id = meshVentricles(G, h1, h2, h3, t, 0) || meshBase(G, h1, h2, h3, t, 0);
+    if (pq < 0) {
+      // les autres cavités l'emportent (pas de chevauchement attendu) ; la lumière ouvre la paroi du VD
+      if (id === T.BLOOD && REGION !== RG.RV) return id;
+      PAQ.up = up; PAQ.kind = kind;
+      matBlood(h1, h2, h3, t, up ? RG.RV : RG.PA); return T.BLOOD;
+    }
+    if (id) return id;
+    if (pq < G.pa.wall) { matHeart(h1, h2, h3, 11); BST = 2.0; return T.PERI; } // paroi artérielle, fibreuse
+    return 0;
+  }
   const rho = Math.sqrt(h1 * h1 + h2 * h2);
   // VG : cavité et myocarde (coordonnées matérielles normalisées : le speckle suit la paroi)
   if (h3 >= 0 && h3 <= G.epiL) {
@@ -752,7 +860,7 @@ function heartTissue(G, h1, h2, h3, t, g) {
 // Enveloppe des cavités dilatée de `g` (péricarde).
 function envelope(G, h1, h2, h3, g) {
   if (G.mesh) {
-    return !!(meshVentricles(G, h1, h2, h3, 0, g) || meshBase(G, h1, h2, h3, 0, g));
+    return !!(meshVentricles(G, h1, h2, h3, 0, g) || meshBase(G, h1, h2, h3, 0, g) || (G.pa && paQuery(G, h1, h2, h3) < G.pa.wall + g));
   }
   const rho = Math.sqrt(h1 * h1 + h2 * h2);
   if (h3 >= -g && h3 <= G.epiL + g && rho < bulletR(G.epiD + 2 * g, G.epiL + g, Math.max(0, h3))) return true;
@@ -781,7 +889,7 @@ function segDist2(x, y, z, a, b) {
 function matHeart(h1, h2, h3, k) { MAT[0] = 2000 + 100 * k + h1; MAT[1] = h2; MAT[2] = h3; }
 function matBlood(h1, h2, h3, t, rg) { MAT[0] = 5000 + h1 + 7.3 * t; MAT[1] = h2 - 3.1 * t; MAT[2] = h3 + 5.7 * t; REGION = rg; }
 // Région du sang au dernier point classé (pour le champ de vitesses du Doppler).
-const RG = { NONE: 0, LV: 1, RV: 2, LA: 3, RA: 4, AO: 5, MV: 6, TV: 7 };
+const RG = { NONE: 0, LV: 1, RV: 2, LA: 3, RA: 4, AO: 5, MV: 6, TV: 7, PA: 8 };
 let REGION = 0;
 
 // ------------------------------------------------------------------ sonde
@@ -881,7 +989,17 @@ function meshViews(sc, G, laMid, aoAxis, aoAtLa) {
     { id: 'rpsab', name: 'Parasternale droite petit axe, base (Ao/OG)', side: 'right', target: fromHeart(sc, baseMid), normal: dirFromHeart(sc, nb), beam: mul(sc.e1, -1), lat: sc.e2 },
     { id: 'lap4', name: 'Apicale gauche 4 cavités', side: 'left', target: mid(M, [0, 0, 0], G.l * 0.3), normal: n4, beam: mul(sc.e3, -1), lat: inPlane(n4), lax: true,
       keys: [laMid, fromHeart(sc, [0, 0, G.epiL * 0.9])] },
+    ...(G.pa ? [paView(sc, G)] : []),
   ];
+}
+// Petit axe de la base, tronc pulmonaire : plan passant par le centre de l'aorte au niveau des cusps,
+// l'anneau pulmonaire et la bifurcation (l'aorte en coupe, la chambre de chasse du VD, la valve et le
+// tronc qui l'entourent).
+function paView(sc, G) {
+  const A = G.pa, n = norm(cross(sub(A.P, G.pv), sub(A.B, G.pv))), c = mul(add(add(G.pv, A.P), A.B), 1 / 3);
+  const nn = dirFromHeart(sc, n);
+  return { id: 'rpsapa', name: 'Parasternale droite petit axe, base (tronc pulmonaire)', side: 'right', target: fromHeart(sc, c),
+    normal: dot(nn, sc.e3) < 0 ? mul(nn, -1) : nn, beam: mul(sc.e1, -1), lat: sc.e2, keys: [fromHeart(sc, G.pv), fromHeart(sc, A.P), fromHeart(sc, A.B)] };
 }
 
 // Pose qui réalise une coupe de référence : recherche du point de contact sur toute la paroi du
@@ -1134,7 +1252,7 @@ function dopplerFrame(r, t) {
   const x = Math.min(Math.max(t * r.fs, 0), n - 1.001), i = Math.floor(x), f = x - i;
   const at = (a) => a[i] + (a[i + 1] - a[i]) * f;
   const o = {};
-  for (const k of ['v_mi', 'a_mi', 'v_ao', 'v_tr', 'a_tv', 'v_pu', 'v_mr', 'eroa_mr', 'v_trj', 'eroa_tr', 'v_ar']) o[k] = at(D[k]);
+  for (const k of ['v_mi', 'a_mi', 'v_ao', 'v_tr', 'a_tv', 'v_pu', 'v_mr', 'eroa_mr', 'v_trj', 'eroa_tr', 'v_ar', 'v_pr']) o[k] = D[k] ? at(D[k]) : 0;
   for (const k of ['q_mi', 'q_ao', 'q_tr', 'q_pu']) o[k] = at(S[k]);
   return o;
 }
@@ -1188,7 +1306,21 @@ function flowAt(G, Dd, geo, h, region) {
     case RG.RV:
       addJet(h, tipT, up, Dd.v_tr, dT, geo);
       if (Dd.v_trj > 0) addSink(h, orT, down, -Dd.q_tr, dTR / 2, Dd.v_trj);
+      if (G.pa) {
+        // chambre de chasse : convergence vers l'anneau pulmonaire ; fuite pulmonaire en diastole
+        addSink(h, G.pa.P, G.pa.ax, Dd.q_pu, G.pa.rpv, Dd.v_pu);
+        if (Dd.v_pr > 0) addJet(h, G.pa.P, mul(G.pa.ax, -1), Dd.v_pr, 0.3, geo);
+      }
       break;
+    case RG.PA: {
+      // tronc et branches : écoulement le long de l'axe local, profil aplati (pic central = v_pu à
+      // l'anneau). Le débit est conservé quand la lumière s'élargit (tronc dilaté, branches : v = Q / A),
+      // sans accélération artificielle si le tronc est plus étroit que l'anneau.
+      const A = G.pa, rr = PAQ.rho / Math.max(1e-6, PAQ.r), k = PAQ.kind >= 2 ? 0.5 : 1;
+      const u = Dd.v_pu * Math.min(1, k * (A.rpv * A.rpv) / (PAQ.r * PAQ.r)) * (1 - 0.25 * rr * rr);
+      FLOW[0] = u * PAQ.tan[0]; FLOW[1] = u * PAQ.tan[1]; FLOW[2] = u * PAQ.tan[2]; FLOW[3] = 0.03 * Math.abs(u) + 2;
+      break;
+    }
     case RG.RA: case RG.TV:
       addSink(h, orT, up, Dd.q_tr, G.rt, Dd.v_tr);
       if (Dd.v_trj > 0) addJet(h, orT, down, Dd.v_trj, dTR, geo);
@@ -1646,7 +1778,7 @@ export function mountEcho(v, r, E, ui) {
 
   function renderMeas() {
     const dt = r.echo.doppler.truth;
-    const dTruth = { dE: dt.e, dA: dt.a, dAo: dt.ao_peak, dMR: dt.mr_peak, dTR: dt.tr_peak };
+    const dTruth = { dE: dt.e, dA: dt.a, dAo: dt.ao_peak, dPu: dt.pu_peak, dMR: dt.mr_peak, dTR: dt.tr_peak };
     const rows = E.meas.filter((m) => m.lab).map((m) => m.where === 's'
       ? `<tr><td>${labOf(m.lab)}</td><td>${fmt(Math.abs(m.v) / 100, 2)} m/s (${fmt(4 * (m.v / 100) ** 2, 0)} mmHg)</td>${E.showTruth ? `<td>${dTruth[m.lab] ? fmt(dTruth[m.lab] / 100, 2) + ' m/s' : '—'}</td>` : ''}</tr>`
       : `<tr><td>${labOf(m.lab)}</td><td>${fmt(m.cm, 2)} cm</td>${E.showTruth ? `<td>${truthOf(m.lab)}</td>` : ''}</tr>`);
@@ -1656,14 +1788,16 @@ export function mountEcho(v, r, E, ui) {
     if (lvd && lvs) dv.push(`FR = ${fmt(100 * (1 - lvs / lvd), 0)} %${E.showTruth ? ` (modèle ${fmt(100 * tr.fs, 0)} %)` : ''}`);
     if (lvd) dv.push(`LVIDdN = ${fmt(lvd / Math.pow(r.echo.bw, 0.294), 2)}${E.showTruth ? ` (modèle ${fmt(tr.lvidd_n, 2)})` : ''}`);
     if (la && ao) dv.push(`OG/Ao = ${fmt(la / ao, 2)}${E.showTruth ? ` (modèle ${fmt(tr.la_ao, 2)})` : ''}`);
+    const mpa = get('mpa');
+    if (mpa && ao) dv.push(`AP/Ao = ${fmt(mpa / ao, 2)}${E.showTruth && tr.mpa_ao ? ` (modèle ${fmt(tr.mpa_ao, 2)})` : ''}`);
     const dE = get('dE'), dA = get('dA');
     if (dE && dA) dv.push(`E/A = ${fmt(dE / dA, 2)}${E.showTruth && dt.e_a ? ` (modèle ${fmt(dt.e_a, 2)})` : ''}`);
     $('#e-mlist').innerHTML = (rows.length ? `<table class="ec-tab"><tr><th>Mesure</th><th>Vous</th>${E.showTruth ? '<th>Modèle</th>' : ''}</tr>${rows.join('')}</table>` : '')
       + (dv.length ? `<div class="note">${dv.join(' · ')}</div>` : '')
       + (E.showTruth ? `<div class="note">Modèle (coupe parfaite, moyenne de ${tr.n_beats} battements) : LVIDd ${fmt(tr.lvidd, 2)} cm, LVIDs ${fmt(tr.lvids, 2)} cm, paroi ${fmt(tr.wall_d, 2)}/${fmt(tr.wall_s, 2)} cm, Ao ${fmt(tr.ao, 2)} cm, OG ${fmt(tr.la_d, 2)} cm (fermeture aortique), volume de l'OG ${fmt(tr.la_min, 1)}–${fmt(tr.la_max, 1)} mL (${fmt(tr.la_max / r.echo.bw, 2)} mL/kg), FE ${fmt(100 * tr.ef, 0)} %. Doppler : E ${fmt(dt.e / 100, 2)} m/s, A ${fmt(dt.a / 100, 2)} m/s${dt.e_a ? `, E/A ${fmt(dt.e_a, 2)}` : ' (pas d\'onde A)'}, Vmax aortique ${fmt(dt.ao_peak / 100, 2)} m/s (ITV ${fmt(dt.ao_vti, 1)} cm), pulmonaire ${fmt(dt.pu_peak / 100, 2)} m/s${dt.pu_at ? ` (TA ${fmt(dt.pu_at, 0)} ms, TA/TE ${fmt(dt.pu_at_et, 2)})` : ''}${tr.mpa_ao ? `, tronc pulmonaire ${fmt(tr.mpa, 2)} cm (AP/Ao ${fmt(tr.mpa_ao, 2)})` : ''}${dt.mr_peak ? `, IM ${fmt(dt.mr_peak / 100, 2)} m/s (EROA ${fmt(dt.eroa_mr, 2)} cm²)` : ''}${dt.tr_peak ? `, IT ${fmt(dt.tr_peak / 100, 2)} m/s → PAPs estimée ${fmt(dt.pasp_est, 0)} mmHg (modèle ${fmt(dt.pasp_true, 0)})` : ''}.</div>` : '');
   }
-  const truthOf = (k) => ({ lvidd: tr.lvidd, lvids: tr.lvids, ivsd: tr.wall_d, lvwd: tr.wall_d, ivss: tr.wall_s, lvws: tr.wall_s, la: tr.la_d, ao: tr.ao }[k] !== undefined
-    ? fmt({ lvidd: tr.lvidd, lvids: tr.lvids, ivsd: tr.wall_d, lvwd: tr.wall_d, ivss: tr.wall_s, lvws: tr.wall_s, la: tr.la_d, ao: tr.ao }[k], 2) + ' cm' : '—');
+  const truthOf = (k) => { const v = { lvidd: tr.lvidd, lvids: tr.lvids, ivsd: tr.wall_d, lvwd: tr.wall_d, ivss: tr.wall_s, lvws: tr.wall_s, la: tr.la_d, ao: tr.ao, mpa: tr.mpa }[k];
+    return v !== undefined ? fmt(v, 2) + ' cm' : '—'; };
 
   // ---------------------------------------------- boucle
   function tick(now) {
@@ -1792,9 +1926,9 @@ export function mountEcho(v, r, E, ui) {
   E.raf = requestAnimationFrame(tick);
 }
 
-const MEAS = [['dE', 'E mitrale (Doppler)'], ['dA', 'A mitrale (Doppler)'], ['dAo', 'Vmax aortique (Doppler)'], ['dMR', 'Vmax IM (Doppler)'], ['dTR', 'Vmax IT (Doppler)'],
+const MEAS = [['dE', 'E mitrale (Doppler)'], ['dA', 'A mitrale (Doppler)'], ['dAo', 'Vmax aortique (Doppler)'], ['dPu', 'Vmax pulmonaire (Doppler)'], ['dMR', 'Vmax IM (Doppler)'], ['dTR', 'Vmax IT (Doppler)'],
   ['lvidd', 'LVIDd (VG télédiastole)'], ['lvids', 'LVIDs (VG télésystole)'], ['ivsd', 'SIVd'], ['lvwd', 'PPVGd'],
-  ['ivss', 'SIVs'], ['lvws', 'PPVGs'], ['la', 'OG (petit axe, fermeture Ao)'], ['ao', 'Ao (petit axe)'], ['', 'Autre (sans étiquette)']];
+  ['ivss', 'SIVs'], ['lvws', 'PPVGs'], ['la', 'OG (petit axe, fermeture Ao)'], ['ao', 'Ao (petit axe)'], ['mpa', 'AP (tronc pulmonaire)'], ['', 'Autre (sans étiquette)']];
 const labOf = (k) => (MEAS.find((m) => m[0] === k) || ['', ''])[1].split(' (')[0];
 
 // Accès aux fonctions internes pour les tests et le diagnostic (aucun effet sur l'interface).
@@ -1840,4 +1974,4 @@ function probeLine(r, pose, set, t, theta) {
 }
 // heartTissueAt : tissu cardiaque (valves, ventricules, base) en un point du repère cardiaque.
 const heartTissueAt = (G, h1, h2, h3, t) => heartTissue(G, h1, h2, h3, t, 0);
-export const _internals = { kaAt, region: () => REGION, meshVentricles, meshBase, polarAt, radii, znOf, RAD, heartTissueAt, buildScene, frameGeometry, classify, probeFrame, solveView, views, toHeart, T, grayStats, projectHeart, probeLine, flowAt, dopplerFrame, FLOW, RG };
+export const _internals = { dopplerAt, paQuery, PAQ, acquire, psf, toGray, fromHeart, kaAt, region: () => REGION, meshVentricles, meshBase, polarAt, radii, znOf, RAD, heartTissueAt, buildScene, frameGeometry, classify, probeFrame, solveView, views, toHeart, T, grayStats, projectHeart, probeLine, flowAt, dopplerFrame, FLOW, RG };
