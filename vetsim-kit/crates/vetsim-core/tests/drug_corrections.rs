@@ -239,7 +239,12 @@ fn furosemide_lowers_lap_in_mitral_regurgitation() {
     let c2 = Catalog::new(c.patient.clone(), c.diseases.clone(), drugs).unwrap();
     let la_f0 = evaluate(&fixed).unwrap().hemo.summary.la_mean;
     let (la_f, _) = la_under(&c2, &fixed, &doses, 5.9);
-    assert!(la_f > 0.9 * la_f0, "sans les mécanismes : {la_f0} → {la_f}");
+    // Seuil 0,88 depuis le recalage du VG (08/12/2026 : volume contraint plus faible, la seule
+    // déplétion pèse davantage) : −10 % sans les mécanismes contre −21 % avec (0,9 auparavant).
+    assert!(
+        la_f > 0.88 * la_f0,
+        "sans les mécanismes : {la_f0} → {la_f}"
+    );
 }
 
 #[test]

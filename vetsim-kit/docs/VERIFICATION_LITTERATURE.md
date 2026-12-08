@@ -31,7 +31,7 @@ Accès : **résumé** pour les trois articles (textes intégraux payants, 403). 
 | PAM (mmHg) | 101,2 | 103 | OK |
 | PAP moyenne (mmHg) | 13,9 | 14 | OK |
 | POG / PAOP (mmHg) | 5,5 | 5,5 | OK |
-| Index cardiaque (L/min/m²) | ≈ 4,37 (DC 3,248 L/min ; SC 0,101·20^(2/3) = 0,744 m², calcul personnel) | 4,42 | OK |
+| Index cardiaque (L/min/m²) | ≈ 3,85 (DC 2,86 L/min depuis le recalage du VG du 08/12/2026, 4,37 avant ; SC 0,101·20^(2/3) = 0,744 m², calcul personnel) | 4,42 | −13 %, dans la tolérance du banc (±0,6 L/min) ; les volumes échographiques et IRM indiquent un débit plus bas (docs/PROVENANCE.md) |
 | pH artériel / veineux mêlé | 7,380 / 7,342 | 7,38 / 7,36 | OK |
 | PaCO₂ / PvCO₂ (mmHg) | 40,2 / 44,4 | 40,2 / 44,1 | OK |
 | PaO₂ / PvO₂ (mmHg) | 98,9 / 50,8 | 99,5 / 49,3 | OK |

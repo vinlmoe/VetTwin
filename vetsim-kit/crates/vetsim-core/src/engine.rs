@@ -157,7 +157,7 @@ pub fn metabolic_state(p: &Params, h: &HemoInputs) -> Result<MetabolicState, Err
     let pvco2 = g.pco2 + dpco2;
     let (phv, hco3v) = stewart_ph(p, pvco2, lact)?;
     // --- rein
-    let co_ref = 3.29 * math::pow(bw / 20.0, 0.75);
+    let co_ref = 2.86 * math::pow(bw / 20.0, 0.75);
     let by_map = ((h.map - 40.0) / 35.0).clamp(0.0, 1.0);
     // autorégulation : le débit ne limite la filtration que sous `renal_co_auto`·débit de
     // référence (rampe de largeur 0,5 ; 1,0 redonne la rampe historique 0,5–1,0)
@@ -602,7 +602,7 @@ fn is_physiological_failure(e: &Error) -> bool {
 pub fn evaluate(p0: &Params) -> Result<Evaluation, Error> {
     // température centrale : FC intrinsèque, VO2, P50 (identité à 38,6 °C sans anesthésie)
     let p0 = &crate::periph::apply_temperature(p0);
-    let co_ref = 3.29 * math::pow(p0.bw / 20.0, 0.75);
+    let co_ref = 2.86 * math::pow(p0.bw / 20.0, 0.75);
     let f_vent = f64::max(
         F_FLOOR,
         1.0 - p0.k_weak_vent * f64::max(0.0, p0.k_weak - p0.k),

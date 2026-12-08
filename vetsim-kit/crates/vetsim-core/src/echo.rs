@@ -50,6 +50,9 @@ pub struct DopplerConfig {
     pub area_floor_fraction: f64,
     pub pulmonic_to_aortic_ratio: f64,
     pub tricuspid_to_mitral_ratio: f64,
+    /// Diamètre de l'anneau mitral retenu pour l'orifice du Doppler, rapporté au diamètre de
+    /// référence du VG (calé avec `mitral_open_deg` sur l'onde E ; distinct de l'anneau anatomique).
+    pub mitral_orifice_ratio: f64,
     pub jet_spread_rate: f64,
     pub jet_decay_b: f64,
 }
@@ -81,7 +84,8 @@ pub struct EchoConfig {
     pub rv_coverage_deg: f64,
     pub rv_length_fraction: f64,
     pub rv_wall_ratio: f64,
-    pub mitral_annulus_ratio: f64,
+    /// Diamètre télédiastolique de l'anneau mitral du chien sain (allométrie, cm).
+    pub mitral_annulus: Allometry,
     pub leaflet_ratio: f64,
     pub open_ref_fraction: f64,
     /// Écartement des feuillets atrio-ventriculaires : (Q/Qmax)^exposant.
@@ -222,7 +226,7 @@ impl EchoConfig {
             rv_coverage_deg: r.num(&["rv", "coverage_deg"], true),
             rv_length_fraction: r.num(&["rv", "length_fraction"], true),
             rv_wall_ratio: r.num(&["rv", "wall_ratio"], true),
-            mitral_annulus_ratio: r.num(&["valves", "mitral_annulus_ratio"], true),
+            mitral_annulus: r.allo(&["valves", "mitral_annulus"]),
             leaflet_ratio: r.num(&["valves", "leaflet_ratio"], true),
             open_ref_fraction: r.num(&["valves", "open_ref_fraction"], true),
             leaflet_flow_exponent: r.num(&["valves", "leaflet_flow_exponent"], true),
@@ -234,6 +238,7 @@ impl EchoConfig {
                 area_floor_fraction: r.num(&["doppler", "area_floor_fraction"], true),
                 pulmonic_to_aortic_ratio: r.num(&["doppler", "pulmonic_to_aortic_ratio"], true),
                 tricuspid_to_mitral_ratio: r.num(&["doppler", "tricuspid_to_mitral_ratio"], true),
+                mitral_orifice_ratio: r.num(&["doppler", "mitral_orifice_ratio"], true),
                 jet_spread_rate: r.num(&["doppler", "jet_spread_rate"], true),
                 jet_decay_b: r.num(&["doppler", "jet_decay_b"], true),
             },
@@ -446,6 +451,8 @@ pub struct EchoSeries {
 pub struct EchoStatic {
     pub ao_d: f64,
     pub mitral_annulus_d: f64,
+    /// Diamètre de l'anneau qui sert à l'orifice mitral du Doppler (cm).
+    pub mitral_orifice_d: f64,
     pub leaflet_l: f64,
     pub rv_wall: f64,
     pub lv: LvReference,
@@ -513,7 +520,8 @@ pub fn echo_series(cfg: &EchoConfig, p: &Params, i: &EchoInputs) -> (EchoStatic,
     let rf = cfg.lv_reference(p.bw);
     let st = EchoStatic {
         ao_d: cfg.ao.at(p.bw),
-        mitral_annulus_d: cfg.mitral_annulus_ratio * rf.d_ref,
+        mitral_annulus_d: cfg.mitral_annulus.at(p.bw),
+        mitral_orifice_d: cfg.doppler.mitral_orifice_ratio * rf.d_ref,
         leaflet_l: cfg.leaflet_ratio * rf.d_ref,
         rv_wall: cfg.rv_wall_ratio * rf.w_ref,
         lv: rf,
@@ -537,7 +545,9 @@ pub fn echo_series(cfg: &EchoConfig, p: &Params, i: &EchoInputs) -> (EchoStatic,
     // Anneau mitral : dilaté avec le VG (diamètre télédiastolique maximal de la fenêtre).
     let d_ed = s.lv_d.iter().copied().fold(0.0, f64::max);
     if d_ed > 0.0 {
-        st.mitral_annulus_d *= math::pow(d_ed / rf.d_ref, cfg.annulus_dilation_exponent);
+        let k = math::pow(d_ed / rf.d_ref, cfg.annulus_dilation_exponent);
+        st.mitral_annulus_d *= k;
+        st.mitral_orifice_d *= k;
     }
     let f = cfg.open_ref_fraction;
     s.mi_open = opening(i.q_mi, f);
@@ -725,7 +735,7 @@ pub fn doppler_series(
     let dc = &cfg.doppler;
     let a_ao = PI * (st.ao_d / 2.0) * (st.ao_d / 2.0);
     let a_pu = a_ao * dc.pulmonic_to_aortic_ratio * dc.pulmonic_to_aortic_ratio;
-    let ra_m = st.mitral_annulus_d / 2.0;
+    let ra_m = st.mitral_orifice_d / 2.0;
     let ra_t = ra_m * dc.tricuspid_to_mitral_ratio;
     let mut d = DopplerSeries::default();
     let mut full = (0.0, 0.0);

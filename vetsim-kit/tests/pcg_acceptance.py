@@ -27,9 +27,22 @@ import pcg_metrics
 
 ap = argparse.ArgumentParser()
 g = ap.add_mutually_exclusive_group(required=True)
-g.add_argument('--python', action='store_true'); g.add_argument('--cmd')
+g.add_argument('--python', action='store_true'); g.add_argument('--cmd'); g.add_argument('--merge-only', action='store_true', help='avec --merge')
+ap.add_argument('--case', type=int, action='append', help='index du cas (0–3), répétable ; défaut : tous (découpage des longues générations)'); ap.add_argument('--merge', nargs='+', help='fusionne des sorties partielles --json (même cas, plages de graines disjointes) dans --json ; sans simulation')
 ap.add_argument('--seeds', type=int, default=200); ap.add_argument('--report'); ap.add_argument('--json'); ap.add_argument('--ref-json'); ap.add_argument('--seed0', type=int, default=0); ap.add_argument('--v5', action='store_true', help='Python : ancienne synthèse périodique')
 a = ap.parse_args()
+
+if a.merge:
+    # fusion des sorties partielles : lignes concaténées par cas, dans l'ordre des graines
+    out = {}
+    for fn in a.merge:
+        for k, v in json.load(open(fn)).items():
+            out.setdefault(k, []).extend(v)
+    json.dump(out, open(a.json, 'w'), indent=1, default=float)
+    print({k: len(v) for k, v in out.items()})
+    sys.exit(0)
+
+_EVAL = {}
 
 def python_wav(hr, disease, seed, path):
     import params as PY, diseases as D, physio, autonomic, signals_pcg_v5 as S
@@ -42,7 +55,12 @@ def python_wav(hr, disease, seed, path):
     if disease:
         n, s = disease
         p = D.apply(p, D.REGISTRY[{'mmvd': 'MMVD'}[n]].sample(Stub(), severity=s))
-    r = physio.evaluate(p)
+    # l'état stationnaire ne dépend pas de la graine : évalué une fois par cas (identique, plus rapide)
+    key = (hr, disease)
+    if key not in _EVAL:
+        _EVAL[key] = physio.evaluate(p)
+    import copy
+    r = copy.deepcopy(_EVAL[key])
     if a.v5:   # ancienne synthèse périodique (battement simulé posé à chaque instant)
         au = autonomic.simulate_autonomic(r, dur=120.0, seed=seed)
         beats = au['beats'][au['beats'] < 8.0]
@@ -77,7 +95,8 @@ gen = python_wav if a.python else rust_wav
 CASES = [('sain FC 72', 72, None), ('sain FC 90', 90, None), ('MMVD 0,3 (léger)', None, ('mmvd', 0.3)), ('MMVD 0,5 (modéré)', None, ('mmvd', 0.5))]
 results = {}
 tmp = tempfile.mkdtemp()
-for label, hr, dis in CASES:
+RUN = [c for i, c in enumerate(CASES) if not a.case or i in a.case]
+for label, hr, dis in RUN:
     rows = []
     for seed in range(a.seed0, a.seed0 + a.seeds):
         path = os.path.join(tmp, f'{len(results)}_{seed}.wav')
@@ -115,7 +134,7 @@ fmt = lambda v: f'{100 * v:.1f} %' if 0 <= v < 1 and not np.isnan(v) else f'{v:.
 def per_seed(R, f):
     return [f([r]) for r in R]
 equiv_lines = []
-for label, hr, dis in CASES:
+for label, hr, dis in RUN:
     R = results[label]
     crits = CRIT + ([SYST] if hr == 90 else []) + [DIAS]
     for name, f, test, target in crits:

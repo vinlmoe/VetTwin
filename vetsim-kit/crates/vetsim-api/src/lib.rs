@@ -2498,7 +2498,10 @@ mod tests {
         let id = p["patient_id"].as_str().unwrap().to_string();
         let st = j(&e.state(&id, "{}"));
         assert_eq!(st["outcome"]["state"], "stable");
-        let st = j(&e.state(&id, r#"{"conc": {"pimobendan": 3}}"#));
+        // surdosage massif (toxicité placeholder D, plateau au-delà de 3 mg/L) : 4 mg/L depuis le
+        // recalage du VG (08/12/2026) ; à 3 mg/L la pression de perfusion coronaire (PAD − PTDVG)
+        // reste à 40,1 mmHg, juste au-dessus du seuil de 40 (37,1 avant)
+        let st = j(&e.state(&id, r#"{"conc": {"pimobendan": 4}}"#));
         assert_eq!(st["outcome"]["state"], "decompensated");
         let ids: Vec<&str> = st["outcome"]["mechanisms"]
             .as_array()

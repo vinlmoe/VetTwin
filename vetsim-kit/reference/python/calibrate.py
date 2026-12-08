@@ -55,6 +55,11 @@ def _one(seed):
 def healthy_cohort(n=50):
     with Pool(2) as P:
         res = P.map(_one, range(n))
+    return healthy_rows(res)
+
+
+def healthy_rows(res):
+    """Agrège les sorties de `_one` (une par graine, dans l'ordre) en lignes du banc."""
     rows = []
     X = np.array([r[0] for r in res], float)
     for j, (mod, var, tg, tol, unit, src, _) in enumerate(T):
@@ -105,11 +110,19 @@ def _dis(args):
                 pao2=r['art']['pao2'], hr=r['p']['hr'], urea=r['chem']['urea'])
 
 
-def disease_checks(n=24):
-    jobs = [(d, s, 100 + i) for d, ss in [('MMVD', ['B1', 'B2', 'C', 'D']), ('CKD', ['IRIS1', 'IRIS2', 'IRIS3', 'IRIS4']),
+def disease_jobs(n=24):
+    return [(d, s, 100 + i) for d, ss in [('MMVD', ['B1', 'B2', 'C', 'D']), ('CKD', ['IRIS1', 'IRIS2', 'IRIS3', 'IRIS4']),
                                           ('Addison', ['discret', 'modere', 'crise'])] for s in ss for i in range(n)]
+
+
+def disease_checks(n=24):
+    jobs = disease_jobs(n)
     with Pool(2) as P:
         res = P.map(_dis, jobs)
+    return disease_group(jobs, res)
+
+
+def disease_group(jobs, res):
     out, deaths = {}, {}
     for (d, s, _), r in zip(jobs, res):
         out.setdefault((d, s), [])
@@ -120,11 +133,46 @@ def disease_checks(n=24):
     return out, deaths
 
 
+def _parts(argv):
+    """Découpage des longues générations (une passe complète dépasse 2 h sur 4 cœurs) :
+      python calibrate.py --part healthy A B    graines A..B-1 de la cohorte saine -> out/part_healthy_A_B.json
+      python calibrate.py --part disease A B    tâches A..B-1 de disease_jobs(24) -> out/part_disease_A_B.json
+      python calibrate.py --merge               fusionne out/part_*.json (+ PK) -> out/calibration.json
+    Même résultat que la passe complète : chaque graine est indépendante."""
+    import glob
+    if argv[0] == '--part':
+        kind, lo, hi = argv[1], int(argv[2]), int(argv[3])
+        if kind == 'healthy':
+            res = [_one(s) for s in range(lo, hi)]
+        else:
+            res = [_dis(j) for j in disease_jobs(24)[lo:hi]]
+        json.dump(dict(kind=kind, lo=lo, hi=hi, res=res), open(f'out/part_{kind}_{lo}_{hi}.json', 'w'), default=float)
+        return None
+    parts = [json.load(open(p)) for p in glob.glob('out/part_*.json')]
+    def gather(kind, n):
+        res = [None] * n
+        for p in parts:
+            if p['kind'] == kind:
+                res[p['lo']:p['hi']] = p['res']
+        assert all(r is not None for r in res), f'{kind} : parties manquantes'
+        return res
+    rows = healthy_rows([(r[0], r[1]) for r in gather('healthy', 50)])
+    jobs = disease_jobs(24)
+    dis, deaths = disease_group(jobs, gather('disease', len(jobs)))
+    return rows, pk_checks(), dis, deaths
+
+
 if __name__ == '__main__':
     os.makedirs('out', exist_ok=True)
-    rows = healthy_cohort(50)
-    pk = pk_checks()
-    dis, deaths = disease_checks(24)
+    if len(sys.argv) > 1:
+        got = _parts(sys.argv[1:])
+        if got is None:
+            sys.exit(0)
+        rows, pk, dis, deaths = got
+    else:
+        rows = healthy_cohort(50)
+        pk = pk_checks()
+        dis, deaths = disease_checks(24)
     json.dump(dict(healthy=rows, pk=pk, disease={f'{a}|{b}': v for (a, b), v in dis.items()}, deaths=deaths),
               open('out/calibration.json', 'w'), indent=1, default=float)
     for r in rows:

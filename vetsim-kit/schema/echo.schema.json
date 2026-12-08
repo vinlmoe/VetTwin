@@ -325,7 +325,7 @@
     "source",
     "evidence",
     "calibre_sur",
-    "mitral_annulus_ratio",
+    "mitral_annulus",
     "leaflet_ratio",
     "open_ref_fraction",
     "annulus_dilation_exponent",
@@ -347,9 +347,13 @@
     "calibre_sur": {
      "type": "string"
     },
-    "mitral_annulus_ratio": {
-     "type": "number",
-     "exclusiveMinimum": 0
+    "mitral_annulus": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2
     },
     "leaflet_ratio": {
      "type": "number",
@@ -442,6 +446,7 @@
     "area_floor_fraction",
     "pulmonic_to_aortic_ratio",
     "tricuspid_to_mitral_ratio",
+    "mitral_orifice_ratio",
     "jet_spread_rate",
     "jet_decay_b"
    ],
@@ -476,6 +481,10 @@
      "exclusiveMinimum": 0
     },
     "pulmonic_to_aortic_ratio": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "mitral_orifice_ratio": {
      "type": "number",
      "exclusiveMinimum": 0
     },

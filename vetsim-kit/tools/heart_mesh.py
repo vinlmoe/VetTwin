@@ -16,7 +16,7 @@ mitral, e3 de la base vers l'apex, e1 vers le VD) :
   compris), face externe de la cavité et de la paroi du VD ;
 - lumières de la base (distance signée, négative dans le sang) : OG, OD, aorte (avec la chambre de
   chasse du VG au-dessus du plan de la base), chambre de chasse du VD ;
-- anneaux mitral, tricuspide et aortique (centre, rayon, axe) ; volumes des oreillettes.
+- anneaux mitral, tricuspide, aortique et pulmonaire (centre, rayon, axe) ; volumes des oreillettes.
 Les anneaux atrio-ventriculaires sont ramenés dans le plan de la base (valves paramétriques).
 
 Usage (depuis vetsim-kit/) :
@@ -38,6 +38,7 @@ H = 0.75           # mm : voxel de travail
 NZ, NPHI = 41, 72
 SDF_H = 1.5        # mm : pas des champs de distance exportés
 SDF_Q = 0.25       # mm : quantification (int8)
+LUMEN_SMOOTH_MM = 1.5  # mm : écart-type du lissage des lumières de la base
 BODY_MM = 7.5      # mm : rayon de l'ouverture qui isole le corps des oreillettes (sans auricule ni veines)
 LV, RV, LA, RA, AO, PA, MV, TV, AV, PV = range(1, 11)  # étiquettes de la source
 
@@ -195,8 +196,19 @@ def main():
     bhi = np.ceil(hall.max(0)) + 8
     n = ((bhi - blo) / SDF_H).astype(int) + 1
     HX = np.stack(np.meshgrid(*(blo[i] + np.arange(n[i]) * SDF_H for i in range(3)), indexing='ij'), -1)
-    rg = sample(reg, HX)
-    masks = {'la': rg == 3, 'ra': rg == 4, 'ao': rg == 5, 'rvot': rg == 6}
+    # Distance signée calculée au voxel de travail puis lissée (gaussienne, LUMEN_SMOOTH_MM) avant
+    # rééchantillonnage : sans lissage, l'escalier des voxels et les pointes isolées de la
+    # segmentation, agrandis par la mise à l'échelle des oreillettes, donnaient des contours
+    # dentelés.
+    def smooth_sdf(k):
+        m = reg == k
+        m = ndi.binary_opening(m) | ndi.binary_erosion(m)  # retire les voxels isolés
+        sd = (ndi.distance_transform_edt(~m) - ndi.distance_transform_edt(m)) * H
+        sd = ndi.gaussian_filter(sd, LUMEN_SMOOTH_MM / H)
+        I = ((origin + HX @ E.T) - lo) / H - 0.5
+        return ndi.map_coordinates(sd, [I[..., 0], I[..., 1], I[..., 2]], order=1, mode='constant', cval=30.0)
+    sdfs = {nm: smooth_sdf(k) for nm, k in (('la', 3), ('ra', 4), ('ao', 5), ('rvot', 6))}
+    masks = {nm: sd < 0 for nm, sd in sdfs.items()}
     anyb = np.argwhere(masks['la'] | masks['ra'] | masks['ao'] | masks['rvot'])
     c0 = np.maximum(anyb.min(0) - 6, 0)
     c1 = np.minimum(anyb.max(0) + 7, n)
@@ -205,9 +217,7 @@ def main():
     for nm, m in masks.items():
         if m.sum() * SDF_H ** 3 < 500:
             continue  # dans ce cœur, le VD ne dépasse pas le plan de la base
-        m = ndi.binary_opening(m) | ndi.binary_erosion(m)  # retire les voxels isolés
-        mm = crop(m)
-        lum[nm] = b64((ndi.distance_transform_edt(~mm) - ndi.distance_transform_edt(mm)) * SDF_H)
+        lum[nm] = b64(crop(sdfs[nm]))
         v = float(m.sum() * SDF_H ** 3)
         cent[nm] = HX[m].mean(0).round(2).tolist()
         r_open = int(round(BODY_MM / SDF_H))
@@ -229,6 +239,13 @@ def main():
             nrm = -nrm  # vers le haut (aval pour l'aorte)
         rings[nm] = {'c': cq.round(2).tolist(), 'r': round(rad, 2), 'axis': nrm.round(4).tolist()}
         print(f'anneau {nm} : centre {cq.round(1)}, rayon {rad:.1f} mm, axe {nrm.round(2)}')
+    # anneau pulmonaire : axe orienté vers l'aval (à l'opposé du myocarde du VD). Le tronc pulmonaire
+    # de la source est tronqué à environ 1 cm de la valve : il est construit dans echo.js.
+    cq, rad, nrm = ring(PV)
+    if (cq - toh(pts(lab == RV)).mean(0)) @ nrm < 0:
+        nrm = -nrm
+    rings['pulmonic'] = {'c': cq.round(2).tolist(), 'r': round(rad, 2), 'axis': nrm.round(4).tolist()}
+    print(f'anneau pulmonic : centre {cq.round(1)}, rayon {rad:.1f} mm, axe {nrm.round(2)}')
 
     out = {
         'source': 'Rodero et al. 2021, cohorte de cœurs sains à quatre cavités (Zenodo 10.5281/zenodo.4590294, CC BY 4.0), cœur n° 18 (humain) ; prétraité par tools/heart_mesh.py',
