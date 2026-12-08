@@ -38,6 +38,7 @@ H = 0.75           # mm : voxel de travail
 NZ, NPHI = 41, 72
 SDF_H = 1.5        # mm : pas des champs de distance exportés
 SDF_Q = 0.25       # mm : quantification (int8)
+LUMEN_SMOOTH_MM = 1.5  # mm : écart-type du lissage des lumières de la base
 BODY_MM = 7.5      # mm : rayon de l'ouverture qui isole le corps des oreillettes (sans auricule ni veines)
 LV, RV, LA, RA, AO, PA, MV, TV, AV, PV = range(1, 11)  # étiquettes de la source
 
@@ -195,8 +196,19 @@ def main():
     bhi = np.ceil(hall.max(0)) + 8
     n = ((bhi - blo) / SDF_H).astype(int) + 1
     HX = np.stack(np.meshgrid(*(blo[i] + np.arange(n[i]) * SDF_H for i in range(3)), indexing='ij'), -1)
-    rg = sample(reg, HX)
-    masks = {'la': rg == 3, 'ra': rg == 4, 'ao': rg == 5, 'rvot': rg == 6}
+    # Distance signée calculée au voxel de travail puis lissée (gaussienne, LUMEN_SMOOTH_MM) avant
+    # rééchantillonnage : sans lissage, l'escalier des voxels et les pointes isolées de la
+    # segmentation, agrandis par la mise à l'échelle des oreillettes, donnaient des contours
+    # dentelés.
+    def smooth_sdf(k):
+        m = reg == k
+        m = ndi.binary_opening(m) | ndi.binary_erosion(m)  # retire les voxels isolés
+        sd = (ndi.distance_transform_edt(~m) - ndi.distance_transform_edt(m)) * H
+        sd = ndi.gaussian_filter(sd, LUMEN_SMOOTH_MM / H)
+        I = ((origin + HX @ E.T) - lo) / H - 0.5
+        return ndi.map_coordinates(sd, [I[..., 0], I[..., 1], I[..., 2]], order=1, mode='constant', cval=30.0)
+    sdfs = {nm: smooth_sdf(k) for nm, k in (('la', 3), ('ra', 4), ('ao', 5), ('rvot', 6))}
+    masks = {nm: sd < 0 for nm, sd in sdfs.items()}
     anyb = np.argwhere(masks['la'] | masks['ra'] | masks['ao'] | masks['rvot'])
     c0 = np.maximum(anyb.min(0) - 6, 0)
     c1 = np.minimum(anyb.max(0) + 7, n)
@@ -205,9 +217,7 @@ def main():
     for nm, m in masks.items():
         if m.sum() * SDF_H ** 3 < 500:
             continue  # dans ce cœur, le VD ne dépasse pas le plan de la base
-        m = ndi.binary_opening(m) | ndi.binary_erosion(m)  # retire les voxels isolés
-        mm = crop(m)
-        lum[nm] = b64((ndi.distance_transform_edt(~mm) - ndi.distance_transform_edt(mm)) * SDF_H)
+        lum[nm] = b64(crop(sdfs[nm]))
         v = float(m.sum() * SDF_H ** 3)
         cent[nm] = HX[m].mean(0).round(2).tolist()
         r_open = int(round(BODY_MM / SDF_H))

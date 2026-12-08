@@ -132,6 +132,8 @@ function polarAt(m, tab, ph, zn) {
   return r0 * (1 - f) + r1 * f;
 }
 // Distance signée (mm, négative dedans) d'une grille {q, o, h, n, qs} : enveloppe du maillage ou lobe ; trilinéaire, loin dehors hors grille.
+// minimum adouci (polynomial) : raccord arrondi de rayon ~k entre deux champs de distance
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
 function sdfAt(m, x, y, z) {
   const fx = (x - m.o[0]) / m.h, fy = (y - m.o[1]) / m.h, fz = (z - m.o[2]) / m.h;
   const n = m.n;
@@ -496,8 +498,21 @@ function pulmonaryGeometry(sc, G, open) {
   // peu au-dessus du niveau de la valve (un demi-diamètre le long de l'aorte), assez loin de son axe
   // pour que la branche droite passe derrière elle. Trajet : courbe de Bézier cubique, tangente à l'axe
   // de la valve au départ et au cercle autour de l'aorte à l'arrivée.
+  const wall = 0.6 * G.aoW;
+  // Le tracé est ensuite écarté des oreillettes et de l'aorte (paroi comprise) : un point dont la
+  // lumière pénètre une de ces cavités est poussé le long du gradient de leur distance.
+  const clear = (p, r) => {
+    for (let it = 0; it < 6; it++) {
+      const need = r + wall + 0.05, d = baseClear(G, p[0], p[1], p[2]);
+      if (d >= need) break;
+      const e = 0.05, g = [0, 1, 2].map((k) => { const a = p.slice(), b = p.slice(); a[k] += e; b[k] -= e; return baseClear(G, a[0], a[1], a[2]) - baseClear(G, b[0], b[1], b[2]); });
+      const gn = Math.hypot(...g) || 1;
+      p = add(p, mul(g, (need - d) / gn));
+    }
+    return p;
+  };
   const sB = dot(sub(P, G.A), G.ao) + 0.5 * sc.mpaD, Q = add(G.A, mul(G.ao, sB));
-  const bdir = perp(add(mul(left, 0.35), dors)), B = add(Q, mul(bdir, G.rao + G.aoW + rbr + 0.35));
+  const bdir = perp(add(mul(left, 0.35), dors)), B = clear(add(Q, mul(bdir, G.rao + G.aoW + rbr + 0.35)), rmpa);
   let tB = norm(cross(G.ao, bdir));
   if (dot(tB, sub(B, P)) < 0) tB = mul(tB, -1);
   const L0 = Math.hypot(...sub(B, P)), C1 = add(P, mul(ax, 0.45 * L0)), C2 = sub(B, mul(tB, 0.45 * L0));
@@ -507,7 +522,8 @@ function pulmonaryGeometry(sc, G, open) {
   const NB = 12;
   for (let i = 0; i <= NB; i++) {
     const u = i / NB, a = (1 - u) ** 3, b = 3 * u * (1 - u) ** 2, c = 3 * u * u * (1 - u), d = u ** 3;
-    push([0, 1, 2].map((k) => a * P[k] + b * C1[k] + c * C2[k] + d * B[k]), rpv + (rmpa - rpv) * Math.min(1, u / 0.2), 1);
+    const r = rpv + (rmpa - rpv) * Math.min(1, u / 0.2), q = [0, 1, 2].map((k) => a * P[k] + b * C1[k] + c * C2[k] + d * B[k]);
+    push(i >= 2 && i < NB ? clear(q, r) : q, r, 1); // départ (contre la valve) et bifurcation : fixes
   }
   const segs = [];
   for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1], rad[i], rad[i + 1], kind[i + 1]]);
@@ -516,14 +532,13 @@ function pulmonaryGeometry(sc, G, open) {
     let p = B;
     for (let i = 1; i <= NS; i++) {
       const u = i / NS, d = norm(add(mul(tB, 0.35 * (1 - u)), mul(dir, 0.65 + 0.35 * u)));
-      const q = add(p, mul(d, Lb / NS));
+      const q = clear(add(p, mul(d, Lb / NS)), rbr);
       segs.push([p, q, i === 1 ? rmpa : rbr, rbr, k]);
       p = q;
     }
   };
   branch(perp(mul(left, -1)), 2);                      // branche droite, derrière l'aorte
   branch(norm(add(mul(left, 0.75), mul(dors, 0.65))), 3); // branche gauche
-  const wall = 0.6 * G.aoW;
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const [a, b, ra, rb] of segs) for (let k = 0; k < 3; k++) {
     const r = Math.max(ra, rb) + wall + 0.5;
@@ -609,6 +624,15 @@ function meshIn(G, h1, h2, h3) {
 // Point du maillage (mm) correspondant au point (h1, h2, h3) pour la lumière `L` ; renvoie l'échelle
 // locale (cm par mm) et écrit le point dans LP.
 const LP = new Float64Array(3);
+// Distance (cm) à la face externe de la paroi des lumières de la base (OG, OD, aorte), sans le vestibule.
+function baseClear(G, h1, h2, h3) {
+  let best = 30;
+  for (let L = 0; L < 3; L++) {
+    const ks = lobePoint(G, L, h1, h2, h3);
+    best = Math.min(best, sdfAt(G.mesh.lobes[L], LP[0], LP[1], LP[2]) * ks - G.anchor[L].wall);
+  }
+  return best;
+}
 function lobePoint(G, L, h1, h2, h3) {
   const an = G.anchor[L], up = Math.min(1, Math.max(0, -h3 / 0.8));
   if (an.k3) {
@@ -639,11 +663,14 @@ function meshBase(G, h1, h2, h3, t, g) {
   for (let L = 0; L < 3; L++) {
     const an = G.anchor[L], ks = lobePoint(G, L, h1, h2, h3), x = LP[0], y = LP[1], z = LP[2];
     let d = sdfAt(m.lobes[L], x, y, z) * ks;
-    if (L < 2 && h3 <= 0 && -h3 < an.hv) {
-      // vestibule : tronc de cône qui raccorde l'anneau (plus large dans le modèle que dans le
-      // maillage) au corps de l'oreillette, sans vide au-dessus de la valve
-      const u = -h3 / an.hv, cx = an.cd[0] + (an.top[0] - an.cd[0]) * u, cy = an.cd[1] + (an.top[1] - an.cd[1]) * u;
-      d = Math.min(d, Math.hypot(h1 - cx, h2 - cy) - an.ring * (1 - 0.3 * u));
+    if (L < 2 && h3 <= 0 && -h3 < 1.4 * an.hv) {
+      // vestibule : dôme (demi-ellipsoïde de rayon l'anneau, de hauteur 1,4 hv) qui raccorde l'anneau,
+      // plus large dans le modèle que dans le maillage, au corps de l'oreillette, sans vide au-dessus
+      // de la valve. Un tronc de cône donnait des flancs droits (oreillette en tube ou en cloche).
+      const hc = 1.4 * an.hv, u = Math.min(1, -h3 / an.hv), cx = an.cd[0] + (an.top[0] - an.cd[0]) * u, cy = an.cd[1] + (an.top[1] - an.cd[1]) * u;
+      const q = Math.hypot(Math.hypot(h1 - cx, h2 - cy) / an.ring, h3 / hc);
+      // union adoucie (rayon de raccord 0,5 × anneau) : pas d'arête entre le dôme et le corps
+      d = smin(d, (q - 1) * Math.min(an.ring, hc), 0.5 * an.ring);
     }
     d -= an.wall;
     if (d < best) { best = d; lobe = L; wall = an.wall; mx = x; my = y; mz = z; }

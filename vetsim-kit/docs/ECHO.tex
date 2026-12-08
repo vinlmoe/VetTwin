@@ -531,6 +531,27 @@ le sain de \SI{30}{kg} ; dans l'HTP, pic de 113 pour 113 et vitesse moyenne le l
 dilatation. Le rapport $2^{-1/3}$, la longueur des branches et la position de la bifurcation sont des
 choix de construction (niveau de preuve D) ; la courbure du tronc reste celle d'un cœur humain mis à l'échelle.
 
+
+\paragraph{Oreillette gauche (08/12/2026).} L'OG paraissait difforme : contours dentelés, flancs droits, base aussi large
+que l'anneau mitral (silhouette en cloche ou en tube dans les coupes grand axe). Trois corrections :
+\begin{itemize}
+\item \emph{Lumières lissées.} Les distances signées de l'OG, de l'OD et de l'aorte sont calculées au voxel de travail
+(\SI{0,75}{mm}) puis lissées par une gaussienne d'écart-type \SI{1,5}{mm} avant rééchantillonnage
+(\texttt{tools/heart\_mesh.py}) ; l'escalier des voxels et les pointes de la segmentation, agrandis par la mise à
+l'échelle, disparaissent.
+\item \emph{Vestibule.} Le tronc de cône qui raccordait l'anneau au corps de l'oreillette devient un dôme
+(demi-ellipsoïde de rayon l'anneau), uni au corps par un minimum adouci (rayon de raccord : la moitié du rayon de
+l'anneau).
+\item \emph{Tronc et branches pulmonaires} écartés des oreillettes et de l'aorte : un point du tracé dont la lumière
+pénètre une de ces cavités est poussé le long du gradient de leur distance. Volume commun avant correction : jusqu'à
+\SI{7}{cm^3} entre la branche gauche et l'OG (MMVD stade C), \SI{6}{cm^3} entre la branche droite et l'OD ; après :
+nul pour les oreillettes, au plus \SI{0,8}{cm^3} avec l'aorte près de la valve, dont le départ reste fixe.
+\end{itemize}
+Reste une cause de forme qui tient au modèle : l'anneau mitral vaut $0{,}78\times$ LVIDd de référence (placeholder),
+soit \SI{3,4}{cm} chez le chien de \SI{30}{kg}, plus que le diamètre transverse de l'OG (\SI{3,0}{cm}) ; l'OG reste donc
+plus large à sa base qu'en son milieu. Ce rapport règle aussi la surface mitrale du Doppler (onde E) : il ne sera changé
+que sur une source canine (par exemple les intervalles allométriques de Wesselowski et al.\ 2015).
+
 \section{Suite}
 \begin{itemize}
 \item \textbf{Hypertension pulmonaire} : indice RPAD (branche droite dans sa coupe propre), encoche mésosystolique (ligne de transmission pulmonaire avec réflexion), probabilité d'HTP selon le
