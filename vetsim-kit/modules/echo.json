@@ -1,7 +1,7 @@
 {
  "schema_version": "1.0.0",
  "id": "echo",
- "version": "0.1.0",
+ "version": "0.2.0",
  "description": "Échocardiographie virtuelle (prototype E0–E1) : géométrie des cavités tirée des volumes simulés (VG, VD, OG, OD), épaississement pariétal par conservation du volume myocardique, oreillettes en observateurs (sans rétroaction sur l'hémodynamique), dimensions allométriques de référence, scène schématique et propriétés acoustiques pour le rendu. Usage pédagogique uniquement.",
  "lv": {
   "shape": "obus (cylindre de hauteur L/2 surmonté d'une demi-ellipsoïde de hauteur L/2) : V = 5π/24 · D² · L ; L = L_ref · (V/V_ref)^long_exponent",
@@ -69,13 +69,13 @@
   "calibre_sur": "non calé"
  },
  "valves": {
-  "mitral_annulus_ratio": 0.78,
+  "mitral_annulus": [0.901, 0.37],
   "leaflet_ratio": 0.42,
   "open_ref_fraction": 0.25,
   "leaflet_flow_exponent": 0.5,
   "leaflet_transit_ms": 45.0,
   "annulus_dilation_exponent": 1.0,
-  "source": "annulus_dilation_exponent : l'anneau mitral se dilate avec le VG dans la MMVD (dilatation annulaire) ; diamètre proportionnel au diamètre télédiastolique du VG rapporté à sa référence (exposant 1, placeholder). Diamètre de l'anneau mitral et longueur des feuillets rapportés au diamètre de référence du VG : placeholders. Ouverture des valves = min(1, débit antérograde / (open_ref_fraction × débit antérograde maximal)) : la valve suit le débit du modèle (fermeture partielle en diastasis, fermeture en systole). Écartement des feuillets mitraux et tricuspides (affichage ; les aires du Doppler gardent la loi ci-dessus) = (débit / débit maximal)^leaflet_flow_exponent, en moyenne glissante centrée de leaflet_transit_ms. Chez le chien : pleine excursion 44 ± 2 ms avant le pic du débit, excursion peu liée au débit (Laniado et al. 1975, Circulation 51:104-113, 17 chiens à thorax ouvert, résumé lu) ; point E 46 ± 7 ms après l'ouverture, toujours avant le pic du débit, variation de l'excursion 12 % pour 41 % sur le débit maximal (Yellin et al. 1981, Am J Physiol 241:H389-400, résumé lu) ; fermeture diastolique dès la fin de l'ouverture (Tsakiris et al. 1975, J Appl Physiol 39:359-366, marqueurs radio-opaques, 5 chiens, résumé lu) ; réouverture large à la contraction atriale (Meisner et al. 1985, Am J Physiol 249:H604-619, résumé lu). leaflet_transit_ms = 45 d'après ces deux mesures ; leaflet_flow_exponent = 0,5 : placeholder (compression de l'excursion par rapport au débit ; aucune mesure d'excursion en diastasis lue).",
+  "source": "annulus_dilation_exponent : l'anneau mitral se dilate avec le VG dans la MMVD (dilatation annulaire) ; diamètre proportionnel au diamètre télédiastolique du VG rapporté à sa référence (exposant 1, placeholder). mitral_annulus : diamètre télédiastolique de l'anneau mitral du chien sain, allométrie MVAd = a·BW^b (cm, kg) d'après Wesselowski S, Borgarelli M, Menciotti G, Abbott J 2015, J Vet Cardiol 17:97-106 (doi 10.1016/j.jvc.2015.01.003, texte intégral lu) : 22 chiens sains de 4 à 37,1 kg, coupe parasternale droite grand axe 4 cavités, distance charnière-charnière à la télédiastole ; exposant 0,37 et MVAd/BW^0,37 = 9,01 ± 0,52 mm (tableau 3) ; prédit 31,65 mm (27,88–35,42) à 30 kg (tableau 2). Remplace le placeholder 0,78 × diamètre de référence du VG (34,2 mm à 30 kg, 18,8 mm à 5 kg). Longueur des feuillets rapportée au diamètre de référence du VG : placeholder. Ouverture des valves = min(1, débit antérograde / (open_ref_fraction × débit antérograde maximal)) : la valve suit le débit du modèle (fermeture partielle en diastasis, fermeture en systole). Écartement des feuillets mitraux et tricuspides (affichage ; les aires du Doppler gardent la loi ci-dessus) = (débit / débit maximal)^leaflet_flow_exponent, en moyenne glissante centrée de leaflet_transit_ms. Chez le chien : pleine excursion 44 ± 2 ms avant le pic du débit, excursion peu liée au débit (Laniado et al. 1975, Circulation 51:104-113, 17 chiens à thorax ouvert, résumé lu) ; point E 46 ± 7 ms après l'ouverture, toujours avant le pic du débit, variation de l'excursion 12 % pour 41 % sur le débit maximal (Yellin et al. 1981, Am J Physiol 241:H389-400, résumé lu) ; fermeture diastolique dès la fin de l'ouverture (Tsakiris et al. 1975, J Appl Physiol 39:359-366, marqueurs radio-opaques, 5 chiens, résumé lu) ; réouverture large à la contraction atriale (Meisner et al. 1985, Am J Physiol 249:H604-619, résumé lu). leaflet_transit_ms = 45 d'après ces deux mesures ; leaflet_flow_exponent = 0,5 : placeholder (compression de l'excursion par rapport au débit ; aucune mesure d'excursion en diastasis lue).",
   "evidence": "D",
   "calibre_sur": "non calé"
  },
@@ -86,9 +86,10 @@
   "area_floor_fraction": 0.25,
   "pulmonic_to_aortic_ratio": 1.0,
   "tricuspid_to_mitral_ratio": 1.0,
+  "mitral_orifice_ratio": 0.78,
   "jet_spread_rate": 0.094,
   "jet_decay_b": 5.8,
-  "source": "Bernoulli simplifiée ΔP = 4v² (usage échocardiographique standard). Jet rond turbulent : taux d'expansion S ≈ 0,094 et constante de décroissance B ≈ 5,8 (Pope SB, Turbulent Flows, Cambridge University Press, 2000, chap. 5). Angle d'ouverture maximale des feuillets mitraux (68°) calé pour que l'onde E du chien sain de 20 kg tombe vers les médianes publiées (Bagardi et al. 2025, J Vet Med Sci 87:356-363, PMC11964857 : E 0,72 m/s, IR 0,43–1,05 ; Favier et al. 2025, Animals 15:1524, PMC12153602 : 0,82 ; Wiegel et al. 2022, BMC Vet Res 18:282 : 0,80) ; angle tricuspide, plancher de l'aire mitrale (25 % de l'aire ouverte, quand les feuillets se referment) et rapports des anneaux pulmonaire/aortique et tricuspide/mitral : placeholders.",
+  "source": "Bernoulli simplifiée ΔP = 4v² (usage échocardiographique standard). Jet rond turbulent : taux d'expansion S ≈ 0,094 et constante de décroissance B ≈ 5,8 (Pope SB, Turbulent Flows, Cambridge University Press, 2000, chap. 5). Angle d'ouverture maximale des feuillets mitraux (68°) calé pour que l'onde E du chien sain de 20 kg tombe vers les médianes publiées (Bagardi et al. 2025, J Vet Med Sci 87:356-363, PMC11964857 : E 0,72 m/s, IR 0,43–1,05 ; Favier et al. 2025, Animals 15:1524, PMC12153602 : 0,82 ; Wiegel et al. 2022, BMC Vet Res 18:282 : 0,80) ; mitral_orifice_ratio : diamètre d'anneau qui sert à l'orifice mitral du Doppler, rapporté au diamètre de référence du VG (0,78, ancien placeholder de l'anneau, conservé parce que mitral_open_deg a été calé avec lui ; l'anneau anatomique publié, valves.mitral_annulus, plus petit de 8 % à 30 kg et de 15 % à 5 kg, porterait l'onde E de 76 à 99 cm/s à 30 kg et de 71 à 117 cm/s à 5 kg avec le même angle) ; angle tricuspide, plancher de l'aire mitrale (25 % de l'aire ouverte, quand les feuillets se referment) et rapports des anneaux pulmonaire/aortique et tricuspide/mitral : placeholders.",
   "evidence": "C",
   "calibre_sur": "mitral_open_deg sur l'onde E du chien sain ; autres vitesses non calées, comparées aux références publiées (test echo_doppler_matches_published_values)"
  },

@@ -547,10 +547,27 @@ pénètre une de ces cavités est poussé le long du gradient de leur distance. 
 \SI{7}{cm^3} entre la branche gauche et l'OG (MMVD stade C), \SI{6}{cm^3} entre la branche droite et l'OD ; après :
 nul pour les oreillettes, au plus \SI{0,8}{cm^3} avec l'aorte près de la valve, dont le départ reste fixe.
 \end{itemize}
-Reste une cause de forme qui tient au modèle : l'anneau mitral vaut $0{,}78\times$ LVIDd de référence (placeholder),
-soit \SI{3,4}{cm} chez le chien de \SI{30}{kg}, plus que le diamètre transverse de l'OG (\SI{3,0}{cm}) ; l'OG reste donc
-plus large à sa base qu'en son milieu. Ce rapport règle aussi la surface mitrale du Doppler (onde E) : il ne sera changé
-que sur une source canine (par exemple les intervalles allométriques de Wesselowski et al.\ 2015).
+
+\paragraph{Oreillettes arrondies.} Sur les coupes de chien, les oreillettes paraissent rondes ; celle du maillage humain
+est aplatie. La distance au corps de chaque oreillette devient la moyenne pondérée de celle du maillage (poids 0,4) et de
+celle de l'ellipsoïde du modèle canin (poids 0,6, choix de rendu, niveau D) : même centre, diamètres égaux aux axes simulés,
+axes du repère de l'OG (corde de mesure OG/Ao, puis sa normale dans le plan perpendiculaire à l'aorte) pour l'OG, axes
+principaux de la lumière, associés aux axes simulés par ordre de longueur, pour l'OD. Le calage de la corde de l'OG sur la
+droite de mesure porte sur la forme mélangée. Les contrôles de chevauchement avec le tronc et les branches pulmonaires
+restent nuls.
+
+\paragraph{Anneau mitral publié.} Le diamètre télédiastolique de l'anneau mitral suit désormais Wesselowski et al.\ 2015
+(J Vet Cardiol 17:97--106, texte intégral lu) : $\mathrm{MVA_d} = 0{,}901\,\mathrm{BW}^{0{,}37}$ (cm, kg), soit
+$\mathrm{MVA_d}/\mathrm{BW}^{0{,}37} = 9{,}01 \pm 0{,}52$\,mm chez 22 chiens sains de 4 à \SI{37,1}{kg} (coupe parasternale
+droite grand axe 4 cavités, charnière à charnière). Il remplace le placeholder $0{,}78\times$ LVIDd de référence, trop grand
+de 8\,\% à \SI{30}{kg} (\SI{3,49}{cm} pour \SI{3,23}{cm}) et de 15\,\% à \SI{5}{kg} (\SI{1,92}{cm} pour \SI{1,66}{cm}).
+La dilatation de l'anneau avec le VG dans la MMVD est inchangée (placeholder).
+
+Le Doppler garde son propre diamètre d'orifice mitral (\texttt{doppler.mitral\_orifice\_ratio} $= 0{,}78\times$ LVIDd de
+référence, l'ancien placeholder) : l'angle d'ouverture des feuillets (\texttt{mitral\_open\_deg}) a été calé avec lui sur
+l'onde E. Appliquer l'anneau publié à l'orifice du Doppler, à angle égal, porterait l'onde E de 76 à \SI{99}{cm/s} à
+\SI{30}{kg} et de 71 à \SI{117}{cm/s} à \SI{5}{kg}, au-delà des médianes publiées. Les vitesses sont donc inchangées ; la loi
+d'aire de l'orifice du Doppler (angle, plancher, rapport tricuspide/mitral) reste à revoir.
 
 \section{Suite}
 \begin{itemize}

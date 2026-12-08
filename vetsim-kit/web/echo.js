@@ -120,7 +120,9 @@ function prepMesh(j) {
   let dr = 0;
   for (let q = 0; q < 100; q += 0.25) if (sdfAt(lobes[0], p0[0] + ur[0] * q, p0[1] + ur[1] * q, p0[2] + ur[2] * q) < 0) dr += 0.25;
   const laAxes = { u: [ur, ut, cross(ur, ut)], dr, sv };
-  return { nz, np, a, b, c, d, wn, laAxes, a0, w0, rw0, R0: a0 + w0, L: j.lv_length, zc: j.lv_cavity_length / j.lv_length,
+  // OD : axes principaux de la lumière (du plus court au plus long), pour l'ellipsoïde du modèle canin
+  const raAxes = principalAxes(lobes[1]);
+  return { nz, np, a, b, c, d, wn, laAxes, raAxes, a0, w0, rw0, R0: a0 + w0, L: j.lv_length, zc: j.lv_cavity_length / j.lv_length,
     lo: j.bounds.lo, hi: j.bounds.hi, centroid: j.bounds.centroid, lobes, rings: j.rings };
 }
 // Table polaire (zn ∈ [0, 1] de la base à l'apex, φ depuis e1 vers e2), interpolation bilinéaire.
@@ -132,6 +134,29 @@ function polarAt(m, tab, ph, zn) {
   return r0 * (1 - f) + r1 * f;
 }
 // Distance signée (mm, négative dedans) d'une grille {q, o, h, n, qs} : enveloppe du maillage ou lobe ; trilinéaire, loin dehors hors grille.
+// Axes principaux (vecteurs unitaires, du moins au plus étendu) des points intérieurs d'une grille de distance.
+function principalAxes(g) {
+  const n = g.n, C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], m = [0, 0, 0];
+  let w = 0;
+  const pts = [];
+  for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
+    if (g.q[(i * n[1] + j) * n[2] + k] >= 0) continue;
+    const p = [g.o[0] + i * g.h, g.o[1] + j * g.h, g.o[2] + k * g.h]; pts.push(p); w++;
+    for (let a = 0; a < 3; a++) m[a] += p[a];
+  }
+  for (let a = 0; a < 3; a++) m[a] /= w || 1;
+  for (const p of pts) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a][b] += (p[a] - m[a]) * (p[b] - m[b]);
+  // Jacobi (matrice symétrique 3×3)
+  const V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let sweep = 0; sweep < 30; sweep++) for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+    if (Math.abs(C[p][q]) < 1e-12) continue;
+    const th = 0.5 * Math.atan2(2 * C[p][q], C[q][q] - C[p][p]), c = Math.cos(th), sn = Math.sin(th);
+    for (let k = 0; k < 3; k++) { const a = C[k][p], b = C[k][q]; C[k][p] = c * a - sn * b; C[k][q] = sn * a + c * b; }
+    for (let k = 0; k < 3; k++) { const a = C[p][k], b = C[q][k]; C[p][k] = c * a - sn * b; C[q][k] = sn * a + c * b; }
+    for (let k = 0; k < 3; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = c * a - sn * b; V[k][q] = sn * a + c * b; }
+  }
+  return [0, 1, 2].sort((a, b) => C[a][a] - C[b][b]).map((a) => [V[0][a], V[1][a], V[2][a]]);
+}
 // minimum adouci (polynomial) : raccord arrondi de rayon ~k entre deux champs de distance
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
 function sdfAt(m, x, y, z) {
@@ -424,8 +449,9 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
     G.pv = [0, 1, 2].map((i) => G.A[i] + G.ao[i] * lax.sv * G.kAo * S);
     for (let it = 0; it < 6; it++) {
       const c = place(0), u = norm(sub(c, G.pv));
+      G.laE = { c, u: lax.u, s: [G.la[0] / 2, G.la[1] / 2, G.la[2] / 2] };
       let ch = 0;
-      for (let q = 0; q < 10; q += 0.02) { const ks = lobePoint(G, 0, G.pv[0] + u[0] * q, G.pv[1] + u[1] * q, G.pv[2] + u[2] * q); if (sdfAt(m.lobes[0], LP[0], LP[1], LP[2]) * ks < 0) ch += 0.02; }
+      for (let q = 0; q < 10; q += 0.02) if (lobeDist(G, 0, G.pv[0] + u[0] * q, G.pv[1] + u[1] * q, G.pv[2] + u[2] * q) < 0) ch += 0.02;
       if (ch < 0.1) break;
       const kr2 = Math.min(2.5, Math.max(0.5, an.k3[0] * G.la[0] / ch)), ko2 = Math.min(2.5, Math.max(0.4, Math.sqrt(G.kLa ** 3 / kr2)));
       an.k3 = [kr2, ko2, ko2];
@@ -441,6 +467,8 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
     G.kLa3 = an.k3; G.kLaMax = Math.max(...an.k3);
   }
   G.LAc = place(0); G.RAc = place(1);
+  G.laE = { c: G.LAc, u: m.laAxes.u, s: [G.la[0] / 2, G.la[1] / 2, G.la[2] / 2] };
+  { const ds = G.ra.slice().sort((a, b) => a - b); G.raE = { c: G.RAc, u: m.raAxes, s: ds.map((x) => x / 2) }; } // plus court ↔ plus court
   for (const [L, c, ring] of [[0, G.LAc, G.rm], [1, G.RAc, G.rt]]) {
     const an = G.anchor[L], hv = Math.min(Math.abs(c[2]), 0.9 * ring), f = hv / Math.max(1e-6, Math.abs(c[2]));
     an.ring = ring; an.hv = hv; an.top = [an.cd[0] + (c[0] - an.cd[0]) * f, an.cd[1] + (c[1] - an.cd[1]) * f];
@@ -624,13 +652,28 @@ function meshIn(G, h1, h2, h3) {
 // Point du maillage (mm) correspondant au point (h1, h2, h3) pour la lumière `L` ; renvoie l'échelle
 // locale (cm par mm) et écrit le point dans LP.
 const LP = new Float64Array(3);
+// Distance signée (cm) au corps d'une lumière de la base, sans paroi ni vestibule ; renseigne LP. L'OG du
+// maillage humain, aplatie et irrégulière, est rapprochée de l'ellipsoïde du modèle canin (même centre,
+// axes du repère de l'OG, diamètres = axes simulés) : moyenne pondérée des deux distances, poids LA_ROUND.
+// De même pour l'OD (axes principaux de sa lumière, associés aux axes simulés par ordre de longueur).
+// Sur les coupes de chien, les oreillettes paraissent rondes ; le poids est un choix de rendu (placeholder).
+const LA_ROUND = 0.6;
+function lobeDist(G, L, h1, h2, h3) {
+  const d = sdfAt(G.mesh.lobes[L], ...lobeLP(G, L, h1, h2, h3)) * lobeKs;
+  const E = L === 0 ? G.laE : L === 1 ? G.raE : null;
+  if (!E) return d;
+  const r0 = h1 - E.c[0], r1 = h2 - E.c[1], r2 = h3 - E.c[2];
+  let k0 = 0, k1 = 0;
+  for (let a = 0; a < 3; a++) { const x = r0 * E.u[a][0] + r1 * E.u[a][1] + r2 * E.u[a][2], sa = E.s[a]; k0 += (x / sa) ** 2; k1 += (x / (sa * sa)) ** 2; }
+  k0 = Math.sqrt(k0); k1 = Math.sqrt(k1) || 1e-9;
+  return (1 - LA_ROUND) * d + LA_ROUND * (k0 * (k0 - 1) / k1); // ellipsoïde : borne de distance (exacte en surface)
+}
+let lobeKs = 1;
+const lobeLP = (G, L, h1, h2, h3) => { lobeKs = lobePoint(G, L, h1, h2, h3); return [LP[0], LP[1], LP[2]]; };
 // Distance (cm) à la face externe de la paroi des lumières de la base (OG, OD, aorte), sans le vestibule.
 function baseClear(G, h1, h2, h3) {
   let best = 30;
-  for (let L = 0; L < 3; L++) {
-    const ks = lobePoint(G, L, h1, h2, h3);
-    best = Math.min(best, sdfAt(G.mesh.lobes[L], LP[0], LP[1], LP[2]) * ks - G.anchor[L].wall);
-  }
+  for (let L = 0; L < 3; L++) best = Math.min(best, lobeDist(G, L, h1, h2, h3) - G.anchor[L].wall);
   return best;
 }
 function lobePoint(G, L, h1, h2, h3) {
@@ -661,8 +704,9 @@ function meshBase(G, h1, h2, h3, t, g) {
   }
   let best = 30, lobe = -1, wall = 0, mx = 0, my = 0, mz = 0;
   for (let L = 0; L < 3; L++) {
-    const an = G.anchor[L], ks = lobePoint(G, L, h1, h2, h3), x = LP[0], y = LP[1], z = LP[2];
-    let d = sdfAt(m.lobes[L], x, y, z) * ks;
+    const an = G.anchor[L];
+    let d = lobeDist(G, L, h1, h2, h3);
+    const x = LP[0], y = LP[1], z = LP[2];
     if (L < 2 && h3 <= 0 && -h3 < 1.4 * an.hv) {
       // vestibule : dôme (demi-ellipsoïde de rayon l'anneau, de hauteur 1,4 hv) qui raccorde l'anneau,
       // plus large dans le modèle que dans le maillage, au corps de l'oreillette, sans vide au-dessus
