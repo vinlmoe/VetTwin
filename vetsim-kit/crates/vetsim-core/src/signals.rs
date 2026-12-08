@@ -754,6 +754,8 @@ pub mod streams {
     pub const VARIATION: u64 = 6;
     /// Bruit de mesure des trajectoires Monte-Carlo.
     pub const MEASUREMENT: u64 = 7;
+    /// Texture naturelle de l'auscultation (pcg_texture.rs), distincte du flux AUSCULTATION.
+    pub const AUSCULTATION_TEXTURE: u64 = 8;
 }
 
 /// Options des signaux d'un patient.

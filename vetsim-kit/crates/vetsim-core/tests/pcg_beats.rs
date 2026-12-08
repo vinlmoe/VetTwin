@@ -101,6 +101,7 @@ fn per_beat_synthesis_matches_python_replay() {
             duration_s: case["dur"].as_f64(),
             resp_hz: case["resp_hz"].as_f64(),
             site: None,
+            natural: false,
         };
         let r = synthesize_pcg_beats(&beats_of(case, la), la, &cfg, &o, &mut rep).unwrap();
         assert_eq!(rep.consumed(), noise.len(), "{label} : tirages consommés");

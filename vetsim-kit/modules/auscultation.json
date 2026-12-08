@@ -1,7 +1,7 @@
 {
  "schema_version": "1.0.0",
  "id": "auscultation",
- "version": "1.1.0",
+ "version": "1.2.0",
  "description": {
   "fr": "Synthèse des bruits du cœur du chien (B1, B2 dédoublé, B3, souffle, bruit de fond) à partir de l'hémodynamique simulée et des instants de battement du module autonome. Valeurs reprises de reference/python/signals_pcg_v5.py (référence normative). Calage sur la bibliothèque TiHo (Heartsound Library, Hanovre) : version 1.0.0 sur deux enregistrements ; version 1.1.0 (17/11/2026) recalée sur les mesures de docs/VERIFICATION_PCG.md (durée de B1, bruit de fond, souffle mitral par grade, site apex). Licence CC BY-NC-ND 4.0 : aucun enregistrement n'est copié ni embarqué, seuls les chiffres mesurés sont utilisés."
  },
@@ -115,6 +115,28 @@
   "source": "signals_pcg_v5.py : grade de Levine indicatif d'après le débit régurgitant maximal",
   "evidence": "D",
   "calibre_sur": "aucun : seuils heuristiques NON calibrés"
+ },
+ "texture": {
+  "sound_noise_frac": 0.3,
+  "sound_noise_band_hz": [25.0, 130.0],
+  "chirp": 0.3,
+  "f0_jitter_sd": 0.04,
+  "tau_jitter_sd": 0.10,
+  "breath_frac": 0.5,
+  "breath_band_hz": [50.0, 140.0],
+  "breath_exp_level": 0.35,
+  "breath_shape": 1.5,
+  "breath_gain_sd": 0.25,
+  "drift_sd": 0.30,
+  "drift_hz": 0.4,
+  "friction_rate_hz": 0.12,
+  "friction_amp": 2.5,
+  "friction_band_hz": [250.0, 900.0],
+  "friction_duration_s": [0.015, 0.06],
+  "fade_s": 0.03,
+  "source": "pcg_texture.rs : couche d'écoute facultative (API : option natural, vraie par défaut ; CLI : --natural). Bruits cardiaques : glissando descendant de fréquence moyenne conservée (A2 et P2 décrits comme des transitoires à fréquence instantanée décroissante : Xu, Durand et Pibarot, IEEE Trans Biomed Eng 2000) et part de bruit à bande limitée ; fond : puissance du fond de référence conservée, répartie entre un grondement de contact à niveau dérivant et un murmure respiratoire synchronisé sur la respiration du modèle ; frottements de poil brefs et rares ; fondu aux extrémités",
+  "evidence": "D",
+  "calibre_sur": "aucun enregistrement : réglages d'écoute. Contraintes vérifiées par tests (auscultation_texture) : niveau du fond par bande à ±3 dB de la synthèse de référence, centroïde spectral conservé à ±15 %, caractéristiques (grade, souffle, B3) inchangées"
  },
  "sites": {
   "base": {

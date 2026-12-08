@@ -25,6 +25,7 @@ pub mod ode;
 pub mod params;
 pub mod patient;
 pub mod pcg;
+pub mod pcg_texture;
 pub mod periph;
 pub mod pkpd;
 pub mod renal;

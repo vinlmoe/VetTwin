@@ -1083,7 +1083,9 @@ impl Engine {
             if !(1000.0..=48000.0).contains(&fs) {
                 return Err(ApiError::one("/fs", "fréquence entre 1000 et 48000 Hz"));
             }
-            let opts = PcgOptions { fs: Some(fs), duration_s: Some(dur), resp_hz: None, site };
+            // texture naturelle par défaut (écoute) ; "natural": false = synthèse de référence seule
+            let natural = opt_bool(&m, "natural", e.auscultation.as_ref().is_some_and(|c| c.texture.is_some()))?;
+            let opts = PcgOptions { fs: Some(fs), duration_s: Some(dur), resp_hz: None, site, natural };
             let r = patient_pcg(&ev, &cfg, &opts, seed)?;
             let wav = wav_pcm16(&r.samples, r.fs as u32);
             let f = r.features;
@@ -1093,6 +1095,7 @@ impl Engine {
                 "murmur_peak_flow": f.murmur_peak_flow, "beats": r.beats, "t_mc": r.t_mc, "t_ac": r.t_ac,
                 "duration_s": dur, "hr": ev.params.hr, "rr_per_min": ev.metabolic.art.rr,
                 "site": opts.site.clone().unwrap_or_else(|| "base".into()),
+                "natural": opts.natural,
                 "config_version": cfg.version,
             });
             if opt_bool(&m, "with_ecg", false)? {
@@ -2455,6 +2458,17 @@ mod tests {
         assert_eq!(j(&e.message(r#"{"op": "rien"}"#))["ok"], false);
         assert_eq!(j(&e.pcg(&id, r#"{"site": "lune"}"#))["ok"], false);
         assert_eq!(j(&e.pcg(&id, r#"{"hr": 500}"#))["ok"], false);
+        assert_eq!(j(&e.pcg(&id, r#"{"natural": "oui"}"#))["ok"], false);
+        // texture naturelle par défaut ; "natural": false = synthèse de référence, mêmes battements
+        let nat = j(&e.pcg(&id, r#"{"duration_s": 3}"#));
+        let refr = j(&e.pcg(&id, r#"{"duration_s": 3, "natural": false}"#));
+        assert_eq!(
+            (nat["natural"].as_bool(), refr["natural"].as_bool()),
+            (Some(true), Some(false))
+        );
+        assert_eq!(nat["beats"], refr["beats"]);
+        assert_eq!(nat["grade"], refr["grade"]);
+        assert_ne!(nat["wav_base64"], refr["wav_base64"]);
         let mut b: Json = serde_json::from_str(&bundle()).unwrap();
         b.as_object_mut().unwrap().remove("auscultation");
         e.load_modules(&b.to_string());

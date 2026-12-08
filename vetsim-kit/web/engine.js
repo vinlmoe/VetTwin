@@ -107,8 +107,8 @@ export class Controller {
     return { st, kase, changes, disease: inp.disease, drugIds: [...drugIds] };
   }
 
-  auscultate(inp, hr, site, durationS = 8) {
-    const o = { ...Controller.exposure(inp), site, seed: inp.seed, duration_s: durationS, with_ecg: true, with_pressures: true };
+  auscultate(inp, hr, site, durationS = 8, natural = true) {
+    const o = { ...Controller.exposure(inp), site, seed: inp.seed, duration_s: durationS, natural, with_ecg: true, with_pressures: true };
     if (hr) o.hr = hr;
     const r = this.withPatient(inp, ({ id }) => this.call('pcg', id, JSON.stringify(o)));
     const { samples, bytes } = decodeWav(r.wav_base64);

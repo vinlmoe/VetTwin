@@ -19,7 +19,7 @@ usage :
   vetsim-cli [--modules DIR] params --bw KG [--disease id:sévérité ...]
   vetsim-cli [--modules DIR] calibrate [--targets FICHIER] [--n-healthy 50] [--n-disease 24] [--seed0 100] [--n-hrv 20]
   vetsim-cli [--modules DIR] signals --bw KG [--disease id:sévérité ...] [--conc ...] [--seed 0] [--duration 8]
-  vetsim-cli [--modules DIR] pcg --bw KG [--disease ...] [--conc ...] [--hr /min] [--site base|apex] [--fs 4000] [--seed 0] [--duration 8]";
+  vetsim-cli [--modules DIR] pcg --bw KG [--disease ...] [--conc ...] [--hr /min] [--site base|apex] [--fs 4000] [--seed 0] [--duration 8] [--natural]";
 
 enum Failure {
     Usage(String),
@@ -62,6 +62,7 @@ struct Args {
     hr: Option<f64>,
     site: Option<String>,
     fs: Option<f64>,
+    natural: bool,
 }
 
 fn count(flag: &str, v: &str) -> Result<usize, Failure> {
@@ -155,6 +156,7 @@ fn parse_args(argv: &[String]) -> Result<Args, Failure> {
             "--hr" => a.hr = Some(num(flag, &value()?)?),
             "--fs" => a.fs = Some(num(flag, &value()?)?),
             "--site" => a.site = Some(value()?),
+            "--natural" => a.natural = true,
             "--seed" => {
                 let v = value()?;
                 a.seed = Some(v.trim().parse().map_err(|_| {
@@ -178,7 +180,7 @@ fn parse_args(argv: &[String]) -> Result<Args, Failure> {
         "calibrate" => &["targets", "n_healthy", "n_disease", "seed0", "n_hrv"],
         "signals" => &["bw", "disease", "conc", "D", "U", "seed", "duration"],
         "pcg" => &[
-            "bw", "disease", "conc", "D", "U", "seed", "duration", "hr", "site", "fs",
+            "bw", "disease", "conc", "D", "U", "seed", "duration", "hr", "site", "fs", "natural",
         ],
         "" => return Err(Failure::Usage("commande manquante".into())),
         other => return Err(Failure::Usage(format!("commande inconnue « {other} »"))),
@@ -201,6 +203,7 @@ fn parse_args(argv: &[String]) -> Result<Args, Failure> {
         ("hr", a.hr.is_some()),
         ("site", a.site.is_some()),
         ("fs", a.fs.is_some()),
+        ("natural", a.natural),
         ("bw", a.bw.is_some()),
         ("disease", !a.diseases.is_empty()),
     ];
@@ -435,6 +438,7 @@ fn pcg_json(dir: &Path, ev: &vetsim_core::Evaluation, a: &Args) -> Result<Json, 
         duration_s: a.duration,
         resp_hz: None,
         site: a.site.clone(),
+        natural: a.natural,
     };
     let r = patient_pcg(ev, &cfg, &opts, a.seed.unwrap_or(0))
         .map_err(|e| Failure::Engine(e.to_string()))?;
@@ -446,6 +450,7 @@ fn pcg_json(dir: &Path, ev: &vetsim_core::Evaluation, a: &Args) -> Result<Json, 
         "murmur_peak_flow": f.murmur_peak_flow, "beats": r.beats, "t_mc": r.t_mc, "t_ac": r.t_ac,
         "beat_t_mc": r.beat_t_mc, "beat_t_ac": r.beat_t_ac,
         "hr": ev.params.hr, "site": a.site.clone().unwrap_or_else(|| "base".into()),
+        "natural": a.natural,
     }))
 }
 
