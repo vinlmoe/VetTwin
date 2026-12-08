@@ -15,7 +15,7 @@ const S = {
   ctl: null, tab: 'patient', bg: new BackgroundEngine(),
   inputs: { bw: 20, disease: null, stage: null, seed: 1, plan: null, atH: null },
   res: null,
-  ausc: { hr: null, site: 'base', r: null, spec: null, window: 8, start: 0, cursor: null, playing: false, audio: null, src: null, loop: false, zoomOnly: false, played: false, gain: 1, gainNode: null },
+  ausc: { hr: null, site: 'base', r: null, spec: null, window: 8, start: 0, cursor: null, playing: false, audio: null, src: null, loop: false, zoomOnly: false, played: false, gain: 1, gainNode: null, natural: true },
   mc: { n: 1, dog: 1, individual: true, src: { natural: false, disease: false, drug: true, measurement: false }, progression: 0, running: false, progress: 0, res: null, sig: null, worker: null, error: null },
   treat: { regimens: [], days: 3, r: null, cursor: 0, shown: ['hr', 'map', 'k'], ref: null, open: null, pending: false, form: null },
   model: { selected: null },
@@ -474,7 +474,7 @@ function renderAuscultation(v) {
   if (isDead()) { v.innerHTML = deadView('bruit cardiaque : silence à l\'auscultation'); return; }
   if (!A.r) {
     try {
-      A.r = S.ctl.auscultate(S.inputs, A.hr, A.site); A.spec = computeSpectrogram(A.r.samples, A.r.fs); A.cursor = null; A.start = 0; A.window = Math.min(A.window, A.r.duration_s);
+      A.r = S.ctl.auscultate(S.inputs, A.hr, A.site, 8, A.natural); A.spec = computeSpectrogram(A.r.samples, A.r.fs); A.cursor = null; A.start = 0; A.window = Math.min(A.window, A.r.duration_s);
       // échelle des pressions fixée une fois (pas de Math.max(...) sur de grands tableaux à chaque image)
       let hi = 0; for (const a of [A.r.pressures.ao, A.r.pressures.lv]) for (const x of a) if (x > hi) hi = x;
       A.prMax = hi * 1.05;
@@ -485,7 +485,8 @@ function renderAuscultation(v) {
   const chip = (lab, on, act) => `<button class="${on ? 'on' : ''}" data-act="${act}">${lab}</button>`;
   v.innerHTML = `<div class="toolbar"><div class="row" style="gap:18px">
       <div class="group"><span class="lab">FC</span>${chip('Patient', A.hr === null, 'hr:')}${chip('Repos 72', A.hr === 72, 'hr:72')}${chip('90', A.hr === 90, 'hr:90')}</div>
-      <div class="group"><span class="lab">Site</span>${chip('Base', A.site === 'base', 'site:base')}${chip('Apex', A.site === 'apex', 'site:apex')}</div></div>
+      <div class="group"><span class="lab">Site</span>${chip('Base', A.site === 'base', 'site:base')}${chip('Apex', A.site === 'apex', 'site:apex')}</div>
+      <div class="group" title="Texture naturelle : timbre des bruits cardiaques, respiration, contact du stéthoscope. Synthèse seule : signal de référence calé, sans texture."><span class="lab">Son</span>${chip('Naturel', A.natural, 'nat:1')}${chip('Synthèse seule', !A.natural, 'nat:0')}</div></div>
     <div class="row" style="gap:18px"><button class="primary" id="play" title="Espace">${A.playing ? '■ Arrêter' : A.played ? '↻ Rejouer' : '▶ Écouter'}</button>
       <label class="inline"><input type="checkbox" id="loop" ${A.loop ? 'checked' : ''}> en boucle</label>
       <label class="inline"><input type="checkbox" id="zoomonly" ${A.zoomOnly ? 'checked' : ''}> fenêtre affichée seulement</label>
@@ -497,10 +498,10 @@ function renderAuscultation(v) {
     + card('Spectrogramme 0–500 Hz (dB)', canvas('a-spec', 110))
     + card('ECG, dérivation II (mêmes battements que le son)', canvas('a-ecg', 110))
     + card('Pressions (mmHg) : aorte, VG, OG', canvas('a-pr', 150) + legend([['Aorte', COLORS.ao], ['VG', COLORS.lv], ['OG', COLORS.la]]))
-    + '<div class="note">Son synthétisé (module auscultation, calé sur deux enregistrements) ; pressions : battement simulé posé à chaque battement, forme non recalculée battement par battement. Le préréglage 72/min est un réglage d\'usage. Usage pédagogique uniquement.</div>';
+    + `<div class="note">Son synthétisé (module auscultation, calé sur la bibliothèque TiHo)${r.natural ? ' avec texture naturelle : timbre des bruits cardiaques, murmure respiratoire synchronisé sur la respiration du modèle, dérive du contact et rares frottements de poil (réglage d\'écoute, niveaux du fond conservés)' : ', synthèse de référence seule'} ; pressions : battement simulé posé à chaque battement, forme non recalculée battement par battement. Le préréglage 72/min est un réglage d\'usage. Usage pédagogique uniquement.</div>`;
   for (const b of v.querySelectorAll('button[data-act]')) b.onclick = () => {
     const [k, val] = b.dataset.act.split(':');
-    if (k === 'hr') A.hr = val ? Number(val) : null; else A.site = val;
+    if (k === 'hr') A.hr = val ? Number(val) : null; else if (k === 'nat') A.natural = val === '1'; else A.site = val;
     stopAusc(false); A.r = null; A.played = false; render();
   };
   $('#win').oninput = (e) => { A.window = +e.target.value; A.start = Math.min(A.start, Math.max(0, dur - A.window)); drawAusc(); $('#wl').textContent = fmt(A.window, 1); $('#start').max = Math.max(0.001, dur - A.window); };

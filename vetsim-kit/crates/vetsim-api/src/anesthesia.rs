@@ -388,6 +388,7 @@ impl Engine {
                         duration_s: Some(dur),
                         resp_hz: None,
                         site,
+                        natural: opt_bool(o, "natural", cfg.texture.is_some())?,
                     };
                     let r = patient_pcg(&ev, cfg, &opts, seed)?;
                     let f = r.features;

@@ -142,6 +142,7 @@ fn replay_matches_python_reference() {
             duration_s: case["dur"].as_f64(),
             resp_hz: case["resp_hz"].as_f64(),
             site: None,
+            natural: false,
         };
         let r = synthesize_pcg(&inp, beats.as_deref(), &cfg, &opts, &mut rp).unwrap();
         if rp.consumed() != noise.len() {

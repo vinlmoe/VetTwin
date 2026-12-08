@@ -21,6 +21,7 @@ use crate::autonomic::{arange, interp};
 use crate::dsp::{butter_bandpass, interp_right, std};
 use crate::error::{Error, Issue, LoadError};
 use crate::math;
+use crate::pcg_texture::{Texture, TextureState};
 use crate::rng::NoiseSource;
 use crate::signals::{beat_events, sosfilt, Murmur, PcgInputs};
 use serde_json::Value as Json;
@@ -125,6 +126,8 @@ pub struct AuscultationConfig {
     pub grade_max: u8,
     // sites
     pub sites: Vec<Site>,
+    /// Texture naturelle (groupe facultatif `texture`) ; `None` si absent.
+    pub texture: Option<Texture>,
 }
 
 struct Reader<'a> {
@@ -323,6 +326,9 @@ impl AuscultationConfig {
                 "seuils croissants attendus",
             ));
         }
+        let texture = root
+            .get("texture")
+            .map(|g| Texture::from_json(g, &mut r.issues));
         let cfg = Self {
             version: root
                 .get("version")
@@ -386,6 +392,7 @@ impl AuscultationConfig {
             grade_min_flow: r.num("grade", "min_flow_ml_s"),
             grade_max: r.num("grade", "max").clamp(0.0, 6.0) as u8,
             sites,
+            texture,
         };
         let mut issues = r.issues;
         // Les filtres doivent être réalisables à la fréquence par défaut.
@@ -426,6 +433,10 @@ pub struct PcgOptions {
     pub resp_hz: Option<f64>,
     /// Site d'auscultation (`base` par défaut).
     pub site: Option<String>,
+    /// Texture naturelle (`pcg_texture.rs`) : glissando et part de bruit dans les bruits
+    /// cardiaques, fond respiratoire et dérive de contact, frottements, fondu. `false` : synthèse
+    /// de référence seule (contre-vérifications, critères d'acceptation).
+    pub natural: bool,
 }
 
 /// Caractéristiques auscultatoires.
@@ -736,6 +747,53 @@ pub fn synthesize_pcg_beats(
     opts: &PcgOptions,
     noise: &mut dyn NoiseSource,
 ) -> Result<PcgResult, Error> {
+    synth_beats(beats, la_mean, cfg, opts, noise, None)
+}
+
+/// Comme [`synthesize_pcg_beats`], avec la texture naturelle de `cfg.texture` dont les tirages
+/// viennent de `texture_noise` (la suite des tirages de `noise` est celle de la référence).
+pub fn synthesize_pcg_beats_natural(
+    beats: &[PcgBeat],
+    la_mean: f64,
+    cfg: &AuscultationConfig,
+    opts: &PcgOptions,
+    noise: &mut dyn NoiseSource,
+    texture_noise: &mut dyn NoiseSource,
+) -> Result<PcgResult, Error> {
+    let tex = cfg.texture.as_ref().ok_or_else(|| {
+        Error::InvalidInput("texture naturelle demandée mais groupe « texture » absent".into())
+    })?;
+    let fs = opts.fs.unwrap_or(cfg.fs);
+    let mut st = TextureState::new(tex, texture_noise, fs);
+    synth_beats(beats, la_mean, cfg, opts, noise, Some(&mut st))
+}
+
+/// Bruit cardiaque de référence (`s_sound`) ou texturé.
+#[allow(clippy::too_many_arguments)]
+fn sound(
+    n: usize,
+    fs: f64,
+    f0: f64,
+    tau: f64,
+    amp: f64,
+    cfg: &AuscultationConfig,
+    noise: &mut dyn NoiseSource,
+    tex: &mut Option<&mut TextureState>,
+) -> Vec<f64> {
+    match tex {
+        Some(t) => t.sound(n, f0, tau, amp, &cfg.components, cfg.attack_tau_s, noise),
+        None => s_sound(n, fs, f0, tau, amp, cfg, noise),
+    }
+}
+
+fn synth_beats(
+    beats: &[PcgBeat],
+    la_mean: f64,
+    cfg: &AuscultationConfig,
+    opts: &PcgOptions,
+    noise: &mut dyn NoiseSource,
+    mut tex: Option<&mut TextureState>,
+) -> Result<PcgResult, Error> {
     let fs = opts.fs.unwrap_or(cfg.fs);
     let dur = opts.duration_s.unwrap_or(cfg.duration_s);
     let resp_hz = opts.resp_hz.unwrap_or(cfg.resp_hz);
@@ -805,9 +863,18 @@ pub fn synthesize_pcg_beats(
         let g1 = resp * noise.lognormal(0.0, cfg.gain_sd);
         let g2 = resp * noise.lognormal(0.0, cfg.gain_sd);
         // B1 : composante mitrale puis composante tricuspidienne retardée
-        let m1 = s_sound(n1, fs, cfg.s1_f0, cfg.s1_tau, s1_amp * g1, cfg, noise);
+        let m1 = sound(
+            n1,
+            fs,
+            cfg.s1_f0,
+            cfg.s1_tau,
+            s1_amp * g1,
+            cfg,
+            noise,
+            &mut tex,
+        );
         put(&mut sig, b + t_mc, fs, &m1);
-        let t1 = s_sound(
+        let t1 = sound(
             n1,
             fs,
             cfg.s1_f0,
@@ -815,11 +882,12 @@ pub fn synthesize_pcg_beats(
             s1_amp * g1 * cfg.s1_second_amp,
             cfg,
             noise,
+            &mut tex,
         );
         put(&mut sig, b + t_mc + cfg.s1_split, fs, &t1);
         let insp = f64::max(0.0, math::sin(2.0 * PI * resp_hz * b));
         let split = cfg.s2_split_base + cfg.s2_split_insp * insp;
-        let a2 = s_sound(
+        let a2 = sound(
             n2,
             fs,
             cfg.s2_f0_aortic,
@@ -827,9 +895,10 @@ pub fn synthesize_pcg_beats(
             s2_amp * g2 * (1.0 - cfg.s2_aortic_insp_drop * insp),
             cfg,
             noise,
+            &mut tex,
         );
         put(&mut sig, b + t_ac, fs, &a2);
-        let p2 = s_sound(
+        let p2 = sound(
             n2,
             fs,
             cfg.s2_f0_pulmonic,
@@ -837,6 +906,7 @@ pub fn synthesize_pcg_beats(
             s2_amp * g2 * (cfg.s2_pulmonic_base + cfg.s2_pulmonic_insp * insp),
             cfg,
             noise,
+            &mut tex,
         );
         put(&mut sig, b + t_ac + split, fs, &p2);
         if s3_amp > 0.0 {
@@ -872,10 +942,27 @@ pub fn synthesize_pcg_beats(
     let mut bg = sosfilt(&sos_b, &white);
     let sd = std(&bg);
     bg.iter_mut().for_each(|x| *x /= sd);
-    for (k, s) in sig.iter_mut().enumerate() {
-        let sw = math::sin(2.0 * PI * resp_hz * k as f64 / fs + cfg.swell_phase);
-        let swell = cfg.swell_base + cfg.swell_amp * (sw * sw);
-        *s += cfg.bg_amp * bg[k] * swell;
+    match tex.as_mut() {
+        None => {
+            for (k, s) in sig.iter_mut().enumerate() {
+                let sw = math::sin(2.0 * PI * resp_hz * k as f64 / fs + cfg.swell_phase);
+                let swell = cfg.swell_base + cfg.swell_amp * (sw * sw);
+                *s += cfg.bg_amp * bg[k] * swell;
+            }
+        }
+        Some(t) => {
+            // niveau efficace du fond de référence : bg_amp × RMS(swell) sur un cycle
+            let m = 1000;
+            let ms = (0..m)
+                .map(|k| {
+                    let sw = math::sin(PI * k as f64 / m as f64);
+                    let v = cfg.swell_base + cfg.swell_amp * sw * sw;
+                    v * v
+                })
+                .sum::<f64>()
+                / m as f64;
+            t.background(&mut sig, &bg, cfg.bg_amp * ms.sqrt(), resp_hz);
+        }
     }
     let grade = if peak_reg > cfg.grade_min_flow {
         ((cfg
@@ -1006,11 +1093,17 @@ pub fn patient_pcg(
         resp_hz: opts.resp_hz.or(Some(ev.metabolic.art.rr / 60.0)),
         ..opts.clone()
     };
-    synthesize_pcg_beats(
-        &beats,
-        la_mean,
-        cfg,
-        &o,
-        &mut SimRng::for_stream(seed, streams::AUSCULTATION),
-    )
+    let mut noise = SimRng::for_stream(seed, streams::AUSCULTATION);
+    if o.natural {
+        synthesize_pcg_beats_natural(
+            &beats,
+            la_mean,
+            cfg,
+            &o,
+            &mut noise,
+            &mut SimRng::for_stream(seed, streams::AUSCULTATION_TEXTURE),
+        )
+    } else {
+        synthesize_pcg_beats(&beats, la_mean, cfg, &o, &mut noise)
+    }
 }

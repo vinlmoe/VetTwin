@@ -625,6 +625,149 @@
      }
     }
    }
+  },
+  "texture": {
+   "type": "object",
+   "description": "Texture naturelle facultative (pcg_texture.rs) ; absente : synthèse de référence seule.",
+   "required": [
+    "sound_noise_frac",
+    "sound_noise_band_hz",
+    "chirp",
+    "f0_jitter_sd",
+    "tau_jitter_sd",
+    "breath_frac",
+    "breath_band_hz",
+    "breath_exp_level",
+    "breath_shape",
+    "breath_gain_sd",
+    "drift_sd",
+    "drift_hz",
+    "friction_rate_hz",
+    "friction_amp",
+    "friction_band_hz",
+    "friction_duration_s",
+    "fade_s",
+    "source",
+    "evidence",
+    "calibre_sur"
+   ],
+   "properties": {
+    "sound_noise_frac": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "sound_noise_band_hz": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "chirp": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "f0_jitter_sd": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    "tau_jitter_sd": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    "breath_frac": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 0.95
+    },
+    "breath_band_hz": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "breath_exp_level": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "breath_shape": {
+     "type": "number",
+     "minimum": 0.25,
+     "maximum": 4
+    },
+    "breath_gain_sd": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "drift_sd": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "drift_hz": {
+     "type": "number",
+     "minimum": 0.01,
+     "maximum": 10
+    },
+    "friction_rate_hz": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 5
+    },
+    "friction_amp": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 20
+    },
+    "friction_band_hz": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "friction_duration_s": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "fade_s": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 0.5
+    },
+    "source": {
+     "type": "string"
+    },
+    "evidence": {
+     "enum": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ]
+    },
+    "calibre_sur": {
+     "type": "string"
+    }
+   }
   }
  }
 }
