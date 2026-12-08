@@ -46,10 +46,22 @@ fn main() {
         match evaluate(&pt.params) {
             Ok(ev) => out.push(serde_json::json!({"s": s, "eroa": ev.params.a_mr,
                 "rf": ev.hemo.summary.reg_fraction, "lap": ev.hemo.summary.la_mean,
-                "hr": ev.params.hr, "edv": ev.hemo.summary.edv})),
+                "hr": ev.params.hr, "edv": ev.hemo.summary.edv,
+                "pao2": ev.metabolic.art.pao2})),
             Err(e) => out.push(serde_json::json!({"s": s, "err": e.to_string()})),
         }
     }
+    // viabilité du petit chien (3 kg) au stade le plus sévère (balayage de `hemodynamics.rs`)
+    let mut small = Patient::healthy(&c.patient, 3.0).unwrap();
+    small
+        .add_disease(c.disease("mmvd").unwrap(), 1.0, &mut NoNoise)
+        .unwrap();
+    let small = match evaluate(&small.params) {
+        Ok(ev) => {
+            serde_json::json!({"lap": ev.hemo.summary.la_mean, "pao2": ev.metabolic.art.pao2})
+        }
+        Err(e) => serde_json::json!({"err": e.to_string()}),
+    };
     // Suzuki 2013 : furosémide 0,17 mg/kg/h × 6 h, IM expérimentale (s = 0,78) : POG −27 %
     let mut pt = Patient::healthy(&c.patient, 20.0).unwrap();
     pt.add_disease(c.disease("mmvd").unwrap(), 0.78, &mut NoNoise)
@@ -71,6 +83,6 @@ fn main() {
     })();
     println!(
         "{}",
-        serde_json::json!({"a1": a1, "p": pe, "k": k, "amax": amax, "furo": furo, "res": out})
+        serde_json::json!({"a1": a1, "p": pe, "k": k, "amax": amax, "furo": furo, "small_3kg_s1": small, "res": out})
     );
 }

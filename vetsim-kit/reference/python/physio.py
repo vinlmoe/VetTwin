@@ -435,7 +435,7 @@ def _evaluate_once(p, n_beats=22):
     pvco2 = g['pco2'] + dpco2
     phv, hco3v = stewart_ph(p, pvco2, lact)
     # --- rein
-    co_ref = 3.29 * (bw / 20.0) ** 0.75
+    co_ref = 2.86 * (bw / 20.0) ** 0.75
     perf = float(min(np.clip((h['map'] - 40.0) / 35.0, 0, 1), np.clip((h['co'] / co_ref - (p['renal_co_auto'] - 0.5)) / 0.5, 0, 1)))
     perf = max(perf, 0.25)        # plateau de l'azotémie prérénale (au-delà : IRA, non modélisée)
     # axe cardio-rénal (miroir de engine::metabolic_state) : congestion (PVC) et vasoconstriction rénale
@@ -505,7 +505,7 @@ def evaluate(p, n_beats=22):
     import periph
     p0 = periph.apply_temperature(dict(p))   # FC intrinsèque, VO2, P50 (identité à 38,6 °C)
     bw = p0['bw']
-    co_ref = 3.29 * (bw / 20.0) ** 0.75
+    co_ref = 2.86 * (bw / 20.0) ** 0.75
     f_vent = max(F_FLOOR, 1.0 - p0['k_weak_vent'] * max(0.0, p0['k_weak'] - p0['k']))
     fc, fr, fh = 1.0, 1.0, 0.0
     last = None
