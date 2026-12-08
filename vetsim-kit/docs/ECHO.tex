@@ -549,8 +549,8 @@ nul pour les oreillettes, au plus \SI{0,8}{cm^3} avec l'aorte près de la valve,
 \end{itemize}
 
 \paragraph{Oreillettes arrondies.} Sur les coupes de chien, les oreillettes paraissent rondes ; celle du maillage humain
-est aplatie. La distance au corps de chaque oreillette devient la moyenne pondérée de celle du maillage (poids 0,4) et de
-celle de l'ellipsoïde du modèle canin (poids 0,6, choix de rendu, niveau D) : même centre, diamètres égaux aux axes simulés,
+est aplatie. La distance au corps de chaque oreillette devient la moyenne pondérée de celle du maillage (poids 0,4, puis 0,1 pour l'OG, voir section suivante) et de
+celle de l'ellipsoïde du modèle canin (poids 0,6, puis 0,9 pour l'OG ; choix de rendu, niveau D) : même centre, diamètres égaux aux axes simulés,
 axes du repère de l'OG (corde de mesure OG/Ao, puis sa normale dans le plan perpendiculaire à l'aorte) pour l'OG, axes
 principaux de la lumière, associés aux axes simulés par ordre de longueur, pour l'OD. Le calage de la corde de l'OG sur la
 droite de mesure porte sur la forme mélangée. Les contrôles de chevauchement avec le tronc et les branches pulmonaires
@@ -568,6 +568,55 @@ référence, l'ancien placeholder) : l'angle d'ouverture des feuillets (\texttt{
 l'onde E. Appliquer l'anneau publié à l'orifice du Doppler, à angle égal, porterait l'onde E de 76 à \SI{99}{cm/s} à
 \SI{30}{kg} et de 71 à \SI{117}{cm/s} à \SI{5}{kg}, au-delà des médianes publiées. Les vitesses sont donc inchangées ; la loi
 d'aire de l'orifice du Doppler (angle, plancher, rapport tricuspide/mitral) reste à revoir.
+
+\section{Dimensions comparées aux références canines (08/12/2026)}
+Référence : Visser et al.\ 2019 (J Vet Intern Med 33:1909--1920, PMC6766555, texte intégral lu) : 122 chiens sains de
+2,6 à \SI{67,8}{kg}, coupe parasternale droite grand axe 4 cavités, intervalles de référence normalisés au poids
+(allométrie). Les mesures de l'article sont reproduites dans la coupe simulée (\texttt{tools/echo\_visser.mjs}) : ligne
+charnière--charnière de l'anneau mitral, grand axe perpendiculaire en son milieu, Simpson monoplan ; LAD à mi-hauteur de
+l'OG, parallèle à l'anneau, en télésystole ; LVID entre 25 et 45\,\% de la longueur du VG.
+
+\paragraph{Avant correction}, l'OG avait un volume normal (Simpson 0,90--0,92\,mL/kg) mais un LAD sous l'intervalle à
+tous les poids (1,11--1,14\,cm/kg$^{0,309}$ pour 1,19--1,56) : trop haute et trop étroite (aire/grand axe$^2$ = 0,68--0,71 ;
+0,83 sur la figure 1 de l'article, un chien). Corrections : centre de l'OG abaissé jusqu'à la demi-hauteur de
+l'ellipsoïde du modèle (l'OG repose sur l'anneau au lieu de flotter au-dessus d'un long vestibule) ; des deux axes
+simulés autres que la corde OG/Ao, le plus long mis parallèle au plan de la base ; poids de l'ellipsoïde porté à 0,9
+pour l'OG (0,6 pour l'OD). Le rapport OG/Ao reste calé (corde 3,53 pour \SI{3,45}{cm} à \SI{30}{kg}).
+
+\begin{center}\small
+\begin{tabular}{lccccccc}
+\toprule
+kg & LVIDd & LVIDs & LAD & LAV & LVVd & LVVs & FE \\
+ & cm/kg$^{0,316}$ & cm/kg$^{0,351}$ & cm/kg$^{0,309}$ & mL/kg & mL/kg & mL/kg & \% \\
+\midrule
+5 & 1,48 & 1,01 & 1,20 & 0,90 & 3,01 & 1,20 & 60 \\
+10 & 1,45 & 1,02 & 1,21 & 0,89 & 2,70 & 1,29 & 52 \\
+20 & 1,49 & 1,02 & 1,22 & 0,88 & 2,85 & 1,31 & 54 \\
+30 & 1,53 & 1,00 & 1,22 & 0,88 & 3,03 & 1,29 & 58 \\
+40 & 1,55 & 1,00 & 1,24 & 0,89 & 3,06 & 1,27 & 59 \\
+\midrule
+IR 95\,\% & 1,15--1,55 & 0,68--1,09 & 1,19--1,56 & 0,68--1,62 & 1,45--2,99 & 0,40--1,35 & 47--81 \\
+Moyenne & 1,36 & 0,89 & 1,38 & 1,09 & 2,26 & 0,87 & 61 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Écarts qui tiennent au moteur et non à la scène (non corrigés ici) :
+\begin{itemize}
+\item \emph{VG grand} : LVIDd en haut de l'intervalle (limite atteinte à \SI{40}{kg}) et LVVd au-dessus de la limite
+supérieure à 5, 30 et \SI{40}{kg}. La scène reproduit les dimensions du modèle (LVIDd du modèle \SI{4,40}{cm} à
+\SI{30}{kg} ; volume télédiastolique simulé 3,5\,mL/kg, le Simpson monoplan le sous-estime) ; le volume de référence du VG
+(\texttt{vref\_ml\_per\_kg}) est à revoir sur ces données.
+\item \emph{OG un peu petite} : LAD en bas de l'intervalle. Le volume maximal de l'OG du modèle (0,95\,mL/kg) a été calé
+entre Wesselowski et al.\ 2014 (0,88) et Visser et al.\ 2019 (1,09) ; en outre la coupe 4 cavités, définie par l'axe
+du VG et l'anneau mitral, passe à \SI{0,6}{cm} du centre de l'OG (section maximale \SI{0,5}{} à \SI{1}{cm} plus loin, aire
++9\,\%).
+\item \emph{Forme du VG} : aire/grand axe$^2$ = 0,43--0,44 en télédiastole, 0,52 sur la figure 1 de l'article (un seul
+chien) ; indice de sphéricité longueur/LVIDd 1,8 (normal au-dessus de 1,65). Référence trop mince pour corriger.
+\item \emph{Aorte} : le diamètre du modèle (Brown et al.\ 2003, $0{,}795\,\mathrm{BW}^{1/3}$, \SI{2,47}{cm} à \SI{30}{kg})
+est aussi celui de l'anneau aortique dans la scène ; l'anneau de Visser (AoD, d'après LAD/AoD = 2,24) vaut environ
+\SI{1,8}{cm} à \SI{30}{kg}. Rapport LAD/AoD simulé 1,3 pour 1,88--2,54 : la racine aortique de la scène est trop large à
+l'anneau.
+\end{itemize}
 
 \section{Suite}
 \begin{itemize}

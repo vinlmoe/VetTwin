@@ -437,10 +437,19 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
   const place = (L) => {
     const an = G.anchor[L], c = sub(m.lobes[L].cen, an.cm);
     if (!an.k3) return [0, 1, 2].map((i) => an.cd[i] + c[i] * an.k * S);
-    let o = an.cd.slice();
+    let o = add(an.cd, an.off || ZERO3);
     for (let a = 0; a < 3; a++) o = add(o, mul(an.u[a], dot(c, an.u[a]) * an.k3[a] * S));
     return o;
   };
+  // L'OG repose sur l'anneau : son centre est abaissé (vers la base) jusqu'à la demi-hauteur de
+  // l'ellipsoïde du modèle. Dans le maillage humain, mis à l'échelle, le corps flottait au-dessus d'un
+  // long vestibule : OG trop haute et trop étroite en coupe 4 cavités (LAD sous l'intervalle de
+  // référence de Visser et al. 2019, 1,11 à 1,14 cm/kg^0,309 pour 1,19 à 1,56).
+  {
+    const e = laEllipsoid(G, [0, 0, 0], m.laAxes.u), ext = Math.sqrt(e.s.reduce((t, sa, a) => t + (sa * e.u[a][2]) ** 2, 0));
+    const c0 = place(0);
+    G.anchor[0].off = [0, 0, Math.max(0, -ext - c0[2])];
+  }
   // Calage de la corde de l'OG sur la droite de mesure (centre de l'aorte au niveau des cusps → centre
   // de l'OG) : elle vaut le diamètre transverse du modèle ; quelques itérations, car la droite dépend
   // de la position relative de l'aorte et de l'OG.
@@ -449,7 +458,7 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
     G.pv = [0, 1, 2].map((i) => G.A[i] + G.ao[i] * lax.sv * G.kAo * S);
     for (let it = 0; it < 6; it++) {
       const c = place(0), u = norm(sub(c, G.pv));
-      G.laE = { c, u: lax.u, s: [G.la[0] / 2, G.la[1] / 2, G.la[2] / 2] };
+      G.laE = laEllipsoid(G, c, lax.u);
       let ch = 0;
       for (let q = 0; q < 10; q += 0.02) if (lobeDist(G, 0, G.pv[0] + u[0] * q, G.pv[1] + u[1] * q, G.pv[2] + u[2] * q) < 0) ch += 0.02;
       if (ch < 0.1) break;
@@ -467,7 +476,7 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
     G.kLa3 = an.k3; G.kLaMax = Math.max(...an.k3);
   }
   G.LAc = place(0); G.RAc = place(1);
-  G.laE = { c: G.LAc, u: m.laAxes.u, s: [G.la[0] / 2, G.la[1] / 2, G.la[2] / 2] };
+  G.laE = laEllipsoid(G, G.LAc, m.laAxes.u);
   { const ds = G.ra.slice().sort((a, b) => a - b); G.raE = { c: G.RAc, u: m.raAxes, s: ds.map((x) => x / 2) }; } // plus court ↔ plus court
   for (const [L, c, ring] of [[0, G.LAc, G.rm], [1, G.RAc, G.rt]]) {
     const an = G.anchor[L], hv = Math.min(Math.abs(c[2]), 0.9 * ring), f = hv / Math.max(1e-6, Math.abs(c[2]));
@@ -654,10 +663,16 @@ function meshIn(G, h1, h2, h3) {
 const LP = new Float64Array(3);
 // Distance signée (cm) au corps d'une lumière de la base, sans paroi ni vestibule ; renseigne LP. L'OG du
 // maillage humain, aplatie et irrégulière, est rapprochée de l'ellipsoïde du modèle canin (même centre,
-// axes du repère de l'OG, diamètres = axes simulés) : moyenne pondérée des deux distances, poids LA_ROUND.
+// axes du repère de l'OG, diamètres = axes simulés) : moyenne pondérée des deux distances, poids LA_ROUND
+// (0,9 : mesures de l'OG en coupe 4 cavités dans les intervalles de Visser et al. 2019, voir docs/ECHO.tex).
 // De même pour l'OD (axes principaux de sa lumière, associés aux axes simulés par ordre de longueur).
 // Sur les coupes de chien, les oreillettes paraissent rondes ; le poids est un choix de rendu (placeholder).
-const LA_ROUND = 0.6;
+const LA_ROUND = 0.9, RA_ROUND = 0.6;
+// Ellipsoïde de l'OG : axe 0 (corde de mesure OG/Ao) = premier axe simulé ; des deux autres, le plus long
+// est mis le long de u[1] (parallèle au plan de la base), le plus court le long de u[2] (vers le toit).
+// En coupe 4 cavités, l'OG du chien est un peu plus large (parallèlement à l'anneau) que haute
+// (Visser et al. 2019, fig. 1 ; LAD dans l'intervalle de référence).
+const laEllipsoid = (G, c, u) => ({ c, u, s: [G.la[0] / 2, Math.max(G.la[1], G.la[2]) / 2, Math.min(G.la[1], G.la[2]) / 2] });
 function lobeDist(G, L, h1, h2, h3) {
   const d = sdfAt(G.mesh.lobes[L], ...lobeLP(G, L, h1, h2, h3)) * lobeKs;
   const E = L === 0 ? G.laE : L === 1 ? G.raE : null;
@@ -666,7 +681,8 @@ function lobeDist(G, L, h1, h2, h3) {
   let k0 = 0, k1 = 0;
   for (let a = 0; a < 3; a++) { const x = r0 * E.u[a][0] + r1 * E.u[a][1] + r2 * E.u[a][2], sa = E.s[a]; k0 += (x / sa) ** 2; k1 += (x / (sa * sa)) ** 2; }
   k0 = Math.sqrt(k0); k1 = Math.sqrt(k1) || 1e-9;
-  return (1 - LA_ROUND) * d + LA_ROUND * (k0 * (k0 - 1) / k1); // ellipsoïde : borne de distance (exacte en surface)
+  const w = L === 0 ? LA_ROUND : RA_ROUND;
+  return (1 - w) * d + w * (k0 * (k0 - 1) / k1); // ellipsoïde : borne de distance (exacte en surface)
 }
 let lobeKs = 1;
 const lobeLP = (G, L, h1, h2, h3) => { lobeKs = lobePoint(G, L, h1, h2, h3); return [LP[0], LP[1], LP[2]]; };
@@ -676,11 +692,12 @@ function baseClear(G, h1, h2, h3) {
   for (let L = 0; L < 3; L++) best = Math.min(best, lobeDist(G, L, h1, h2, h3) - G.anchor[L].wall);
   return best;
 }
+const ZERO3 = [0, 0, 0];
 function lobePoint(G, L, h1, h2, h3) {
   const an = G.anchor[L], up = Math.min(1, Math.max(0, -h3 / 0.8));
   if (an.k3) {
     // échelles propres à chaque direction (repère de l'OG), ramenées à 1 dans le plan de la base
-    const r0 = h1 - an.cd[0], r1 = h2 - an.cd[1], r2 = h3 - an.cd[2];
+    const o = an.off || ZERO3, r0 = h1 - an.cd[0] - o[0], r1 = h2 - an.cd[1] - o[1], r2 = h3 - an.cd[2] - o[2];
     let x = an.cm[0], y = an.cm[1], z = an.cm[2], ks = 1;
     for (let a = 0; a < 3; a++) {
       const u = an.u[a], ka = (1 + (an.k3[a] - 1) * up) * G.S, q = (r0 * u[0] + r1 * u[1] + r2 * u[2]) / ka;
