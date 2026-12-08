@@ -22,9 +22,11 @@
  },
  "aorta": {
   "ao": [0.795, 0.3333333333333333],
-  "source": "Brown DJ et al. 2003, J Vet Intern Med 17:653-662 (doi 10.1111/j.1939-1676.2003.tb02496.x) : aorte attendue Ao = 0,795·BW^(1/3) (cm), repris dans l'étude Golden retriever, J Vet Med Sci 2025 (PMC11964857). L'exposant de Cornell 2004 pour Ao n'a pas été lu. Diamètre constant au cours du cycle dans ce prototype.",
-  "evidence": "B",
-  "calibre_sur": "coefficient publié (source secondaire lue)"
+  "annulus_ratio": 0.7,
+  "ejection_ratio": 0.89,
+  "source": "Ao : Brown DJ et al. 2003, J Vet Intern Med 17:653-662 (doi 10.1111/j.1939-1676.2003.tb02496.x) : aorte attendue Ao = 0,795·BW^(1/3) (cm), mesurée en petit axe de la base, reprise par Bagardi et al. 2025 ; sert au rapport OG/Ao et à la corde de la racine dans le plan des cusps. L'exposant de Cornell 2004 pour Ao n'a pas été lu. annulus_ratio (anneau aortique, charnières des cusps en grand axe parasternal droit, rapporté à Ao) : 0,70. Anneau médian 17,4 mm (14,7–24,8) chez 211 Golden retrievers sains de 31 kg en médiane (Bagardi et al. 2025, J Vet Med Sci 87(4):356-363, PMC11964857, lu), Ao attendue 25,0 mm, soit 0,70 ; LAD/AoD de Visser et al. 2019 (2,24) avec LAD de la même étude : AoD ≈ 1,75 cm à 30 kg, soit 0,71. (L'indice wAo de 0,89 publié par Bagardi et al. n'est pas cohérent avec leurs propres médianes et n'est pas utilisé.) Anneau de la scène : charnières des cusps et entonnoir de la chambre de chasse ; la racine passe de l'anneau à Ao entre l'anneau et le plan des cusps. ejection_ratio (diamètre effectif de l'éjection aortique du Doppler, rapporté à Ao) : 0,89, calé pour que le pic aortique du chien sain simulé de 30 kg égale la médiane publiée chez les Golden retrievers de 31 kg (1,51 m/s, 0,66–2,20 ; Bagardi et al. 2025). Avec l'anneau anatomique (0,70) et le volume d'éjection du modèle (calé sur la thermodilution), un profil plat donnerait environ 2,45 m/s : les volumes d'éjection estimés par Doppler chez le chien sont inférieurs à ceux de la thermodilution, et l'anneau, mesuré bord interne en mésosystole, sous-estime l'aire d'éjection. Diamètres constants au cours du cycle dans ce prototype.",
+  "evidence": "C",
+  "calibre_sur": "Ao : coefficient publié (source secondaire lue) ; annulus_ratio : médianes publiées (Bagardi 2025, Visser 2019) ; ejection_ratio : calé sur le pic aortique médian de Bagardi 2025"
  },
  "pulmonary_artery": {
   "model": "observateur chronique : rapport tronc pulmonaire / aorte MPA/Ao = mpa_ao_ref + slope_per_mmhg · (PAPs − pasp_ref_mmhg), PAPs = pression systolique de l'artère pulmonaire du modèle (moyenne des battements de la fenêtre) ; diamètre MPA = MPA/Ao × Ao. Constant au cours du battement (pas de distensibilité cyclique).",

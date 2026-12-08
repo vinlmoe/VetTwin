@@ -76,6 +76,10 @@ pub struct EchoConfig {
     pub ivsd: Allometry,
     pub lvwd: Allometry,
     pub ao: Allometry,
+    /// Rapport anneau aortique / Ao (charnières des cusps, grand axe) : géométrie de la scène.
+    pub ao_annulus_ratio: f64,
+    /// Rapport diamètre d'éjection effectif / Ao : aire de l'éjection du Doppler aortique.
+    pub ao_ejection_ratio: f64,
     /// Tronc pulmonaire (bloc `pulmonary_artery`).
     pub pa: PulmonaryArteryConfig,
     pub lvidd_exp: f64,
@@ -218,6 +222,8 @@ impl EchoConfig {
             ivsd: r.allo(&["wall", "ivsd"]),
             lvwd: r.allo(&["wall", "lvwd"]),
             ao: r.allo(&["aorta", "ao"]),
+            ao_annulus_ratio: r.num(&["aorta", "annulus_ratio"], true),
+            ao_ejection_ratio: r.num(&["aorta", "ejection_ratio"], true),
             pa: PulmonaryArteryConfig {
                 mpa_ao_ref: r.num(&["pulmonary_artery", "mpa_ao_ref"], true),
                 pasp_ref_mmhg: r.num(&["pulmonary_artery", "pasp_ref_mmhg"], true),
@@ -455,7 +461,10 @@ pub struct EchoSeries {
 /// Dimensions constantes du patient (cm).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EchoStatic {
+    /// Ao (corde de la racine dans le plan des cusps, rapport OG/Ao).
     pub ao_d: f64,
+    /// Anneau aortique (charnières des cusps, grand axe) : géométrie de la scène.
+    pub ao_annulus_d: f64,
     pub mitral_annulus_d: f64,
     /// Diamètre de l'anneau qui sert à l'orifice mitral du Doppler (cm).
     pub mitral_orifice_d: f64,
@@ -526,6 +535,7 @@ pub fn echo_series(cfg: &EchoConfig, p: &Params, i: &EchoInputs) -> (EchoStatic,
     let rf = cfg.lv_reference(p.bw);
     let st = EchoStatic {
         ao_d: cfg.ao.at(p.bw),
+        ao_annulus_d: cfg.ao_annulus_ratio * cfg.ao.at(p.bw),
         mitral_annulus_d: cfg.mitral_annulus.at(p.bw),
         mitral_orifice_d: cfg.doppler.mitral_orifice_ratio * rf.d_ref,
         leaflet_l: cfg.leaflet_ratio * rf.d_ref,
@@ -739,8 +749,15 @@ pub fn doppler_series(
     p: &Pressures,
 ) -> (DopplerStatic, DopplerSeries) {
     let dc = &cfg.doppler;
-    let a_ao = PI * (st.ao_d / 2.0) * (st.ao_d / 2.0);
-    let a_pu = a_ao * dc.pulmonic_to_aortic_ratio * dc.pulmonic_to_aortic_ratio;
+    // éjection aortique : diamètre effectif (ejection_ratio · Ao, calé sur le pic publié) ;
+    // anneau pulmonaire rapporté à Ao (inchangé)
+    let d_ej = cfg.ao_ejection_ratio * st.ao_d;
+    let a_ao = PI * (d_ej / 2.0) * (d_ej / 2.0);
+    let a_pu = PI
+        * (st.ao_d / 2.0)
+        * (st.ao_d / 2.0)
+        * dc.pulmonic_to_aortic_ratio
+        * dc.pulmonic_to_aortic_ratio;
     let ra_m = st.mitral_orifice_d / 2.0;
     let ra_t = ra_m * dc.tricuspid_to_mitral_ratio;
     let mut d = DopplerSeries::default();

@@ -297,6 +297,8 @@ function frameGeometry(r, sc, t) {
     am: (sc.vopen ? at(sc.vopen.mi) : Math.pow(at(S.mi_open), 0.7)) * sc.geo.mitral_open_deg * D2R,
     // racine aortique
     A: [0.42 * d, 0.28 * d, -0.15], ao: norm([0.1, 0.25, -1]), rao: st.ao_d / 2, aoLen: 3.2 * st.ao_d,
+    // anneau aortique (charnières des cusps) : plus étroit que la racine au niveau des cusps (Ao)
+    rann: st.ao_annulus_d / 2,
     aa: (sc.vopen ? at(sc.vopen.ao) : Math.pow(at(S.ao_open), 0.7)) * 80 * D2R,
     // tricuspide (base du croissant du VD)
     Tc: [epiD / 2 + rvt / 2, 0], rt: Math.max(0.3, 0.55 * rvt + 0.3), at: (sc.vopen ? at(sc.vopen.tr) : Math.pow(at(S.tr_open), 0.7)) * sc.geo.tricuspid_open_deg * D2R,
@@ -416,7 +418,7 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
   G.A = [R.aortic.c[0] * kaB, R.aortic.c[1] * kaB, R.aortic.c[2] * S];
   { // les anneaux du modèle sont plus larges que ceux du maillage : la racine aortique s'écarte de
     // l'anneau mitral jusqu'à lui être accolée sans le recouvrir
-    const ux = G.A[0] - G.M[0], uy = G.A[1] - G.M[1], ul = Math.hypot(ux, uy) || 1, dA = Math.max(ul, 0.95 * (G.rm + G.rao));
+    const ux = G.A[0] - G.M[0], uy = G.A[1] - G.M[1], ul = Math.hypot(ux, uy) || 1, dA = Math.max(ul, 0.95 * (G.rm + G.rann));
     G.A[0] = G.M[0] + ux / ul * dA; G.A[1] = G.M[1] + uy / ul * dA;
   }
   G.ao = norm(R.aortic.axis);
@@ -651,7 +653,7 @@ function funnel(G, h1, h2, z, hz, ao) {
   if (Math.hypot(h1 - G.M[0], h2 - G.M[1]) < G.rm + sp) b |= 1;
   else if (ao) {
     const r1 = h1 - G.A[0], r2 = h2 - G.A[1], r3 = z - G.A[2], sa = r1 * G.ao[0] + r2 * G.ao[1] + r3 * G.ao[2];
-    if (Math.sqrt(Math.max(0, r1 * r1 + r2 * r2 + r3 * r3 - sa * sa)) < G.rao + sp) b |= 1;
+    if (Math.sqrt(Math.max(0, r1 * r1 + r2 * r2 + r3 * r3 - sa * sa)) < G.rann + sp) b |= 1;
   }
   if (Math.hypot(h1 - G.Tc[0], h2 - G.Tc[1]) < G.rt + sp) b |= 2;
   return b;
@@ -709,7 +711,19 @@ function lobePoint(G, L, h1, h2, h3) {
     LP[0] = x; LP[1] = y; LP[2] = z;
     return Math.cbrt(ks);
   }
-  const ks = (L === 2 ? an.k : 1 + (an.k - 1) * up) * G.S;
+  if (L === 2) {
+    // racine aortique : échelle axiale an.k ; échelle radiale réduite à l'anneau (anneau canin = 0,70 Ao,
+    // plus étroit, relativement, que celui du maillage humain), raccordée à an.k au plan des cusps
+    const r0 = h1 - an.cd[0], r1 = h2 - an.cd[1], r2 = h3 - an.cd[2], a = G.ao;
+    const sa = r0 * a[0] + r1 * a[1] + r2 * a[2], ka = an.k * G.S;
+    const fA = Math.min(1, G.rann / (G.mesh.rings.aortic.r * ka)), s1 = G.mesh.laAxes.sv * ka;
+    const u = Math.min(1, Math.max(0, sa / s1)), kr = ka * (fA + (1 - fA) * u * u * (3 - 2 * u));
+    LP[0] = an.cm[0] + a[0] * sa / ka + (r0 - a[0] * sa) / kr;
+    LP[1] = an.cm[1] + a[1] * sa / ka + (r1 - a[1] * sa) / kr;
+    LP[2] = an.cm[2] + a[2] * sa / ka + (r2 - a[2] * sa) / kr;
+    return kr;
+  }
+  const ks = (1 + (an.k - 1) * up) * G.S;
   LP[0] = an.cm[0] + (h1 - an.cd[0]) / ks; LP[1] = an.cm[1] + (h2 - an.cd[1]) / ks; LP[2] = an.cm[2] + (h3 - an.cd[2]) / ks;
   return ks;
 }
@@ -864,7 +878,7 @@ function heartTissue(G, h1, h2, h3, t, g) {
   const p1 = r1 - sa * G.ao[0], p2 = r2 - sa * G.ao[1], p3 = r3 - sa * G.ao[2];
   const rhoA = Math.sqrt(p1 * p1 + p2 * p2 + p3 * p3);
   if (sa > -0.6 && sa < G.aoLen && rhoA < G.rao + G.aoW) {
-    if (sa > -0.25 && sa < G.rao * 1.2 && leaflet(rhoA, sa, G.rao, G.rao * 1.02, G.aa, G.vth)) { matHeart(h1, h2, h3, 0); return T.VALVE; }
+    if (sa > -0.25 && sa < G.rann * 1.2 && leaflet(rhoA, sa, G.rann, G.rann * 1.02, G.aa, G.vth)) { matHeart(h1, h2, h3, 0); return T.VALVE; }
     // sur le cœur segmenté, la racine (lumière et paroi) est celle du maillage : seules les cusps sont paramétriques
     if (!G.mesh) {
       if (rhoA < G.rao) { matBlood(h1, h2, h3, t, RG.AO); return T.BLOOD; }
@@ -1378,7 +1392,7 @@ function flowAt(G, Dd, geo, h, region) {
   switch (region) {
     case RG.LV:
       addJet(h, tipM, up, Dd.v_mi, dE, geo);
-      addSink(h, G.A, G.ao, Dd.q_ao, G.rao, Dd.v_ao);
+      addSink(h, G.A, G.ao, Dd.q_ao, G.rann, Dd.v_ao);
       if (Dd.v_mr > 0) addSink(h, orM, down, -Dd.q_mi, dMR / 2, Dd.v_mr);
       if (Dd.v_ar > 0) addJet(h, G.A, negAo, Dd.v_ar, 0.3, geo);
       break;

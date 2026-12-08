@@ -129,7 +129,9 @@
     "source",
     "evidence",
     "calibre_sur",
-    "ao"
+    "ao",
+    "annulus_ratio",
+    "ejection_ratio"
    ],
    "properties": {
     "source": {
@@ -153,6 +155,16 @@
      },
      "minItems": 2,
      "maxItems": 2
+    },
+    "annulus_ratio": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1.5
+    },
+    "ejection_ratio": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1.5
     }
    }
   },
