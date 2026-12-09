@@ -168,7 +168,7 @@ impl State for Vec<f64> {
 
 /// Pas accepté, avec interpolation dense sur `[t_old, t]`.
 #[derive(Debug, Clone)]
-pub struct Step<S: State> {
+pub struct Step<'a, S: State> {
     /// Début du pas.
     pub t_old: f64,
     /// Fin du pas.
@@ -177,20 +177,38 @@ pub struct Step<S: State> {
     pub y_old: S,
     /// État en fin de pas.
     pub y: S,
-    /// Coefficients de l'interpolant : `q[m][i]` pour la puissance `m + 1` de `x`.
-    q: [S; 4],
+    /// Étages de Runge-Kutta du pas (dont la dérivée en fin de pas).
+    k: &'a [S; 7],
+    /// Coefficients de l'interpolant : `q[m][i]` pour la puissance `m + 1` de `x`. Calculés à la
+    /// première interpolation seulement : la plupart des pas ne sont jamais échantillonnés.
+    q: std::cell::OnceCell<[S; 4]>,
 }
 
-impl<S: State> Step<S> {
+impl<S: State> Step<'_, S> {
+    fn dense_coefficients(&self) -> [S; 4] {
+        let mut q: [S; 4] = std::array::from_fn(|_| self.y.zeros_like());
+        for (m, qm) in q.iter_mut().enumerate() {
+            for (i, v) in qm.as_mut_slice().iter_mut().enumerate() {
+                let mut acc = 0.0;
+                for (s, ks) in self.k.iter().enumerate() {
+                    acc += ks.as_slice()[i] * P[s][m];
+                }
+                *v = acc;
+            }
+        }
+        q
+    }
+
     /// État interpolé à `t` ∈ [t_old, t] (ordre 4).
     pub fn interpolate(&self, t: f64) -> S {
+        let q = self.q.get_or_init(|| self.dense_coefficients());
         let h = self.t - self.t_old;
         let x = (t - self.t_old) / h;
         let pw = [x, x * x, x * x * x, x * x * x * x];
         let mut out = self.y_old.clone();
         for (i, o) in out.as_mut_slice().iter_mut().enumerate() {
             let mut acc = 0.0;
-            for (qm, pm) in self.q.iter().zip(pw) {
+            for (qm, pm) in q.iter().zip(pw) {
                 acc += qm.as_slice()[i] * pm;
             }
             *o += h * acc;
@@ -215,7 +233,7 @@ pub fn solve<S: State>(
     y0: S,
     t_end: f64,
     opts: &Options,
-    mut on_step: impl FnMut(&Step<S>),
+    mut on_step: impl FnMut(&Step<'_, S>),
 ) -> Result<S, OdeError> {
     let (rtol, atol) = (opts.rtol, opts.atol);
     let n = y0.as_slice().len();
@@ -332,22 +350,13 @@ pub fn solve<S: State>(
                 if rejected {
                     factor = factor.min(1.0);
                 }
-                let mut q: [S; 4] = std::array::from_fn(|_| zero.clone());
-                for (m, qm) in q.iter_mut().enumerate() {
-                    for (i, v) in qm.as_mut_slice().iter_mut().enumerate() {
-                        let mut acc = 0.0;
-                        for (s, ks) in k.iter().enumerate() {
-                            acc += ks.as_slice()[i] * P[s][m];
-                        }
-                        *v = acc;
-                    }
-                }
                 let step = Step {
                     t_old: t,
                     t: t_new,
                     y_old: y,
                     y: y_new,
-                    q,
+                    k: &k,
+                    q: std::cell::OnceCell::new(),
                 };
                 on_step(&step);
                 t = t_new;

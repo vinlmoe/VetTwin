@@ -8,8 +8,10 @@
 //! Usage pédagogique uniquement : aucun résultat ne sert à décider d'un traitement réel.
 
 mod anesthesia;
+mod memo;
 pub use anesthesia::{parse_event, snapshot_json};
 
+use memo::evaluate;
 use serde_json::{json, Map, Value as Json};
 use std::collections::BTreeMap;
 use vetsim_core::blocks::{blocks_of, Block};
@@ -20,8 +22,8 @@ use vetsim_core::pkpd::{apply_drug_effects_sites, emax_effect, timecourse, Dose,
 use vetsim_core::rng::NoiseSource;
 use vetsim_core::signals::{make_pcg, patient_signals, streams, PcgInputs, SignalOptions, PCG_FS};
 use vetsim_core::{
-    evaluate, sample_trajectory, Catalog, DiseaseModule, DrugModule, Evaluation, LoadError, Params,
-    Patient, PatientModule, Scale, SimRng, VariationConfig,
+    sample_trajectory, Catalog, DiseaseModule, DrugModule, Evaluation, LoadError, Params, Patient,
+    PatientModule, Scale, SimRng, VariationConfig,
 };
 
 /// Version de l'API par messages.
@@ -936,10 +938,11 @@ impl Engine {
             let mut sev_all: Vec<Vec<Vec<f64>>> = vec![vec![Vec::with_capacity(n); nt]; mods.len()];
             let mut kept = Vec::with_capacity(n_keep);
             let mut deaths = Vec::with_capacity(n);
-            for r in 0..n {
+            // Trajectoire et états de chaque réalisation : calculs indépendants (flux d'aléa
+            // propres à la réalisation), répartis sur les cœurs hors wasm32 ; le bruit de
+            // mesure et les cumuls restent dans l'ordre des réalisations.
+            let runs = vetsim_core::par::par_map(n, |r| -> Result<_, ApiError> {
                 let mut rng = SimRng::for_stream(seed.wrapping_add(r as u64), streams::VARIATION);
-                let mut noise =
-                    SimRng::for_stream(seed.wrapping_add(r as u64), streams::MEASUREMENT);
                 let tr =
                     sample_trajectory(&s.patient, &mods, &c.drugs, &doses, &times, &cfg, &mut rng)?;
                 let mut states = Vec::with_capacity(nt);
@@ -956,6 +959,12 @@ impl Engine {
                     states.push(st);
                 }
                 apply_marker_kinetics(&mut states, &times, &tr.start)?;
+                Ok((tr, states))
+            });
+            for (r, run) in runs.into_iter().enumerate() {
+                let (tr, mut states) = run?;
+                let mut noise =
+                    SimRng::for_stream(seed.wrapping_add(r as u64), streams::MEASUREMENT);
                 let mut death_t = Json::Null;
                 for (i, st) in states.iter_mut().enumerate() {
                     if st["outcome"] == "dead" {

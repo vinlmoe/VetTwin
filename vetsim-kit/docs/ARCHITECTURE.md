@@ -33,3 +33,14 @@ Le Rust est normatif ; le Python est une implémentation secondaire de contre-v�
 
 ## Stabilité des interfaces
 Le contrat CLI (`docs/CLI_CONTRACT.md`) et l'API JSON de KMP (`docs/KMP.md`) sont versionnés (`api_version`). Toute rupture incrémente la version majeure.
+
+## Performance (09/12/2026)
+Le coût d'un patient est celui de son état stationnaire : baroréflexe, orifice mitral dynamique et couplages de décompensation relancent la boucle cardiovasculaire des dizaines de fois (48 simulations de 22 battements pour une MMVD sévère). Toute optimisation doit rendre **les mêmes bits** ; aucune ne touche à l'ordre des opérations flottantes.
+
+- **Second membre de l'ODE** (`hemo.rs`) : l'ouverture `tanh` de chaque valve est calculée une fois pour le débit antérograde et la fuite, l'échelle allométrique des orifices une fois par simulation, l'activation du VD est celle du VG quand leurs fenêtres de dépolarisation sont les mêmes. Battement par battement, la recherche du battement courant repart du rang précédent.
+- **Intégrateur** (`ode.rs`) : les coefficients de la sortie dense ne sont calculés que pour les pas réellement échantillonnés (les deux derniers battements).
+- **API** (`vetsim-api/src/memo.rs`) : `evaluate` est une fonction pure des paramètres ; les dernières évaluations sont gardées (clé : bits de tous les paramètres, 32 entrées, 16 Mo au plus). L'état, les signaux, le son, le cœur 3D et l'échographie d'un même patient ne coûtent plus qu'une évaluation.
+- **Cohortes** (`par.rs`) : banc de calibration et Monte-Carlo répartis sur les cœurs hors wasm32, résultats rendus dans l'ordre des graines.
+- **Tests** : les crates de calcul sont optimisées en profil dev (`Cargo.toml`), assertions de debug et contrôles de débordement conservés.
+
+Vérifier une optimisation : compiler l'ancienne et la nouvelle version, puis comparer leurs sorties octet par octet avec `python3 tests/cross_platform.py --ref <ancien vetsim-cli> --cmd <nouveau>` et avec l'exemple `api_dump` (`cargo run --release -p vetsim-api --example api_dump > sortie.txt`, puis `cmp`), qui rejoue une session d'API complète et affiche le temps de chaque opération.

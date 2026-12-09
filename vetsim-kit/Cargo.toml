@@ -24,3 +24,23 @@ float_cmp = "allow"
 
 [profile.release]
 debug = false
+
+# Tests (`cargo test`, profil dev) : la suite résout des milliers d'états stationnaires. Sans
+# optimisation du moteur et de `libm`, elle prend une heure en CI. Les crates de calcul sont donc
+# optimisées aussi en dev ; les assertions de debug et les contrôles de débordement restent
+# actifs, et l'arithmétique flottante est la même qu'en release (pas de contraction ni de
+# réordonnancement), donc les mêmes bits.
+[profile.dev.package.vetsim-core]
+opt-level = 3
+
+[profile.dev.package.vetsim-api]
+opt-level = 3
+
+[profile.dev.package.libm]
+opt-level = 3
+
+[profile.dev.package.rand_chacha]
+opt-level = 3
+
+[profile.dev.package.serde_json]
+opt-level = 3
