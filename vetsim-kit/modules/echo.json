@@ -106,7 +106,7 @@
    "long_axis_tilt_deg": 42.0,
    "long_axis_yaw_deg": 20.0,
    "septum_roll_deg": 28.0,
-   "lung_notch_y_frac": 0.12,
+   "lung_notch_y_frac": 0.12, "default_depth_per_extent": 1.2, "default_depth_note": "profondeur d'image par défaut = 1,2 × la plus grande distance, sur le cycle, de l'apex épicardique au toit de l'OG (bornée à 5–20 cm). Facteur choisi pour que le chien sain de 5 à 40 kg garde la profondeur de l'ancienne règle sur le poids (4,2·BW^1/3 cm : rapport 1,13–1,19) ; réglage d'opérateur, placeholder D. Le cœur dilaté (MMVD) reste ainsi entier dans la coupe apicale.",
    "layout_note": "center_frac, long_axis_yaw_deg et ventral_taper choisis par recherche sur grille (54 combinaisons) maximisant la part de cœur visible sans ombre pulmonaire ou costale dans les cinq coupes de référence (grand axe et apicale comptées double) ; disposition schématique, à remplacer par une anatomie segmentée",
    "lung_notch_note": "incisure droite : poumon absent sous y = lung_notch_y_frac·Y du côté droit ; incisure gauche plus petite (0,3·Y plus ventrale)"
   },

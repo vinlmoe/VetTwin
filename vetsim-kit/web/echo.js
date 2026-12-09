@@ -210,9 +210,11 @@ function buildScene(r) {
     geo: E.geometry, st, mesh, Smm, heartLen,
     // tronc pulmonaire : anneau du Doppler (continuité) et diamètre du tronc du modèle (AP/Ao, suit la PAPs)
     apu: E.doppler?.static?.a_pu || Math.PI * (st.ao_d / 2) ** 2, mpaD: st.mpa_d || 0.92 * st.ao_d,
-    // profondeur utile pour cadrer les repères d'une coupe : 92 % de la profondeur d'image par défaut
-    keyDepth: mesh ? 0.92 * Math.min(18, Math.max(5, 4.2 * k13)) : 9.5,
+    // profondeur d'image par défaut réglée sur le poids ; avec le maillage, remplacée plus bas par la
+    // taille du cœur. Profondeur utile pour cadrer les repères d'une coupe : 92 % de celle-ci.
+    defDepth: Math.round(Math.min(18, Math.max(5, 4.2 * k13)) * 2) / 2,
   };
+  sc.keyDepth = mesh ? 0.92 * sc.defDepth : 9.5;
   if (mesh) {
     // anneau tricuspide : il doit tenir dans la cavité du VD à tout instant, donc au plus petit volume
     const v = r.series.v_rv, imin = v.reduce((b, x, i) => (x < v[b] ? i : b), 0);
@@ -220,8 +222,35 @@ function buildScene(r) {
     sc.place = {};
     sc.place.rt = frameGeometry(r, sc, Math.min(imin, v.length - 2) / r.fs).rt;
     fitDynamic(r, sc);
+    // profondeur par défaut sur la taille du cœur, comme l'opérateur qui cadre le cœur entier : distance
+    // maximale sur le cycle de l'apex épicardique au toit de l'OG (la plus grande dimension du cœur
+    // gauche, coupe apicale), multipliée par un facteur réglé pour que le chien sain garde la profondeur
+    // de l'ancienne règle sur le poids (render.heart.default_depth_per_extent, placeholder D)
+    const kd = hz.default_depth_per_extent;
+    if (kd) {
+      sc.heartExtent = heartExtent(r, sc);
+      sc.defDepth = Math.round(Math.min(20, Math.max(5, kd * sc.heartExtent)) * 2) / 2;
+      sc.keyDepth = 0.92 * sc.defDepth;
+    }
   }
   return sc;
+}
+
+// Plus grande dimension du cœur gauche sur le cycle : de l'apex épicardique au toit de l'OG (même
+// repère que la coupe apicale), aux instants de volume maximal du VG, de l'OG et de l'OD.
+function heartExtent(r, sc) {
+  const S = r.echo.series, n = S.lv_d.length, arg = (a) => a.reduce((b, x, i) => (x > a[b] ? i : b), 0);
+  let D = 0;
+  for (const i of new Set([arg(S.lv_d), arg(S.la_v), arg(S.ra_v)])) {
+    const G = frameGeometry(r, sc, Math.min(i, n - 2) / r.fs), roof = laRoofOf(G);
+    D = Math.max(D, Math.hypot(roof[0], roof[1], roof[2] - G.epiL));
+  }
+  return D;
+}
+// toit de l'OG (à l'opposé de l'anneau mitral), en coordonnées du cœur
+function laRoofOf(G) {
+  const M = [G.M[0], G.M[1], 0];
+  return [G.LAc[0] + 0.9 * (G.LAc[0] - M[0]), G.LAc[1] + 0.9 * (G.LAc[1] - M[1]), 1.9 * G.LAc[2]];
 }
 // Mouvement des feuillets : écartement mitral et tricuspide calculé par le moteur (API `echo`,
 // séries mi_leaflet et tr_leaflet : grande ouverture à l'onde E en 45 ms, demi-fermeture en
@@ -1101,7 +1130,7 @@ function meshViews(sc, G, laMid, aoAxis, aoAtLa) {
   // l'OG, aussi perpendiculaire à l'aorte que possible
   const ud = norm(sub(G.LAc, G.pv)), nb = norm(sub(G.ao, mul(ud, dot(G.ao, ud)))), baseMid = mul(add(G.pv, G.LAc), 0.5);
   // toit de l'OG (à l'opposé de l'anneau) : l'oreillette doit tenir entière dans le secteur
-  const laRoof = fromHeart(sc, [G.LAc[0] + 0.9 * (G.LAc[0] - M[0]), G.LAc[1] + 0.9 * (G.LAc[1] - M[1]), 1.9 * G.LAc[2]]);
+  const laRoof = fromHeart(sc, laRoofOf(G));
   return [
     { id: 'rplax4', name: 'Parasternale droite grand axe 4 cavités', side: 'right', target: mid(M, [0, 0, 0], G.l * 0.45), normal: n4, beam: mul(inPlane(n4), -1), lat: mul(sc.e3, -1), lax: true,
       keys: [fromHeart(sc, [0, 0, G.epiL * 0.95]), laMid, fromHeart(sc, M), laRoof] },
@@ -1533,7 +1562,7 @@ export function mountEcho(v, r, E, ui) {
   if (E.onKey) window.removeEventListener('keydown', E.onKey);
   const sc = buildScene(r), dur = r.duration_s, tr = r.echo.truth;
   const set = E.set;
-  if (!set.depth) set.depth = Math.round(Math.min(18, Math.max(5, 4.2 * Math.cbrt(r.echo.bw))) * 2) / 2;
+  if (!set.depth) set.depth = sc.defDepth;
   if (!set.focus) set.focus = set.depth * 0.5;
   if (!set.freq) set.freq = set.harmonic ? (r.echo.bw < 10 ? 3.5 : r.echo.bw < 25 ? 1.7 : 1.5) : (r.echo.bw < 10 ? 7 : r.echo.bw < 25 ? 5 : 3.5);
   const G0 = frameGeometry(r, sc, 0);
