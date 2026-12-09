@@ -762,7 +762,7 @@ recalage du volume de l'OG (section suivante).
 \item \emph{Profondeur d'image} : réglée sur le poids. En MMVD sévère, le cœur dilaté (VG + OG environ
 \SI{11}{cm} à \SI{10}{kg}, pour \SI{8,3}{cm} de profondeur utile) ne tient plus en coupe apicale : la sonde
 recule au-delà de l'apex et la coupe montre surtout du tissu. Même effet sur la coupe du tronc pulmonaire. Piste :
-profondeur par défaut réglée sur la taille du cœur.
+profondeur par défaut réglée sur la taille du cœur. \emph{Corrigé le 09/12/2026, voir la section sur la profondeur d'image.}
 \item \emph{Hypertension pulmonaire} : le VD n'est pas dilaté (VTD 117,9 contre \SI{114,8}{mL} chez le sain à
 \SI{30}{kg}, sévérité 0,9) ni le septum aplati ; c'est le moteur (pas de remodelage du VD), pas la scène.
 \item \emph{Branches pulmonaires} : leur longueur suit le diamètre du tronc ($1{,}6\times$MPA) ; en HTP (MPA
@@ -809,6 +809,41 @@ prochain point à vérifier pour l'OG. En MMVD (\SI{20}{kg}), OG/Ao passe de 1,4
 changement de tolérance.
 \paragraph{Contacts.} \texttt{tools/echo\_contacts.mjs} (sain 5, 20, \SI{40}{kg} ; MMVD 0,9 à \SI{20}{kg}) : aucun contact
 OG--OD, OG--Ao ni OD--Ao ; seul reste le contact VD--Ao déjà décrit, 0,02 à \SI{0,18}{cm^2} en télésystole.
+
+\section{Profondeur d'image réglée sur la taille du cœur (09/12/2026)}
+\paragraph{Constat.} La profondeur par défaut suivait le poids ($4{,}2\,\mathrm{BW}^{1/3}$\,cm, bornée à 5--\SI{18}{cm}),
+et la pose de chaque coupe cadre ses repères dans 92\,\% de cette profondeur. En MMVD sévère, le cœur gauche dilaté
+dépasse cette profondeur : en coupe apicale la sonde reculait au-delà de l'apex et l'image ne montrait presque que
+du tissu (\SI{20}{kg}, sévérité 0,9).
+\paragraph{Changement.} Avec le maillage, la profondeur par défaut vaut $k\,D$ (bornée à 5--\SI{20}{cm}, arrondie au
+demi-centimètre), où $D$ est la plus grande distance, aux instants de volume maximal du VG, de l'OG et de l'OD, entre
+l'apex épicardique et le toit de l'OG (repère déjà utilisé par la coupe 4 cavités). $k = 1{,}2$
+(\texttt{render.heart.default\_depth\_per\_extent}) est un réglage d'opérateur, placeholder D, choisi pour que le
+chien sain garde la profondeur de l'ancienne règle : le rapport ancienne profondeur$/D$ vaut 1,13 à 1,19 de 5 à
+\SI{40}{kg}. L'utilisateur peut toujours changer la profondeur avec le curseur.
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Cas & $D$ (cm) & ancienne (cm) & nouvelle (cm)\\
+\midrule
+Sain \SI{5}{kg} & 6,21 & 7 & 7,5\\
+Sain \SI{20}{kg} & 9,76 & 11,5 & 11,5\\
+Sain \SI{40}{kg} & 12,25 & 14,5 & 14,5\\
+MMVD 0,6, \SI{20}{kg} & 10,39 & 11,5 & 12,5\\
+MMVD 0,9, \SI{10}{kg} & 9,58 & 9 & 11,5\\
+MMVD 0,9, \SI{20}{kg} & 11,96 & 11,5 & 14,5\\
+MMVD 0,9, \SI{30}{kg} & 13,66 & 13 & 16,5\\
+HTP 0,9, \SI{30}{kg} & 10,46 & 13 & 12,5\\
+\bottomrule
+\end{tabular}
+\end{center}
+\paragraph{Résultat.} En MMVD sévère (10 et \SI{20}{kg}), la coupe apicale montre de nouveau les cavités au lieu du
+seul tissu, et les coupes parasternales montrent le cœur entier avec une marge sous le péricarde. Chez le sain et
+en HTP, les images sont pratiquement inchangées ; les mesures de Visser du sain (\texttt{tools/echo\_visser.mjs}) sont
+identiques.
+\paragraph{Limites.} $D$ ne regarde que le cœur gauche : un VD ou un tronc pulmonaire dilatés n'augmentent pas la
+profondeur (le moteur ne dilate pas le VD en HTP, voir plus haut). La coupe du tronc pulmonaire en MMVD sévère à
+\SI{10}{kg} reste mal cadrée : c'est la pose, pas la profondeur.
 
 \section{Suite}
 \begin{itemize}
