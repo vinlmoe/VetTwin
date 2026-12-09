@@ -1198,7 +1198,7 @@ Prototype E0--E2 (23--24/11/2026) ; détail : \cmd{ECHO.pdf}. Le moteur Rust (\c
 \textbf{Géométrie tirée des volumes.}
 \begin{itemize}
 \item \textbf{VG} en obus (cylindre et demi-ellipsoïde) : $V = \tfrac{5\pi}{24}D^2L$, $L = L_\text{ref}(V/V_\text{ref})^{0{,}27}$ ($V_\text{ref}$ = 3,42~mL/kg, $L/D$ = 1,85 ; exposant calé sur une figure de Visser 2019, un chien) ; paroi à \emph{volume myocardique constant}, fixé par les épaisseurs télédiastoliques allométriques de Cornell 2004 (\evB{}) : l'épaississement systolique est calculé. L'apex reste quasi immobile et la base descend vers lui (85~\% du raccourcissement longitudinal).
-\item \textbf{OG et OD en observateurs} : le modèle confond l'OG et les veines pulmonaires ; la part de l'OG vaut $V_\text{OG} = s\,(v_0 + c\,P)$ ($s = \vp{bw}/20$), $v_0$ calé pour que l'OG maximale du sain vaille 0,95~mL/kg (Wesselowski 2014 : 0,88 ; Visser 2019 : médiane 1,09) et les axes pour OG/Ao = 1,35 (Rishniw \& Erb 2000 : médiane 1,31) ; OD symétrique (placeholders).
+\item \textbf{OG et OD en observateurs} : le modèle confond l'OG et les veines pulmonaires ; la part de l'OG vaut $V_\text{OG} = s\,(v_0 + c\,P)$ ($s = \vp{bw}/20$), $v_0$ calé pour que l'OG maximale du sain de 20~kg vaille 1,09~mL/kg (médiane de Visser 2019 ; Wesselowski 2014 : 0,88) et les axes pour OG/Ao = 1,35 avec l'ancien volume, 1,43 aujourd'hui (Rishniw \& Erb 2000 : médiane 1,31 ; Visser 2019 : 1,42) ; OD symétrique (placeholders).
 \item \textbf{VD} en croissant autour du VG ; \textbf{valves} dont l'ouverture suit le débit ; anneau mitral dilaté avec le VG (exposant 1, placeholder) ; aorte $0{,}795\,\vp{bw}^{1/3}$~cm (Brown 2003, \evB{}).
 \end{itemize}
 
@@ -1217,7 +1217,7 @@ Prototype E0--E2 (23--24/11/2026) ; détail : \cmd{ECHO.pdf}. Le moteur Rust (\c
 Grandeur & Modèle & Publié (accès)\\
 \midrule
 Sain : LVIDd ; FR ; LVIDdN & 3,83~cm ; 28,5~\% ; 1,59 & intervalle de prédiction de Cornell 2004 ; LVIDdN $< 1{,}7$\\
-Sain : OG/Ao ; OG max & 1,35 ; 18,9~mL (0,95~mL/kg) & Rishniw \& Erb 2000 : médiane 1,31 ; Visser 2019 : 0,68--1,62~mL/kg\\
+Sain : OG/Ao ; OG max & 1,43 ; 21,8~mL (1,09~mL/kg) & Rishniw \& Erb 2000 : médiane 1,31 ; Visser 2019 : OG/Ao 1,42 (1,00--1,68), 0,68--1,62~mL/kg\\
 Sain : E ; A ; E/A & 0,73 ; 0,49~m/s ; 1,49 & Bagardi 2025 : 0,72 ; 0,50 ; 1,43 (0,8--2,25)\\
 Sain : Vmax aortique ; ITV & 1,27~m/s ; 11,2~cm & 1,16 (PW, Favier 2025) à 1,39 (Wiegel 2022)\\
 Sain : Vmax pulmonaire & 1,24~m/s & 0,94 (0,59--1,41), Favier 2025\\

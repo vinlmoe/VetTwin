@@ -45,12 +45,12 @@
  },
  "la": {
   "model": "observateur : l'OG et les veines pulmonaires forment un seul compartiment du modèle, à la même pression passive P = (V_pv − v0_pv)/c_pv ; la part de l'OG est V_OG = s·v0 + s·c·P (s = BW/20). La contraction atriale du modèle multiplie la pression totale, la vidange atriale vient donc des débits mitraux simulés.",
-  "v0_ml_20kg": 2.1,
+  "v0_ml_20kg": 5.6,
   "c_ml_per_mmhg_20kg": 2.4,
   "axes": [0.93, 1.0, 1.15],
-  "source": "v0 calé pour que le volume maximal de l'OG du chien sain simulé (fin de systole ventriculaire) vaille 0,95 mL/kg, entre Wesselowski et al. 2014 (J Vet Intern Med 28:1527-1533, aire-longueur biplan, moyenne 0,88 mL/kg, n = 22) et Visser et al. 2019 (J Vet Intern Med, PMC6766555, Simpson monoplan, médiane 1,09 mL/kg, IR 95 % 0,68–1,62, n = 122). c (compliance propre de l'OG) : placeholder, aucun volume minimal publié lu. axes : proportions calées pour que OG/Ao en petit axe à la fermeture aortique vaille 1,35 chez le chien sain (Rishniw et Erb 2000, J Vet Intern Med 14:429-435 : médiane 1,31, maximum 1,59, n = 36, rapportés par Visser 2019).",
+  "source": "v0 calé pour que le volume maximal de l'OG du chien sain simulé de 20 kg (fin de systole ventriculaire) vaille 1,09 mL/kg, médiane de Visser et al. 2019 (J Vet Intern Med 33:1909-1920, PMC6766555, lu, Simpson monoplan en coupe 4 cavités, IR 95 % 0,68–1,62, n = 122) ; recalé le 09/12/2026 (auparavant 0,95 mL/kg, compromis avec Wesselowski et al. 2014, J Vet Intern Med 28:1527-1533, aire-longueur biplan, moyenne 0,88 mL/kg, n = 22) pour que le volume, le LAD (médiane 1,38·BW^0,309) et OG/Ao en petit axe (médiane 1,42) viennent de la même étude ; avec 0,95, une fois les cloisons de la scène rétablies, le LAD simulé (1,16–1,18) sortait sous la limite basse de l'intervalle (1,19). c (compliance propre de l'OG) : placeholder, aucun volume minimal publié lu. axes : proportions calées pour que OG/Ao en petit axe à la fermeture aortique vaille 1,35 chez le chien sain avec l'ancien volume, 1,42–1,45 depuis le recalage, dans les intervalles publiés (Rishniw et Erb 2000, J Vet Intern Med 14:429-435 : médiane 1,31, maximum 1,59, n = 36, rapportés par Visser 2019 ; Visser : médiane 1,42, IR 1,00–1,68).",
   "evidence": "C",
-  "calibre_sur": "OG max 0,95 mL/kg et OG/Ao 1,35 chez le chien sain simulé de 5, 20 et 40 kg (test echo_matches_published_healthy_targets)"
+  "calibre_sur": "OG max 1,09 mL/kg à 20 kg (Visser 2019) ; axes : OG/Ao 1,35 avec l'ancien volume (test echo_matches_published_healthy_targets)"
  },
  "ra": {
   "model": "observateur symétrique de l'OG sur le compartiment veineux systémique : P = (V_sv − v0_sv)/(c_sv·ven_cap) ; V_OD = s·v0 + s·c·P.",

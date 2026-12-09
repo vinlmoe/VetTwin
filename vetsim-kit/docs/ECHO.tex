@@ -68,7 +68,7 @@ longueur), d'épaisseur calculée par quadrature pour contenir $V_{VD}$.
 Grandeur & Source & Évidence\\\midrule
 IVSd, LVWd & Cornell et al.\ 2004, J Vet Intern Med 18:311--321 (confirmés sur sources secondaires en texte intégral) & B\\
 Ao & Brown et al.\ 2003, J Vet Intern Med 17:653--662 : $0{,}795\,BW^{1/3}$ & B\\
-$v_{0,OG}$ & OG max du chien sain \SI{0,95}{mL/kg} : entre Wesselowski et al.\ 2014 (\SI{0,88}{mL/kg}) et Visser et al.\ 2019 (médiane \SI{1,09}{mL/kg}) & C\\
+$v_{0,OG}$ & OG max du chien sain de \SI{20}{kg} \SI{1,09}{mL/kg} : médiane de Visser et al.\ 2019 (recalé le 09/12/2026, auparavant \SI{0,95}{mL/kg}) & C\\
 axes de l'OG & OG/Ao $=1{,}35$ chez le sain (Rishniw et Erb 2000 : médiane 1,31, max 1,59) & C\\
 $c_{OG}$, forme du VG, VD, valves, scène, acoustique & placeholders & D\\
 \bottomrule
@@ -404,7 +404,7 @@ volume, que tout le cœur reste à \SI{4}{mm} de la paroi thoracique.
 
 \paragraph{Comparaison avec l'image réelle} (Visser et al.\ 2019, fig.~1). La coupe 4 cavités montre désormais les quatre
 cavités, les deux septums, l'OG arrondie derrière l'anneau mitral et des feuillets en lames courbes. Écarts restants :
-l'OG simulée (0,95~mL/kg au maximum) est plus petite que celle du chien de la figure ; pas de tronc pulmonaire ni de veines
+l'OG simulée (0,95~mL/kg au maximum à cette date) est plus petite que celle du chien de la figure ; pas de tronc pulmonaire ni de veines
 (tronqués dans la source) ; forme humaine (cœur plus allongé, VD plus large que chez le chien).
 
 \paragraph{Mouvement (01/12/2026).} Mesuré sur un battement du chien sain de \SI{30}{kg} : variation des contours image par
@@ -609,7 +609,7 @@ supérieure à 5, 30 et \SI{40}{kg}. La scène reproduit les dimensions du modè
 \item \emph{OG un peu petite} : LAD en bas de l'intervalle. Le volume maximal de l'OG du modèle (0,95\,mL/kg) a été calé
 entre Wesselowski et al.\ 2014 (0,88) et Visser et al.\ 2019 (1,09) ; en outre la coupe 4 cavités, définie par l'axe
 du VG et l'anneau mitral, passe à \SI{0,6}{cm} du centre de l'OG (section maximale \SI{0,5}{} à \SI{1}{cm} plus loin, aire
-+9\,\%).
++9\,\%). \emph{Volume recalé sur Visser le 09/12/2026, voir plus bas.}
 \item \emph{Forme du VG} : aire/grand axe$^2$ = 0,43--0,44 en télédiastole, 0,52 sur la figure 1 de l'article (un seul
 chien) ; indice de sphéricité longueur/LVIDd 1,8 (normal au-dessus de 1,65). Référence trop mince pour corriger.
 \item \emph{Aorte} : le diamètre du modèle (Brown et al.\ 2003, $0{,}795\,\mathrm{BW}^{1/3}$, \SI{2,47}{cm} à \SI{30}{kg})
@@ -755,8 +755,8 @@ de 5\,\% ; elle n'a pas été retenue.
 base). Volumes de sang de l'OG $-1$ à $-2$\,\% (sain), de l'aorte $-2$ à $-4$\,\%. Mesures de Visser
 (\texttt{tools/echo\_visser.mjs}, 5 à \SI{40}{kg}) : LVID, LAV et volumes du VG inchangés ; LAD/BW$^{0,309}$
 1,16--1,18 au lieu de 1,19--1,23, un peu sous la limite basse de l'intervalle (1,19). L'OG atteignait la limite en
-débordant sur l'OD ; elle est petite dans la scène (LAV 0,82--0,87\,mL/kg, médiane de Visser 1,09). À revoir avec le
-volume maximal de l'OG (0,95\,mL/kg, calé entre Wesselowski 2014 et Visser 2019) et ses proportions.
+débordant sur l'OD ; elle est petite dans la scène (LAV 0,82--0,87\,mL/kg, médiane de Visser 1,09). Corrigé par le
+recalage du volume de l'OG (section suivante).
 \paragraph{Autres constats, non corrigés.}
 \begin{itemize}
 \item \emph{Profondeur d'image} : réglée sur le poids. En MMVD sévère, le cœur dilaté (VG + OG environ
@@ -769,6 +769,46 @@ profondeur par défaut réglée sur la taille du cœur.
 \SI{3,35}{cm} au lieu de \SI{2,26}{cm}), le sang de la région AP passe de 50 à \SI{133}{mL}.
 \item \emph{Cusps aortiques fermées} : en petit axe de la base, elles se coupent en anneau et non en étoile.
 \end{itemize}
+
+\section{Volume de l'OG recalé sur Visser 2019 (09/12/2026)}
+\paragraph{Constat.} Une fois les cloisons rétablies, le LAD de la scène sortait sous l'intervalle de Visser et al.\ 2019
+(LAD/BW$^{0,309}$ 1,16--1,18 pour 1,19--1,56). Le volume maximal de l'OG du modèle (\SI{0,95}{mL/kg}) était un
+compromis entre Wesselowski et al.\ 2014 (aire-longueur biplan, moyenne \SI{0,88}{mL/kg}, $n = 22$) et Visser et al.\
+2019 (Simpson monoplan, médiane \SI{1,09}{mL/kg}, $n = 122$). Les mesures de la scène (LAD, LAV, OG/Ao) sont comparées à
+Visser, qui mesure en coupe 4 cavités comme la scène ; le volume de référence doit venir de la même étude.
+\paragraph{Changement.} $v_{0,OG}$ passe de 2,1 à \SI{5,6}{mL} (à \SI{20}{kg}, mis à l'échelle par $s = \mathrm{BW}/20$),
+pour un volume maximal de \SI{1,09}{mL/kg} à \SI{20}{kg}. La compliance propre $c$ et les proportions (axes) sont
+inchangées. Aucun autre paramètre n'est touché.
+\paragraph{Résultat, chien sain.} Volume maximal 1,14, 1,10, 1,09, 1,08 et \SI{1,08}{mL/kg} à 5, 15, 20, 30 et
+\SI{40}{kg} ; OG/Ao en petit axe 1,45 à 1,42 (Visser : médiane 1,42, IR 1,00--1,68 ; Rishniw et Erb 2000 : médiane
+1,31, maximum 1,59). Les axes avaient été calés pour OG/Ao 1,35 avec l'ancien volume ; la nouvelle valeur reste dans
+les intervalles publiés et n'a pas été retouchée. Mesures de la scène (\texttt{tools/echo\_visser.mjs}) :
+\begin{center}
+\begin{tabular}{rcccc}
+\toprule
+BW (kg) & LAD/BW$^{0,309}$ & LAV (mL/kg) & LVIDd/BW$^{0,316}$ & FE (\%)\\
+\midrule
+5 & 1,22 & 1,00 & 1,49 & 62,3\\
+15 & 1,22 & 0,96 & 1,52 & 60,4\\
+20 & 1,21 & 0,95 & 1,49 & 54,2\\
+30 & 1,22 & 0,94 & 1,50 & 54,6\\
+40 & 1,24 & 0,97 & 1,54 & 59,1\\
+\midrule
+Visser 2019 & 1,38 (1,19--1,56) & 1,09 (0,68--1,62) & 1,36 (1,15--1,55) & \\
+\bottomrule
+\end{tabular}
+\end{center}
+LAD revient dans l'intervalle, dans son quart bas ; le LAV mesuré (Simpson monoplan sur la coupe) reste un peu sous le
+volume vrai, comme pour le VG.
+\paragraph{Effets secondaires.} Le décalage de $v_0$ ajoute le même volume en télésystole et en télédiastole
+ventriculaires : la fraction de vidange totale de l'OG $1 - V_{min}/V_{max}$ baisse (0,39 au lieu de 0,46 à
+\SI{20}{kg} ; 0,43 à 0,36 de 5 à \SI{40}{kg}). Elle n'a pas été confrontée à une référence publiée lue ; c'est le
+prochain point à vérifier pour l'OG. En MMVD (\SI{20}{kg}), OG/Ao passe de 1,44 à 1,51 (sévérité 0,3), 1,46 à 1,54
+(0,5), 1,55 à 1,62 (0,6) et 2,05 à 2,09 (0,9) : le seuil de remodelage OG/Ao $\geq 1{,}6$ (stade B2) est atteint vers
+0,6 au lieu de 0,65. Les tests de l'API (cibles saines, mécanique des maladies, fibrillation atriale) passent sans
+changement de tolérance.
+\paragraph{Contacts.} \texttt{tools/echo\_contacts.mjs} (sain 5, 20, \SI{40}{kg} ; MMVD 0,9 à \SI{20}{kg}) : aucun contact
+OG--OD, OG--Ao ni OD--Ao ; seul reste le contact VD--Ao déjà décrit, 0,02 à \SI{0,18}{cm^2} en télésystole.
 
 \section{Suite}
 \begin{itemize}
