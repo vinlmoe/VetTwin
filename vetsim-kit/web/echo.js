@@ -297,6 +297,8 @@ function frameGeometry(r, sc, t) {
     am: (sc.vopen ? at(sc.vopen.mi) : Math.pow(at(S.mi_open), 0.7)) * sc.geo.mitral_open_deg * D2R,
     // racine aortique
     A: [0.42 * d, 0.28 * d, -0.15], ao: norm([0.1, 0.25, -1]), rao: st.ao_d / 2, aoLen: 3.2 * st.ao_d,
+    // anneau aortique (charnières des cusps) : plus étroit que la racine au niveau des cusps (Ao)
+    rann: st.ao_annulus_d / 2,
     aa: (sc.vopen ? at(sc.vopen.ao) : Math.pow(at(S.ao_open), 0.7)) * 80 * D2R,
     // tricuspide (base du croissant du VD)
     Tc: [epiD / 2 + rvt / 2, 0], rt: Math.max(0.3, 0.55 * rvt + 0.3), at: (sc.vopen ? at(sc.vopen.tr) : Math.pow(at(S.tr_open), 0.7)) * sc.geo.tricuspid_open_deg * D2R,
@@ -335,8 +337,8 @@ function frameGeometry(r, sc, t) {
 // moteur à cet instant :
 // - VG : rayon endocardique équatorial moyen = d/2, paroi équatoriale moyenne = w (le motif
 //   d'épaisseur du maillage est conservé : septum, paroi libre, apex), longueurs l et epiL ;
-// - VD : cavité réelle (elle enveloppe le septum), dilatée radialement pour contenir le volume
-//   simulé du VD ; paroi libre = rv_wall ;
+// - VD : cavité réelle (elle enveloppe le septum), dilatée radialement pour contenir la part
+//   échographiquement visible du volume simulé du VD ; paroi libre = rv_wall ;
 // - OG, OD : lumières réelles, homothétie autour de leur anneau pour que le corps ait le volume simulé ;
 // - aorte : lumière réelle (sinus compris), mise au diamètre du modèle autour de l'anneau aortique.
 const RAD = new Float64Array(4); // rayons dynamiques (cm) : endocarde VG, épicarde VG, cavité VD, épicarde VD
@@ -372,8 +374,10 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
   G.tunV = 0.9 * fw; G.tunA = 0.6 * fw; // cm : hauteurs des entonnoirs valvulaires (placeholders)
   G.ka = (G.d / 2) / m.a0; G.kd = G.rvw / m.rw0;
   G.kaRef = (sc.st.lv_ref.d / 2) / m.a0; // échelle au volume de référence : la base s'en écarte peu
-  // VD : dilatation radiale de la cavité pour contenir le volume simulé (bissection sur `srv`,
-  // rapport à l'échelle du maillage ; l'excursion est réduite près de la base, comme pour le VG)
+  // VD : dilatation radiale de la cavité pour contenir la part du volume simulé que l'échographie
+  // montre comme cavité (rv_echo_visible_fraction, bloc `rv` de echo.json : trabéculation) ;
+  // bissection sur `srv`, rapport à l'échelle du maillage ; l'excursion est réduite près de la base,
+  // comme pour le VG
   {
     const dz = G.epiL / (m.nz - 1), dph = 2 * Math.PI / m.np, row = Math.round(0.02 * (m.nz - 1));
     const kaR = [], lv = [];
@@ -391,8 +395,9 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
       }
       return v;
     };
+    const vVis = sc.geo.rv_echo_visible_fraction * rvV;
     let lo = 0, hi = 4;
-    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (vol(mid) < rvV) lo = mid; else hi = mid; }
+    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (vol(mid) < vVis) lo = mid; else hi = mid; }
     G.srv = (lo + hi) / 2; G.krv = S * G.srv;
   }
   // anneaux : mitral et aortique solidaires de l'endocarde du VG, tricuspide dans la cavité du VD
@@ -413,7 +418,7 @@ function meshGeometry(sc, G, laV, raV, rvV, twistDeg) {
   G.A = [R.aortic.c[0] * kaB, R.aortic.c[1] * kaB, R.aortic.c[2] * S];
   { // les anneaux du modèle sont plus larges que ceux du maillage : la racine aortique s'écarte de
     // l'anneau mitral jusqu'à lui être accolée sans le recouvrir
-    const ux = G.A[0] - G.M[0], uy = G.A[1] - G.M[1], ul = Math.hypot(ux, uy) || 1, dA = Math.max(ul, 0.95 * (G.rm + G.rao));
+    const ux = G.A[0] - G.M[0], uy = G.A[1] - G.M[1], ul = Math.hypot(ux, uy) || 1, dA = Math.max(ul, 0.95 * (G.rm + G.rann));
     G.A[0] = G.M[0] + ux / ul * dA; G.A[1] = G.M[1] + uy / ul * dA;
   }
   G.ao = norm(R.aortic.axis);
@@ -648,7 +653,7 @@ function funnel(G, h1, h2, z, hz, ao) {
   if (Math.hypot(h1 - G.M[0], h2 - G.M[1]) < G.rm + sp) b |= 1;
   else if (ao) {
     const r1 = h1 - G.A[0], r2 = h2 - G.A[1], r3 = z - G.A[2], sa = r1 * G.ao[0] + r2 * G.ao[1] + r3 * G.ao[2];
-    if (Math.sqrt(Math.max(0, r1 * r1 + r2 * r2 + r3 * r3 - sa * sa)) < G.rao + sp) b |= 1;
+    if (Math.sqrt(Math.max(0, r1 * r1 + r2 * r2 + r3 * r3 - sa * sa)) < G.rann + sp) b |= 1;
   }
   if (Math.hypot(h1 - G.Tc[0], h2 - G.Tc[1]) < G.rt + sp) b |= 2;
   return b;
@@ -706,14 +711,31 @@ function lobePoint(G, L, h1, h2, h3) {
     LP[0] = x; LP[1] = y; LP[2] = z;
     return Math.cbrt(ks);
   }
-  const ks = (L === 2 ? an.k : 1 + (an.k - 1) * up) * G.S;
+  if (L === 2) {
+    // racine aortique : échelle axiale an.k ; échelle radiale réduite à l'anneau (anneau canin = 0,70 Ao,
+    // plus étroit, relativement, que celui du maillage humain), raccordée à an.k au plan des cusps
+    const r0 = h1 - an.cd[0], r1 = h2 - an.cd[1], r2 = h3 - an.cd[2], a = G.ao;
+    const sa = r0 * a[0] + r1 * a[1] + r2 * a[2], ka = an.k * G.S;
+    const fA = Math.min(1, G.rann / (G.mesh.rings.aortic.r * ka)), s1 = G.mesh.laAxes.sv * ka;
+    const u = Math.min(1, Math.max(0, sa / s1)), kr = ka * (fA + (1 - fA) * u * u * (3 - 2 * u));
+    LP[0] = an.cm[0] + a[0] * sa / ka + (r0 - a[0] * sa) / kr;
+    LP[1] = an.cm[1] + a[1] * sa / ka + (r1 - a[1] * sa) / kr;
+    LP[2] = an.cm[2] + a[2] * sa / ka + (r2 - a[2] * sa) / kr;
+    return kr;
+  }
+  const ks = (1 + (an.k - 1) * up) * G.S;
   LP[0] = an.cm[0] + (h1 - an.cd[0]) / ks; LP[1] = an.cm[1] + (h2 - an.cd[1]) / ks; LP[2] = an.cm[2] + (h3 - an.cd[2]) / ks;
   return ks;
 }
 // Base du cœur segmenté : lumières de l'OG, de l'OD et de l'aorte, entourées de leur paroi. Chaque
 // lumière suit son anneau (ancrage) ; les oreillettes s'agrandissent au-dessus de la base seulement.
+// Distances signées brutes (cm) aux lumières de la base au dernier appel de meshBase (OG, OD, aorte ;
+// 30 si non calculées) et lumière retenue (-1 : aucune) : servent aux cloisons avec le tronc pulmonaire.
+const LD = new Float64Array(3);
+let BASE_LOBE = -1;
 function meshBase(G, h1, h2, h3, t, g) {
   const m = G.mesh;
+  LD.fill(30); BASE_LOBE = -1;
   if (h3 >= 0) { // les ventricules l'emportent dans leur enveloppe
     if (h3 > G.epiL) return 0;
     radii(G, Math.atan2(h2, h1), znOf(G, h3));
@@ -733,6 +755,7 @@ function meshBase(G, h1, h2, h3, t, g) {
       // union adoucie (rayon de raccord 0,5 × anneau) : pas d'arête entre le dôme et le corps
       d = smin(d, (q - 1) * Math.min(an.ring, hc), 0.5 * an.ring);
     }
+    LD[L] = d;
     d -= an.wall;
     if (d < best) { best = d; lobe = L; wall = an.wall; mx = x; my = y; mz = z; }
   }
@@ -740,8 +763,13 @@ function meshBase(G, h1, h2, h3, t, g) {
   if (best >= 0) return 0;
   // sang sous la paroi ; plancher des oreillettes ouvert seulement aux orifices mitral et tricuspide
   let open = best < -wall;
+  // cloisons : deux lumières qui ne communiquent pas (OG, OD, aorte) restent séparées par une paroi
+  // (septum interatrial, paroi aortique) même quand les lumières mises à l'échelle se touchent ou se
+  // chevauchent ; le point n'est du sang que s'il est plus profond dans sa lumière que dans l'autre
+  // d'au moins l'épaisseur de la cloison (la plus épaisse des deux parois)
+  if (open) for (let M = 0; M < 3; M++) if (M !== lobe && best + wall > LD[M] - Math.max(wall, G.anchor[M].wall)) { open = false; break; }
   if (open && lobe < 2) open = !!(funnel(G, h1, h2, -h3, G.tunA, false) & (lobe === 0 ? 1 : 2));
-  if (open) { matBlood(h1, h2, h3, t, lobe === 0 ? RG.LA : lobe === 1 ? RG.RA : RG.AO); return T.BLOOD; }
+  if (open) { BASE_LOBE = lobe; matBlood(h1, h2, h3, t, lobe === 0 ? RG.LA : lobe === 1 ? RG.RA : RG.AO); return T.BLOOD; }
   // coordonnées matérielles = celles du maillage (à son échelle) : le speckle suit la paroi qui se dilate
   matHeart(mx * G.S, my * G.S, mz * G.S, lobe === 0 ? 4 : lobe === 1 ? 5 : 0);
   if (lobe < 2) BST = 1.5; else { BST = 2.2; return T.PERI; } // paroi aortique : fibreuse, échogène
@@ -861,7 +889,7 @@ function heartTissue(G, h1, h2, h3, t, g) {
   const p1 = r1 - sa * G.ao[0], p2 = r2 - sa * G.ao[1], p3 = r3 - sa * G.ao[2];
   const rhoA = Math.sqrt(p1 * p1 + p2 * p2 + p3 * p3);
   if (sa > -0.6 && sa < G.aoLen && rhoA < G.rao + G.aoW) {
-    if (sa > -0.25 && sa < G.rao * 1.2 && leaflet(rhoA, sa, G.rao, G.rao * 1.02, G.aa, G.vth)) { matHeart(h1, h2, h3, 0); return T.VALVE; }
+    if (sa > -0.25 && sa < G.rann * 1.2 && leaflet(rhoA, sa, G.rann, G.rann * 1.02, G.aa, G.vth)) { matHeart(h1, h2, h3, 0); return T.VALVE; }
     // sur le cœur segmenté, la racine (lumière et paroi) est celle du maillage : seules les cusps sont paramétriques
     if (!G.mesh) {
       if (rhoA < G.rao) { matBlood(h1, h2, h3, t, RG.AO); return T.BLOOD; }
@@ -891,10 +919,16 @@ function heartTissue(G, h1, h2, h3, t, g) {
       if (sp > -0.25 && sp < A.rpv * 1.2 && leaflet(rp, sp, A.rpv, A.rpv * 1.02, A.ang, G.vth)) { matHeart(h1, h2, h3, 10); return T.VALVE; }
     }
     const up = PAQ.up, kind = PAQ.kind;
+    LD.fill(30); BASE_LOBE = -1;
     const id = meshVentricles(G, h1, h2, h3, t, 0) || meshBase(G, h1, h2, h3, t, 0);
+    // cloison entre le tronc pulmonaire et les lumières de la base (aorte, oreillettes) : la plus épaisse
+    // des deux parois
+    const paW = G.pa.wall, sep = (M) => Math.max(paW, G.anchor[M].wall);
+    if (id === T.BLOOD && BASE_LOBE >= 0 && LD[BASE_LOBE] > pq - sep(BASE_LOBE)) { matHeart(h1, h2, h3, 11); BST = 2.0; return T.PERI; }
     if (pq < 0) {
-      // les autres cavités l'emportent (pas de chevauchement attendu) ; la lumière ouvre la paroi du VD
+      // les autres cavités l'emportent ; la lumière ouvre la paroi du VD
       if (id === T.BLOOD && REGION !== RG.RV) return id;
+      for (let M = 0; M < 3; M++) if (pq > LD[M] - sep(M)) { matHeart(h1, h2, h3, 11); BST = 2.0; return T.PERI; }
       PAQ.up = up; PAQ.kind = kind;
       matBlood(h1, h2, h3, t, up ? RG.RV : RG.PA); return T.BLOOD;
     }
@@ -1375,7 +1409,7 @@ function flowAt(G, Dd, geo, h, region) {
   switch (region) {
     case RG.LV:
       addJet(h, tipM, up, Dd.v_mi, dE, geo);
-      addSink(h, G.A, G.ao, Dd.q_ao, G.rao, Dd.v_ao);
+      addSink(h, G.A, G.ao, Dd.q_ao, G.rann, Dd.v_ao);
       if (Dd.v_mr > 0) addSink(h, orM, down, -Dd.q_mi, dMR / 2, Dd.v_mr);
       if (Dd.v_ar > 0) addJet(h, G.A, negAo, Dd.v_ar, 0.3, geo);
       break;

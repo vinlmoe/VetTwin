@@ -1279,7 +1279,7 @@ impl Engine {
             let col = |i: usize, v: &[[f64; 3]]| v.iter().map(|a| a[i] as f32 as f64).collect::<Vec<_>>();
             h["echo"] = json!({
                 "bw": p.bw,
-                "static": { "ao_d": st.ao_d, "mpa_d": mpa_ao * st.ao_d, "mitral_annulus_d": st.mitral_annulus_d,
+                "static": { "ao_d": st.ao_d, "ao_annulus_d": st.ao_annulus_d, "mpa_d": mpa_ao * st.ao_d, "mitral_annulus_d": st.mitral_annulus_d,
                             "leaflet_l": st.leaflet_l, "rv_wall": st.rv_wall,
                             "lv_ref": { "v": st.lv.v_ref, "d": st.lv.d_ref, "l": st.lv.l_ref,
                                         "w": st.lv.w_ref, "v_myo": st.lv.v_myo } },

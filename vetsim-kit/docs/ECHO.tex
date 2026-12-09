@@ -68,7 +68,7 @@ longueur), d'épaisseur calculée par quadrature pour contenir $V_{VD}$.
 Grandeur & Source & Évidence\\\midrule
 IVSd, LVWd & Cornell et al.\ 2004, J Vet Intern Med 18:311--321 (confirmés sur sources secondaires en texte intégral) & B\\
 Ao & Brown et al.\ 2003, J Vet Intern Med 17:653--662 : $0{,}795\,BW^{1/3}$ & B\\
-$v_{0,OG}$ & OG max du chien sain \SI{0,95}{mL/kg} : entre Wesselowski et al.\ 2014 (\SI{0,88}{mL/kg}) et Visser et al.\ 2019 (médiane \SI{1,09}{mL/kg}) & C\\
+$v_{0,OG}$ & OG max du chien sain de \SI{20}{kg} \SI{1,09}{mL/kg} : médiane de Visser et al.\ 2019 (recalé le 09/12/2026, auparavant \SI{0,95}{mL/kg}) & C\\
 axes de l'OG & OG/Ao $=1{,}35$ chez le sain (Rishniw et Erb 2000 : médiane 1,31, max 1,59) & C\\
 $c_{OG}$, forme du VG, VD, valves, scène, acoustique & placeholders & D\\
 \bottomrule
@@ -404,7 +404,7 @@ volume, que tout le cœur reste à \SI{4}{mm} de la paroi thoracique.
 
 \paragraph{Comparaison avec l'image réelle} (Visser et al.\ 2019, fig.~1). La coupe 4 cavités montre désormais les quatre
 cavités, les deux septums, l'OG arrondie derrière l'anneau mitral et des feuillets en lames courbes. Écarts restants :
-l'OG simulée (0,95~mL/kg au maximum) est plus petite que celle du chien de la figure ; pas de tronc pulmonaire ni de veines
+l'OG simulée (0,95~mL/kg au maximum à cette date) est plus petite que celle du chien de la figure ; pas de tronc pulmonaire ni de veines
 (tronqués dans la source) ; forme humaine (cœur plus allongé, VD plus large que chez le chien).
 
 \paragraph{Mouvement (01/12/2026).} Mesuré sur un battement du chien sain de \SI{30}{kg} : variation des contours image par
@@ -609,13 +609,13 @@ supérieure à 5, 30 et \SI{40}{kg}. La scène reproduit les dimensions du modè
 \item \emph{OG un peu petite} : LAD en bas de l'intervalle. Le volume maximal de l'OG du modèle (0,95\,mL/kg) a été calé
 entre Wesselowski et al.\ 2014 (0,88) et Visser et al.\ 2019 (1,09) ; en outre la coupe 4 cavités, définie par l'axe
 du VG et l'anneau mitral, passe à \SI{0,6}{cm} du centre de l'OG (section maximale \SI{0,5}{} à \SI{1}{cm} plus loin, aire
-+9\,\%).
++9\,\%). \emph{Volume recalé sur Visser le 09/12/2026, voir plus bas.}
 \item \emph{Forme du VG} : aire/grand axe$^2$ = 0,43--0,44 en télédiastole, 0,52 sur la figure 1 de l'article (un seul
 chien) ; indice de sphéricité longueur/LVIDd 1,8 (normal au-dessus de 1,65). Référence trop mince pour corriger.
 \item \emph{Aorte} : le diamètre du modèle (Brown et al.\ 2003, $0{,}795\,\mathrm{BW}^{1/3}$, \SI{2,47}{cm} à \SI{30}{kg})
 est aussi celui de l'anneau aortique dans la scène ; l'anneau de Visser (AoD, d'après LAD/AoD = 2,24) vaut environ
 \SI{1,8}{cm} à \SI{30}{kg}. Rapport LAD/AoD simulé 1,3 pour 1,88--2,54 : la racine aortique de la scène est trop large à
-l'anneau.
+l'anneau. \emph{Corrigé le 08/12/2026, voir la section « Anneau aortique ».}
 \end{itemize}
 
 \section{Volume du VG recalé sur les volumes publiés (08/12/2026)}
@@ -654,6 +654,161 @@ Volumes en mL/kg (Simpson monoplan simulé, \texttt{tools/echo\_visser.mjs}). Le
 auparavant). Le LVIDd reste en haut de l'intervalle : à volume égal, la forme plus trapue élargit le VG. Doppler : onde E
 70,5\,cm/s à \SI{30}{kg} (76,5 avant), pic aortique 113--125\,cm/s de 20 à \SI{40}{kg} (limité par l'anneau aortique
 trop large de la scène).
+
+\section{Taille du VD dans la scène (08/12/2026)}
+\paragraph{Constat.} Le croissant du VD contenait tout le volume simulé du VD (\SI{58}{mL} à \SI{15}{kg}, 3,9\,mL/kg ;
+IRM de Beagles de \SI{16,6}{kg} : \SI{47,7 \pm 6,5}{mL}, Sieslack et al.\ 2014, BMC Vet Res, PMC4209227). En coupe
+apicale 4 cavités, l'aire télédiastolique du VD valait \SI{11,7}{cm^2} à \SI{15}{kg} et \SI{17,8}{cm^2} à \SI{30}{kg},
+le double des valeurs publiées et au-dessus de la limite haute de leur intervalle de prédiction : RVEDA
+\SI{5,73}{cm^2} (3,75--8,76) à \SI{14}{kg}, \SI{9,51}{cm^2} (6,22--14,54) à \SI{30}{kg}, RVESA 3,17 et
+\SI{5,38}{cm^2}, mise à l'échelle BW$^{2/3}$ (Feldhütter et al.\ 2022, J Vet Intern Med 36(1):8, PMC8783368, lu ;
+211 chiens sains non sédatés, coupe apicale gauche centrée sur le VD). Rapport VD/VG des aires : 0,75.
+\paragraph{Cause.} L'échographie montre comme cavité une part seulement du volume du VD : la forte trabéculation
+apicale et la forme en croissant font tracer le bord endocardique en dedans de la cavité anatomique. Feldhütter et
+al.\ le rappellent : l'échographie 3D donne des volumes du VD plus petits que l'IRM. Le moteur, lui, porte le volume
+total du VD (proche de l'IRM, comme le VG).
+\paragraph{Correction.} Nouveau paramètre \texttt{rv.echo\_visible\_fraction} = \textbf{0,51} (\texttt{echo.json},
+evidence C) : rapport du VTD en échographie 3D (Feldhütter 2022, 116 chiens : \SI{20,67}{mL} à \SI{14}{kg},
+BW$^{0,942}$, soit \SI{24,3}{mL} à \SI{16,6}{kg}) au VTD IRM au même poids (Sieslack 2014 : \SI{47,7}{mL}),
+$24{,}3/47{,}7 = 0{,}51$. Le croissant de la scène (maillage, \texttt{web/echo.js}) et celui du schéma
+(\texttt{rv\_thickness}, \texttt{echo.rs}) contiennent $0{,}51\,V_\mathrm{VD}$ ; le volume du modèle, les pressions et les
+débits ne changent pas. La fraction n'est pas ajustée sur les aires : celles-ci servent de vérification indépendante.
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+kg & RVEDA avant & RVEDA & attendue (IP 95\,\%) & RVESA & attendue & FAC \\
+\midrule
+5 & -- & 3,16 & 2,88 & 1,61 & 1,63 & 49\,\% \\
+15 & 11,69 & 6,81 & 6,00 (3,9--9,2) & 3,65 & 3,39 & 46\,\% \\
+20 & -- & 7,76 & 7,26 (4,75--11,1) & 4,54 & 4,11 & 41\,\% \\
+30 & 17,72 & 10,32 & 9,51 (6,22--14,54) & 6,03 & 5,38 & 42\,\% \\
+40 & -- & 13,47 & 11,54 & 7,31 & 6,52 & 46\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Aires en cm$^2$, coupe apicale gauche 4 cavités de la scène, chien sain ; valeurs attendues : prédictions de Feldhütter
+2022 ramenées au poids par BW$^{2/3}$ (RVESA par le point à \SI{30}{kg}). FAC publiée $> 30\,\%$. Les aires simulées
+dépassent la prédiction médiane de 7 à 17\,\%, comme le Simpson du VG (VG au-dessus de la médiane de Wess 2021), et
+restent dans l'intervalle. Rapport VD/VG des aires télédiastoliques : 0,45. Les mesures du VG et de l'OG
+(\texttt{tools/echo\_visser.mjs}) sont inchangées.
+
+\section{Anneau aortique et pic Doppler aortique (08/12/2026)}
+\paragraph{Constat.} Un seul diamètre aortique servait à tout : Ao de Brown et al.\ 2003 ($0{,}795\,\mathrm{BW}^{1/3}$,
+\SI{2,47}{cm} à \SI{30}{kg}, mesuré en petit axe de la base). Il fixait la corde de la racine dans le plan des cusps
+(rapport OG/Ao), le rayon des cusps de la scène et l'aire d'éjection du Doppler. Or l'anneau aortique (charnières des
+cusps, grand axe parasternal droit) est nettement plus petit : médiane \SI{17,4}{mm} (14,7--24,8) chez 211 Golden
+retrievers sains de \SI{31}{kg} en médiane (Bagardi et al.\ 2025, J Vet Med Sci 87(4):356-363, PMC11964857, lu), pour
+une Ao attendue de \SI{25,0}{mm}, soit 0,70 ; AoD de Visser et al.\ 2019 (d'après LAD/AoD = 2,24) $\approx$
+\SI{1,75}{cm} à \SI{30}{kg}, soit 0,71. L'indice wAo de 0,89 publié par Bagardi et al.\ n'est pas cohérent avec leurs
+propres médianes et n'est pas utilisé. Dans la scène, l'anneau du maillage, mis à l'échelle sur Ao dans le plan des
+cusps, valait \SI{2,33}{cm} à \SI{30}{kg} (0,94\,Ao) et le rapport LAD/AoD simulé 1,3 (intervalle de Visser 1,88--2,54).
+Pic aortique simulé 113--125\,cm/s, sous la médiane publiée chez les Golden (\SI{1,51}{m/s}, 0,66--2,20).
+\paragraph{Correction.} Deux paramètres du bloc \texttt{aorta} (\texttt{echo.json} 0.3.0) :
+\begin{itemize}
+\item \texttt{annulus\_ratio} = \textbf{0,70} (médianes publiées) : géométrie de la scène. Les cusps s'articulent sur
+l'anneau, l'entonnoir de la chambre de chasse part de l'anneau, et la lumière du maillage reçoit une échelle radiale
+qui vaut l'anneau au plan de l'anneau et rejoint l'échelle de la racine au plan des cusps (raccord en $3u^2-2u^3$) :
+la corde dans le plan des cusps reste égale à Ao, le rapport OG/Ao du modèle ne change pas.
+\item \texttt{ejection\_ratio} = \textbf{0,89} (calé) : diamètre effectif de l'éjection aortique du Doppler, choisi pour
+que le pic aortique du chien sain simulé de \SI{30}{kg} égale la médiane des Golden de \SI{31}{kg}. Avec l'anneau
+anatomique et le volume d'éjection du modèle (calé sur la thermodilution), un profil plat donnerait environ
+\SI{2,45}{m/s}, au-dessus de la limite publiée : chez le chien, les volumes d'éjection estimés par Doppler sont
+inférieurs à ceux de la thermodilution, et l'anneau, mesuré bord interne en mésosystole, sous-estime l'aire d'éjection.
+L'aire pulmonaire reste rapportée à Ao (inchangée).
+\end{itemize}
+\paragraph{Résultat.} Anneau de la scène 0,95, 1,37, 1,73 et \SI{1,90}{cm} à 5, 15, 30 et \SI{40}{kg} ; LAD/AoD
+$3{,}43/1{,}73 = 1{,}98$ à \SI{30}{kg} (1,88--2,54). Pic aortique 122, 138, 143, 152 et 158\,cm/s à 5, 15, 20, 30 et \SI{40}{kg} (test de
+l'API à \SI{20}{kg} : 110--233). Pic pulmonaire, mesures du VG et de l'OG (\texttt{tools/echo\_visser.mjs}) et aires
+du VD inchangés. Reste : en petit axe de la base, les cusps fermées (cônes) se coupent en anneau au lieu de l'image en
+étoile à trois branches.
+
+\section{Cohérence des formes : cloisons entre cavités (09/12/2026)}
+\paragraph{Contrôle.} Nouvel outil \texttt{tools/echo\_contacts.mjs} : grille 3D du repère cardiaque (pas
+\SI{0,08}{cm}), en télédiastole et en télésystole ; il mesure la surface de contact sans paroi entre deux cavités
+qui ne communiquent pas (les communications normales, VG--OG par l'orifice mitral, VG--Ao, VD--OD, VD--AP et les
+vestibules valvulaires, ne sont pas comptées). Cas : chiens sains de 5, 10 et \SI{30}{kg}, MMVD (sévérité 0,5 et
+0,9) à 10 et \SI{30}{kg}, hypertension pulmonaire (0,9) à \SI{30}{kg} ; rendu des six coupes, sonde fixée en
+télédiastole comme dans l'application.
+\paragraph{Constat.} Les lumières de la base (OG, OD, aorte) et le tronc pulmonaire, mis à l'échelle séparément,
+pouvaient se toucher ou se chevaucher : le point allait à la première lumière trouvée, sans paroi. Contacts en
+cm$^2$ (télédiastole--télésystole) :
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+cas & OG--OD & OG--Ao & OD--Ao & Ao--AP \\
+\midrule
+sain \SI{30}{kg} & 0--0,26 & 0,44--1,33 & 0--0,97 & 1,50--2,46 \\
+MMVD 0,9, \SI{30}{kg} & 6,46--13,96 & 1,28--4,52 & 0,75--1,41 & 1,28--3,17 \\
+HTP 0,9, \SI{30}{kg} & 0 & 0,13--1,09 & 0--1,00 & 3,66--4,31 \\
+\bottomrule
+\end{tabular}
+\end{center}
+En MMVD sévère, l'OG et l'OD ne formaient qu'une cavité en coupe 4 cavités (septum interatrial absent).
+\paragraph{Correction.} Un point d'une lumière n'est du sang que s'il est plus profond dans sa lumière que dans
+toute autre lumière qui ne communique pas avec elle, d'au moins l'épaisseur de la cloison, prise égale à la plus
+épaisse des deux parois (placeholders existants : OG, OD, aorte, tronc pulmonaire) ; sinon c'est la cloison
+(myocarde entre les oreillettes, paroi fibreuse dès qu'un gros vaisseau est en jeu). La règle vaut entre OG, OD et
+aorte, et entre ces lumières et le tronc pulmonaire. Une cloison faite de la somme des deux parois abaissait le LAD
+de 5\,\% ; elle n'a pas été retenue.
+\paragraph{Résultat.} Plus aucun contact OG--OD, OG--Ao ni OD--Ao dans les sept cas ; Ao--AP : \SI{0,01}{cm^2} (MMVD
+0,9 à \SI{30}{kg}, télédiastole), nul ailleurs ; il reste un contact VD--Ao de 0,02 à \SI{0,12}{cm^2} (chambre de chasse du VD contre la racine aortique, entre les ventricules et la
+base). Volumes de sang de l'OG $-1$ à $-2$\,\% (sain), de l'aorte $-2$ à $-4$\,\%. Mesures de Visser
+(\texttt{tools/echo\_visser.mjs}, 5 à \SI{40}{kg}) : LVID, LAV et volumes du VG inchangés ; LAD/BW$^{0,309}$
+1,16--1,18 au lieu de 1,19--1,23, un peu sous la limite basse de l'intervalle (1,19). L'OG atteignait la limite en
+débordant sur l'OD ; elle est petite dans la scène (LAV 0,82--0,87\,mL/kg, médiane de Visser 1,09). Corrigé par le
+recalage du volume de l'OG (section suivante).
+\paragraph{Autres constats, non corrigés.}
+\begin{itemize}
+\item \emph{Profondeur d'image} : réglée sur le poids. En MMVD sévère, le cœur dilaté (VG + OG environ
+\SI{11}{cm} à \SI{10}{kg}, pour \SI{8,3}{cm} de profondeur utile) ne tient plus en coupe apicale : la sonde
+recule au-delà de l'apex et la coupe montre surtout du tissu. Même effet sur la coupe du tronc pulmonaire. Piste :
+profondeur par défaut réglée sur la taille du cœur.
+\item \emph{Hypertension pulmonaire} : le VD n'est pas dilaté (VTD 117,9 contre \SI{114,8}{mL} chez le sain à
+\SI{30}{kg}, sévérité 0,9) ni le septum aplati ; c'est le moteur (pas de remodelage du VD), pas la scène.
+\item \emph{Branches pulmonaires} : leur longueur suit le diamètre du tronc ($1{,}6\times$MPA) ; en HTP (MPA
+\SI{3,35}{cm} au lieu de \SI{2,26}{cm}), le sang de la région AP passe de 50 à \SI{133}{mL}.
+\item \emph{Cusps aortiques fermées} : en petit axe de la base, elles se coupent en anneau et non en étoile.
+\end{itemize}
+
+\section{Volume de l'OG recalé sur Visser 2019 (09/12/2026)}
+\paragraph{Constat.} Une fois les cloisons rétablies, le LAD de la scène sortait sous l'intervalle de Visser et al.\ 2019
+(LAD/BW$^{0,309}$ 1,16--1,18 pour 1,19--1,56). Le volume maximal de l'OG du modèle (\SI{0,95}{mL/kg}) était un
+compromis entre Wesselowski et al.\ 2014 (aire-longueur biplan, moyenne \SI{0,88}{mL/kg}, $n = 22$) et Visser et al.\
+2019 (Simpson monoplan, médiane \SI{1,09}{mL/kg}, $n = 122$). Les mesures de la scène (LAD, LAV, OG/Ao) sont comparées à
+Visser, qui mesure en coupe 4 cavités comme la scène ; le volume de référence doit venir de la même étude.
+\paragraph{Changement.} $v_{0,OG}$ passe de 2,1 à \SI{5,6}{mL} (à \SI{20}{kg}, mis à l'échelle par $s = \mathrm{BW}/20$),
+pour un volume maximal de \SI{1,09}{mL/kg} à \SI{20}{kg}. La compliance propre $c$ et les proportions (axes) sont
+inchangées. Aucun autre paramètre n'est touché.
+\paragraph{Résultat, chien sain.} Volume maximal 1,14, 1,10, 1,09, 1,08 et \SI{1,08}{mL/kg} à 5, 15, 20, 30 et
+\SI{40}{kg} ; OG/Ao en petit axe 1,45 à 1,42 (Visser : médiane 1,42, IR 1,00--1,68 ; Rishniw et Erb 2000 : médiane
+1,31, maximum 1,59). Les axes avaient été calés pour OG/Ao 1,35 avec l'ancien volume ; la nouvelle valeur reste dans
+les intervalles publiés et n'a pas été retouchée. Mesures de la scène (\texttt{tools/echo\_visser.mjs}) :
+\begin{center}
+\begin{tabular}{rcccc}
+\toprule
+BW (kg) & LAD/BW$^{0,309}$ & LAV (mL/kg) & LVIDd/BW$^{0,316}$ & FE (\%)\\
+\midrule
+5 & 1,22 & 1,00 & 1,49 & 62,3\\
+15 & 1,22 & 0,96 & 1,52 & 60,4\\
+20 & 1,21 & 0,95 & 1,49 & 54,2\\
+30 & 1,22 & 0,94 & 1,50 & 54,6\\
+40 & 1,24 & 0,97 & 1,54 & 59,1\\
+\midrule
+Visser 2019 & 1,38 (1,19--1,56) & 1,09 (0,68--1,62) & 1,36 (1,15--1,55) & \\
+\bottomrule
+\end{tabular}
+\end{center}
+LAD revient dans l'intervalle, dans son quart bas ; le LAV mesuré (Simpson monoplan sur la coupe) reste un peu sous le
+volume vrai, comme pour le VG.
+\paragraph{Effets secondaires.} Le décalage de $v_0$ ajoute le même volume en télésystole et en télédiastole
+ventriculaires : la fraction de vidange totale de l'OG $1 - V_{min}/V_{max}$ baisse (0,39 au lieu de 0,46 à
+\SI{20}{kg} ; 0,43 à 0,36 de 5 à \SI{40}{kg}). Elle n'a pas été confrontée à une référence publiée lue ; c'est le
+prochain point à vérifier pour l'OG. En MMVD (\SI{20}{kg}), OG/Ao passe de 1,44 à 1,51 (sévérité 0,3), 1,46 à 1,54
+(0,5), 1,55 à 1,62 (0,6) et 2,05 à 2,09 (0,9) : le seuil de remodelage OG/Ao $\geq 1{,}6$ (stade B2) est atteint vers
+0,6 au lieu de 0,65. Les tests de l'API (cibles saines, mécanique des maladies, fibrillation atriale) passent sans
+changement de tolérance.
+\paragraph{Contacts.} \texttt{tools/echo\_contacts.mjs} (sain 5, 20, \SI{40}{kg} ; MMVD 0,9 à \SI{20}{kg}) : aucun contact
+OG--OD, OG--Ao ni OD--Ao ; seul reste le contact VD--Ao déjà décrit, 0,02 à \SI{0,18}{cm^2} en télésystole.
 
 \section{Suite}
 \begin{itemize}
