@@ -729,8 +729,13 @@ function lobePoint(G, L, h1, h2, h3) {
 }
 // Base du cœur segmenté : lumières de l'OG, de l'OD et de l'aorte, entourées de leur paroi. Chaque
 // lumière suit son anneau (ancrage) ; les oreillettes s'agrandissent au-dessus de la base seulement.
+// Distances signées brutes (cm) aux lumières de la base au dernier appel de meshBase (OG, OD, aorte ;
+// 30 si non calculées) et lumière retenue (-1 : aucune) : servent aux cloisons avec le tronc pulmonaire.
+const LD = new Float64Array(3);
+let BASE_LOBE = -1;
 function meshBase(G, h1, h2, h3, t, g) {
   const m = G.mesh;
+  LD.fill(30); BASE_LOBE = -1;
   if (h3 >= 0) { // les ventricules l'emportent dans leur enveloppe
     if (h3 > G.epiL) return 0;
     radii(G, Math.atan2(h2, h1), znOf(G, h3));
@@ -750,6 +755,7 @@ function meshBase(G, h1, h2, h3, t, g) {
       // union adoucie (rayon de raccord 0,5 × anneau) : pas d'arête entre le dôme et le corps
       d = smin(d, (q - 1) * Math.min(an.ring, hc), 0.5 * an.ring);
     }
+    LD[L] = d;
     d -= an.wall;
     if (d < best) { best = d; lobe = L; wall = an.wall; mx = x; my = y; mz = z; }
   }
@@ -757,8 +763,13 @@ function meshBase(G, h1, h2, h3, t, g) {
   if (best >= 0) return 0;
   // sang sous la paroi ; plancher des oreillettes ouvert seulement aux orifices mitral et tricuspide
   let open = best < -wall;
+  // cloisons : deux lumières qui ne communiquent pas (OG, OD, aorte) restent séparées par une paroi
+  // (septum interatrial, paroi aortique) même quand les lumières mises à l'échelle se touchent ou se
+  // chevauchent ; le point n'est du sang que s'il est plus profond dans sa lumière que dans l'autre
+  // d'au moins l'épaisseur de la cloison (la plus épaisse des deux parois)
+  if (open) for (let M = 0; M < 3; M++) if (M !== lobe && best + wall > LD[M] - Math.max(wall, G.anchor[M].wall)) { open = false; break; }
   if (open && lobe < 2) open = !!(funnel(G, h1, h2, -h3, G.tunA, false) & (lobe === 0 ? 1 : 2));
-  if (open) { matBlood(h1, h2, h3, t, lobe === 0 ? RG.LA : lobe === 1 ? RG.RA : RG.AO); return T.BLOOD; }
+  if (open) { BASE_LOBE = lobe; matBlood(h1, h2, h3, t, lobe === 0 ? RG.LA : lobe === 1 ? RG.RA : RG.AO); return T.BLOOD; }
   // coordonnées matérielles = celles du maillage (à son échelle) : le speckle suit la paroi qui se dilate
   matHeart(mx * G.S, my * G.S, mz * G.S, lobe === 0 ? 4 : lobe === 1 ? 5 : 0);
   if (lobe < 2) BST = 1.5; else { BST = 2.2; return T.PERI; } // paroi aortique : fibreuse, échogène
@@ -908,10 +919,16 @@ function heartTissue(G, h1, h2, h3, t, g) {
       if (sp > -0.25 && sp < A.rpv * 1.2 && leaflet(rp, sp, A.rpv, A.rpv * 1.02, A.ang, G.vth)) { matHeart(h1, h2, h3, 10); return T.VALVE; }
     }
     const up = PAQ.up, kind = PAQ.kind;
+    LD.fill(30); BASE_LOBE = -1;
     const id = meshVentricles(G, h1, h2, h3, t, 0) || meshBase(G, h1, h2, h3, t, 0);
+    // cloison entre le tronc pulmonaire et les lumières de la base (aorte, oreillettes) : la plus épaisse
+    // des deux parois
+    const paW = G.pa.wall, sep = (M) => Math.max(paW, G.anchor[M].wall);
+    if (id === T.BLOOD && BASE_LOBE >= 0 && LD[BASE_LOBE] > pq - sep(BASE_LOBE)) { matHeart(h1, h2, h3, 11); BST = 2.0; return T.PERI; }
     if (pq < 0) {
-      // les autres cavités l'emportent (pas de chevauchement attendu) ; la lumière ouvre la paroi du VD
+      // les autres cavités l'emportent ; la lumière ouvre la paroi du VD
       if (id === T.BLOOD && REGION !== RG.RV) return id;
+      for (let M = 0; M < 3; M++) if (pq > LD[M] - sep(M)) { matHeart(h1, h2, h3, 11); BST = 2.0; return T.PERI; }
       PAQ.up = up; PAQ.kind = kind;
       matBlood(h1, h2, h3, t, up ? RG.RV : RG.PA); return T.BLOOD;
     }

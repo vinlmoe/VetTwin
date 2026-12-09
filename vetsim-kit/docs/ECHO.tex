@@ -722,6 +722,54 @@ l'API à \SI{20}{kg} : 110--233). Pic pulmonaire, mesures du VG et de l'OG (\tex
 du VD inchangés. Reste : en petit axe de la base, les cusps fermées (cônes) se coupent en anneau au lieu de l'image en
 étoile à trois branches.
 
+\section{Cohérence des formes : cloisons entre cavités (09/12/2026)}
+\paragraph{Contrôle.} Nouvel outil \texttt{tools/echo\_contacts.mjs} : grille 3D du repère cardiaque (pas
+\SI{0,08}{cm}), en télédiastole et en télésystole ; il mesure la surface de contact sans paroi entre deux cavités
+qui ne communiquent pas (les communications normales, VG--OG par l'orifice mitral, VG--Ao, VD--OD, VD--AP et les
+vestibules valvulaires, ne sont pas comptées). Cas : chiens sains de 5, 10 et \SI{30}{kg}, MMVD (sévérité 0,5 et
+0,9) à 10 et \SI{30}{kg}, hypertension pulmonaire (0,9) à \SI{30}{kg} ; rendu des six coupes, sonde fixée en
+télédiastole comme dans l'application.
+\paragraph{Constat.} Les lumières de la base (OG, OD, aorte) et le tronc pulmonaire, mis à l'échelle séparément,
+pouvaient se toucher ou se chevaucher : le point allait à la première lumière trouvée, sans paroi. Contacts en
+cm$^2$ (télédiastole--télésystole) :
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+cas & OG--OD & OG--Ao & OD--Ao & Ao--AP \\
+\midrule
+sain \SI{30}{kg} & 0--0,26 & 0,44--1,33 & 0--0,97 & 1,50--2,46 \\
+MMVD 0,9, \SI{30}{kg} & 6,46--13,96 & 1,28--4,52 & 0,75--1,41 & 1,28--3,17 \\
+HTP 0,9, \SI{30}{kg} & 0 & 0,13--1,09 & 0--1,00 & 3,66--4,31 \\
+\bottomrule
+\end{tabular}
+\end{center}
+En MMVD sévère, l'OG et l'OD ne formaient qu'une cavité en coupe 4 cavités (septum interatrial absent).
+\paragraph{Correction.} Un point d'une lumière n'est du sang que s'il est plus profond dans sa lumière que dans
+toute autre lumière qui ne communique pas avec elle, d'au moins l'épaisseur de la cloison, prise égale à la plus
+épaisse des deux parois (placeholders existants : OG, OD, aorte, tronc pulmonaire) ; sinon c'est la cloison
+(myocarde entre les oreillettes, paroi fibreuse dès qu'un gros vaisseau est en jeu). La règle vaut entre OG, OD et
+aorte, et entre ces lumières et le tronc pulmonaire. Une cloison faite de la somme des deux parois abaissait le LAD
+de 5\,\% ; elle n'a pas été retenue.
+\paragraph{Résultat.} Plus aucun contact OG--OD, OG--Ao ni OD--Ao dans les sept cas ; Ao--AP : \SI{0,01}{cm^2} (MMVD
+0,9 à \SI{30}{kg}, télédiastole), nul ailleurs ; il reste un contact VD--Ao de 0,02 à \SI{0,12}{cm^2} (chambre de chasse du VD contre la racine aortique, entre les ventricules et la
+base). Volumes de sang de l'OG $-1$ à $-2$\,\% (sain), de l'aorte $-2$ à $-4$\,\%. Mesures de Visser
+(\texttt{tools/echo\_visser.mjs}, 5 à \SI{40}{kg}) : LVID, LAV et volumes du VG inchangés ; LAD/BW$^{0,309}$
+1,16--1,18 au lieu de 1,19--1,23, un peu sous la limite basse de l'intervalle (1,19). L'OG atteignait la limite en
+débordant sur l'OD ; elle est petite dans la scène (LAV 0,82--0,87\,mL/kg, médiane de Visser 1,09). À revoir avec le
+volume maximal de l'OG (0,95\,mL/kg, calé entre Wesselowski 2014 et Visser 2019) et ses proportions.
+\paragraph{Autres constats, non corrigés.}
+\begin{itemize}
+\item \emph{Profondeur d'image} : réglée sur le poids. En MMVD sévère, le cœur dilaté (VG + OG environ
+\SI{11}{cm} à \SI{10}{kg}, pour \SI{8,3}{cm} de profondeur utile) ne tient plus en coupe apicale : la sonde
+recule au-delà de l'apex et la coupe montre surtout du tissu. Même effet sur la coupe du tronc pulmonaire. Piste :
+profondeur par défaut réglée sur la taille du cœur.
+\item \emph{Hypertension pulmonaire} : le VD n'est pas dilaté (VTD 117,9 contre \SI{114,8}{mL} chez le sain à
+\SI{30}{kg}, sévérité 0,9) ni le septum aplati ; c'est le moteur (pas de remodelage du VD), pas la scène.
+\item \emph{Branches pulmonaires} : leur longueur suit le diamètre du tronc ($1{,}6\times$MPA) ; en HTP (MPA
+\SI{3,35}{cm} au lieu de \SI{2,26}{cm}), le sang de la région AP passe de 50 à \SI{133}{mL}.
+\item \emph{Cusps aortiques fermées} : en petit axe de la base, elles se coupent en anneau et non en étoile.
+\end{itemize}
+
 \section{Suite}
 \begin{itemize}
 \item \textbf{Hypertension pulmonaire} : indice RPAD (branche droite dans sa coupe propre), encoche mésosystolique (ligne de transmission pulmonaire avec réflexion), probabilité d'HTP selon le
