@@ -87,7 +87,19 @@ const ORIFICE_DELTA: f64 = 0.5;
 /// Fuite rétrograde par un orifice d'aire `area` (cm²) : `(1 − σ)·K·A·Δp/(Δp² + δ²)^¼`,
 /// soit `−K·A·√|Δp|` dès que |Δp| ≫ δ (loi d'orifice de Bernoulli).
 pub fn orifice_leak(dp: f64, area: f64) -> f64 {
-    let s = 0.5 * (1.0 + math::tanh(dp / 0.3));
+    orifice_leak_s(dp, area, diode(dp))
+}
+
+/// Ouverture de la diode lisse, `σ = ½(1 + tanh(Δp/0,3))`.
+#[inline]
+fn diode(dp: f64) -> f64 {
+    0.5 * (1.0 + math::tanh(dp / 0.3))
+}
+
+/// [`orifice_leak`] pour une ouverture `s = diode(dp)` déjà calculée (la `tanh` domine le coût
+/// du second membre : chaque valve ne la calcule qu'une fois).
+#[inline]
+fn orifice_leak_s(dp: f64, area: f64, s: f64) -> f64 {
     (1.0 - s) * ORIFICE_K * area * dp
         / f64::sqrt(f64::sqrt(dp * dp + ORIFICE_DELTA * ORIFICE_DELTA))
 }
@@ -95,8 +107,8 @@ pub fn orifice_leak(dp: f64, area: f64) -> f64 {
 /// Débit valvulaire (diode lisse) : `σ = ½(1 + tanh(Δp/0,3))`, débit antérograde `σ·Δp/r`
 /// et fuite rétrograde par la loi d'orifice ([`orifice_leak`], aire `area` en cm²).
 pub fn valve_flow(dp: f64, r_forward: f64, area: f64) -> f64 {
-    let s = 0.5 * (1.0 + math::tanh(dp / 0.3));
-    s * dp / r_forward + orifice_leak(dp, area)
+    let s = diode(dp);
+    s * dp / r_forward + orifice_leak_s(dp, area, s)
 }
 
 /// Constante de temps de fermeture de la valve aortique quand le débit inertiel s'annule (s).
@@ -109,7 +121,12 @@ const AO_CLOSE_Q: f64 = 0.5;
 /// 2 ms) ; ouverture et fermeture lissées comme la diode valvulaire. `L = 0` : débit algébrique
 /// `σ·Δp/r` (modèle sans inertie). Renvoie (débit antérograde, dérivée de l'état).
 pub fn aortic_forward(dp: f64, qa: f64, r_forward: f64, l_ao: f64) -> (f64, f64) {
-    let s2 = 0.5 * (1.0 + math::tanh(dp / 0.3));
+    aortic_forward_s(dp, qa, r_forward, l_ao, diode(dp))
+}
+
+/// [`aortic_forward`] pour une ouverture `s2 = diode(dp)` déjà calculée.
+#[inline]
+fn aortic_forward_s(dp: f64, qa: f64, r_forward: f64, l_ao: f64, s2: f64) -> (f64, f64) {
     if l_ao <= 0.0 {
         return (s2 * dp / r_forward, -qa / AO_CLOSE_TAU);
     }
@@ -238,11 +255,23 @@ pub fn leak_scale(p: &Params) -> f64 {
 /// compartiments `pv` (OG + veines pulmonaires) et `sv` (OD + veines systémiques),
 /// `P = (1 + k·e_a(t))·P_passive` ; `k = 0` : oreillettes passives (modèle d'origine).
 pub fn flows(v: &[f64; 10], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flows, f64) {
+    flows_gs(v, t, p, tm, leak_scale(p))
+}
+
+/// [`flows`] avec l'échelle des orifices `gs = leak_scale(p)` déjà calculée : elle ne dépend que
+/// des paramètres, l'intégrateur la calcule une fois par simulation et non à chaque évaluation
+/// du second membre.
+fn flows_gs(v: &[f64; 10], t: f64, p: &Params, tm: &Timing, gs: f64) -> (Pressures, Flows, f64) {
     let [lv, rv, ao, sv, pa, pv, qa, qp, qm, qt] = *v;
     let act = |x: f64| activation_g(x, tm.period, tm.ts, tm.tr, tm.gamma);
     let [(dl, wl), (dr, wr)] = spread_windows(p, p.qrs);
     let e = spread_activation(act, t, dl, wl);
-    let e_rv = spread_activation(act, t, dr, wr);
+    // même fenêtre de dépolarisation (pas de retard du VD) : même activation, calculée une fois
+    let e_rv = if dr == dl && wr == wl {
+        e
+    } else {
+        spread_activation(act, t, dr, wr)
+    };
     let ea = atrial_activation(t, p, tm);
     let pr = Pressures {
         lv: ventricular_pressure(lv, e, p.ees_lv, p.v0_lv, p.a_lv, p.b_lv),
@@ -252,7 +281,7 @@ pub fn flows(v: &[f64; 10], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flow
         pa: (pa - p.v0_pa) / p.c_pa + p.z_pa * qp,
         pv: (1.0 + p.k_la * ea) * (pv - p.v0_pv) / p.c_pv,
     };
-    let q = valve_flows(&pr, qa, qp, qm, qt, p);
+    let q = valve_flows(&pr, qa, qp, qm, qt, p, gs);
     (pr, q, e)
 }
 
@@ -260,25 +289,26 @@ pub fn flows(v: &[f64; 10], t: f64, p: &Params, tm: &Timing) -> (Pressures, Flow
 /// (aorte) et `qp` (tronc pulmonaire). `pr.ao` et `pr.pa` sont des pressions proximales
 /// (compliance + `z·q`) ; les débits périphériques partent des compliances, à travers `r − z`
 /// (résistances totales conservées).
-fn valve_flows(pr: &Pressures, qa: f64, qp: f64, qm: f64, qt: f64, p: &Params) -> Flows {
+fn valve_flows(pr: &Pressures, qa: f64, qp: f64, qm: f64, qt: f64, p: &Params, gs: f64) -> Flows {
     let p_c = pr.ao - p.z_ao * qa;
     let p_cp = pr.pa - p.z_pa * qp;
     let rf = p.r_valve;
-    let gs = leak_scale(p);
     let dp_ao = pr.lv - pr.ao;
-    let (qf, dqa) = aortic_forward(dp_ao, qa, rf, p.l_ao);
     let dp_pu = pr.rv - pr.pa;
-    let (qpf, dqp) = aortic_forward(dp_pu, qp, rf, p.l_pa);
+    let (dp_mi, dp_tr) = (pr.pv - pr.lv, pr.sv - pr.rv);
+    // ouverture de chaque valve : sert au débit antérograde et à la fuite
+    let (s_ao, s_pu, s_mi, s_tr) = (diode(dp_ao), diode(dp_pu), diode(dp_mi), diode(dp_tr));
+    let (qf, dqa) = aortic_forward_s(dp_ao, qa, rf, p.l_ao, s_ao);
+    let (qpf, dqp) = aortic_forward_s(dp_pu, qp, rf, p.l_pa, s_pu);
     // Remplissage inertiel (colonne de sang traversant l'anneau) : même loi que l'éjection ;
     // `l_mi = 0` ou `l_tr = 0` restitue le débit algébrique de la diode.
-    let (dp_mi, dp_tr) = (pr.pv - pr.lv, pr.sv - pr.rv);
-    let (qmf, dqm) = aortic_forward(dp_mi, qm, rf, p.l_mi);
-    let (qtf, dqt) = aortic_forward(dp_tr, qt, rf, p.l_tr);
+    let (qmf, dqm) = aortic_forward_s(dp_mi, qm, rf, p.l_mi, s_mi);
+    let (qtf, dqt) = aortic_forward_s(dp_tr, qt, rf, p.l_tr, s_tr);
     Flows {
-        mi: qmf + orifice_leak(dp_mi, p.a_mr * gs),
-        ao: qf + orifice_leak(dp_ao, p.a_ar * gs),
-        tr: qtf + orifice_leak(dp_tr, p.a_tr * gs),
-        pu: qpf + orifice_leak(dp_pu, p.a_pr * gs),
+        mi: qmf + orifice_leak_s(dp_mi, p.a_mr * gs, s_mi),
+        ao: qf + orifice_leak_s(dp_ao, p.a_ar * gs, s_ao),
+        tr: qtf + orifice_leak_s(dp_tr, p.a_tr * gs, s_tr),
+        pu: qpf + orifice_leak_s(dp_pu, p.a_pr * gs, s_pu),
         sys: (p_c - pr.sv) / (p.r_sys - p.z_ao),
         pul: (p_cp - pr.pv) / (p.r_pul - p.z_pa),
         dqa,
@@ -460,6 +490,8 @@ fn simulate_hemo_once(p: &Params, n_beats: usize, pr: Option<f64>) -> Result<Hem
         max_step: 0.004,
         ..Options::default()
     };
+    let gs = leak_scale(p);
+    let flows = |v: &[f64; 10], t: f64, p: &Params, tm: &Timing| flows_gs(v, t, p, tm, gs);
     let rhs = |t: f64, v: &[f64; 10]| {
         let (_, q, _) = flows(v, t, p, &tm);
         [
@@ -594,6 +626,39 @@ fn simulate_hemo_once(p: &Params, n_beats: usize, pr: Option<f64>) -> Result<Hem
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cursor_returns_the_partition_point() {
+        // générateur congruentiel : pas de dépendance à l'aléa du moteur
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 11) as f64 / (1u64 << 53) as f64
+        };
+        for case in 0..60 {
+            let n = case % 7 * 9;
+            let mut xs: Vec<f64> = (0..n).map(|_| (20.0 * next()).floor() * 0.5).collect();
+            // triées (avec ex æquo) deux fois sur trois, sinon dans le désordre
+            if case % 3 != 0 {
+                xs.sort_by(|a, b| a.partial_cmp(b).expect("fini"));
+            }
+            let cur = Cursor::new(&xs, |&x| x);
+            // temps croissants à petits pas avec retours en arrière, comme l'intégrateur
+            let mut t = -1.0;
+            for _ in 0..400 {
+                t += 0.3 * next() - 0.05;
+                for probe in [t, t - 2.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                    assert_eq!(
+                        cur.find(&xs, |&x| x, probe),
+                        xs.partition_point(|&x| x <= probe),
+                        "cas {case}, t = {probe}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn activation_profile() {
@@ -747,35 +812,115 @@ pub fn beat_schedule(
     (beats, atr)
 }
 
+/// Recherche dichotomique `xs.partition_point(|x| key(x) <= t)` qui repart du résultat
+/// précédent : l'intégrateur avance par petits pas, le rang cherché est presque toujours le
+/// même qu'à l'appel d'avant, ou le suivant.
+///
+/// Le rang rendu est celui de `partition_point` : sur des clés croissantes il est unique, et le
+/// candidat n'est retenu que s'il vérifie sa définition (`clé[n − 1] ≤ t < clé[n]`). Si les clés
+/// ne sont pas croissantes (`sorted` faux), la recherche d'origine est faite à chaque appel.
+#[derive(Debug)]
+struct Cursor {
+    sorted: bool,
+    last: std::cell::Cell<usize>,
+}
+
+impl Cursor {
+    fn new<T>(xs: &[T], key: impl Fn(&T) -> f64) -> Self {
+        Self {
+            sorted: xs.windows(2).all(|w| key(&w[0]) <= key(&w[1])),
+            last: std::cell::Cell::new(0),
+        }
+    }
+
+    fn find<T>(&self, xs: &[T], key: impl Fn(&T) -> f64, t: f64) -> usize {
+        // le prédicat de la recherche dichotomique, tel quel (faux si `t` n'est pas un nombre)
+        let before = |x: &T| key(x) <= t;
+        if self.sorted {
+            let n = self.last.get();
+            for c in [n, n + 1] {
+                if c <= xs.len()
+                    && (c == 0 || before(&xs[c - 1]))
+                    && (c == xs.len() || !before(&xs[c]))
+                {
+                    self.last.set(c);
+                    return c;
+                }
+            }
+        }
+        let n = xs.partition_point(before);
+        self.last.set(n);
+        n
+    }
+}
+
+/// Curseurs des trois recherches de [`activations_lr_at`] pour une séquence de battements.
+#[derive(Debug)]
+struct BeatCursors {
+    /// Dernier battement commencé à `t`.
+    now: Cursor,
+    /// Dernier battement commencé à `t − lag`.
+    lagged: Cursor,
+    /// Dernière activation atriale commencée à `t`.
+    atrial: Cursor,
+}
+
+impl BeatCursors {
+    fn new(beats: &[Beat], atr: &[f64]) -> Self {
+        Self {
+            now: Cursor::new(beats, |b| b.t),
+            lagged: Cursor::new(beats, |b| b.t),
+            atrial: Cursor::new(atr, |&a| a),
+        }
+    }
+}
+
 /// Activation ventriculaire (max des deux derniers battements), activation active (max des
 /// activations pondérées par l'amplitude de chaque battement) et atriale à l'instant `t`.
-fn activations_at(t: f64, beats: &[Beat], atr: &[f64], p: &Params) -> (f64, f64, f64) {
-    let (e, e_act, _, _, ea) = activations_lr_at(t, beats, atr, p);
+fn activations_at(
+    t: f64,
+    beats: &[Beat],
+    atr: &[f64],
+    p: &Params,
+    cur: &BeatCursors,
+) -> (f64, f64, f64) {
+    let (e, e_act, _, _, ea) = activations_lr_at(t, beats, atr, p, cur);
     (e, e_act, ea)
 }
 
 /// Comme [`activations_at`], par ventricule : `(e, e_act)` du VG, `(e, e_act)` du VD (fenêtres
 /// de dépolarisation de [`spread_windows`]), activation atriale.
-fn activations_lr_at(t: f64, beats: &[Beat], atr: &[f64], p: &Params) -> (f64, f64, f64, f64, f64) {
+fn activations_lr_at(
+    t: f64,
+    beats: &[Beat],
+    atr: &[f64],
+    p: &Params,
+    cur: &BeatCursors,
+) -> (f64, f64, f64, f64, f64) {
     // un battement contribue tant que sa fenêtre de dépolarisation la plus tardive n'est pas finie
     let lag = p.rv_delay.max(0.0) + p.act_spread.max(0.0) * p.qrs * crate::signals::WIDE_QRS;
-    let i = beats.partition_point(|b| b.t <= t) as isize - 1;
+    let i = cur.now.find(beats, |b| b.t, t) as isize - 1;
     let (mut e, mut e_act, mut er, mut er_act) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
-    let lo = beats.partition_point(|b| b.t <= t - lag) as isize - 2;
+    let lo = cur.lagged.find(beats, |b| b.t, t - lag) as isize - 2;
     for j in lo.min(i - 1)..=i {
         if j >= 0 && (j as usize) < beats.len() {
             let b = beats[j as usize];
             let f = |x: f64| activation_single_g(x - b.t, b.ts, b.tr, p.act_gamma);
             let [(dl, wl), (dr, wr)] = spread_windows(p, b.qrs);
             let a = spread_activation(f, t, dl, wl);
-            let ar = spread_activation(f, t, dr, wr);
+            // même fenêtre pour les deux ventricules : même activation, calculée une fois
+            let ar = if dr == dl && wr == wl {
+                a
+            } else {
+                spread_activation(f, t, dr, wr)
+            };
             e = e.max(a);
             e_act = e_act.max(b.c * a);
             er = er.max(ar);
             er_act = er_act.max(b.c * ar);
         }
     }
-    let k = atr.partition_point(|&a| a <= t) as isize - 1;
+    let k = cur.atrial.find(atr, |&a| a, t) as isize - 1;
     let mut ea: f64 = 0.0;
     for j in [k - 1, k] {
         if j >= 0 && (j as usize) < atr.len() {
@@ -791,9 +936,11 @@ fn flows_beats(
     p: &Params,
     beats: &[Beat],
     atr: &[f64],
+    gs: f64,
+    cur: &BeatCursors,
 ) -> (Pressures, Flows, f64, f64) {
     let [lv, rv, ao, sv, pa, pv, qa, qp, qm, qt] = *v;
-    let (e, e_act, er, er_act, ea) = activations_lr_at(t, beats, atr, p);
+    let (e, e_act, er, er_act, ea) = activations_lr_at(t, beats, atr, p, cur);
     let pr = Pressures {
         lv: ventricular_pressure_beat(lv, e, e_act, p.ees_lv, p.v0_lv, p.a_lv, p.b_lv),
         rv: ventricular_pressure_beat(rv, er, er_act, p.ees_rv, p.v0_rv, p.a_rv, p.b_rv),
@@ -802,7 +949,7 @@ fn flows_beats(
         pa: (pa - p.v0_pa) / p.c_pa + p.z_pa * qp,
         pv: (1.0 + p.k_la * ea) * (pv - p.v0_pv) / p.c_pv,
     };
-    let q = valve_flows(&pr, qa, qp, qm, qt, p);
+    let q = valve_flows(&pr, qa, qp, qm, qt, p, gs);
     (pr, q, e, ea)
 }
 
@@ -872,8 +1019,10 @@ pub fn simulate_hemo_beats(
         max_step: 0.004,
         ..Options::default()
     };
+    let gs = leak_scale(p);
+    let cur = BeatCursors::new(&beats, &atr);
     let rhs = |t: f64, v: &[f64; 10]| {
-        let (_, q, _, _) = flows_beats(v, t, p, &beats, &atr);
+        let (_, q, _, _) = flows_beats(v, t, p, &beats, &atr, gs, &cur);
         [
             q.mi - q.ao,
             q.tr - q.pu,
@@ -904,7 +1053,7 @@ pub fn simulate_hemo_beats(
     let mut w = Waveforms::default();
     let mut ea_s = Vec::with_capacity(n);
     for (i, s) in samples.iter().enumerate() {
-        let (pr, q, _, ea) = flows_beats(s, t_eval[i], p, &beats, &atr);
+        let (pr, q, _, ea) = flows_beats(s, t_eval[i], p, &beats, &atr, gs, &cur);
         w.t.push(t_eval[i]);
         w.p_lv.push(pr.lv);
         w.p_rv.push(pr.rv);
@@ -922,7 +1071,8 @@ pub fn simulate_hemo_beats(
         w.v_rv.push(s[1]);
         w.v_sv.push(s[3]);
         w.v_pv.push(s[5]);
-        w.act_v.push(activations_at(t_eval[i], &beats, &atr, p).1);
+        w.act_v
+            .push(activations_at(t_eval[i], &beats, &atr, p, &cur).1);
         w.act_a.push(ea);
         ea_s.push(ea);
     }

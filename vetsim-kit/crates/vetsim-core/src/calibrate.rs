@@ -15,6 +15,7 @@ use crate::engine::{evaluate, Evaluation};
 use crate::error::{Error, LoadError};
 use crate::math;
 use crate::modules::Catalog;
+use crate::par::par_map;
 use crate::patient::Patient;
 use crate::pkpd::{timecourse, Dose, Route};
 use crate::rng::SimRng;
@@ -173,12 +174,16 @@ pub fn healthy_cohort(
             extractor(&t.var).ok_or_else(|| Error::InvalidInput(format!("variable {}", t.var)))
         })
         .collect::<Result<_, _>>()?;
-    for seed in 0..n as u64 {
-        let mut rng = SimRng::new(seed);
+    // un chien par graine : calculs indépendants, répartis sur les cœurs (ordre des graines)
+    let rows = par_map(n, |i| -> Result<Vec<f64>, Error> {
+        let mut rng = SimRng::new(i as u64);
         let pt = Patient::with_variability(&cat.patient, 20.0, &mut rng)?;
         let ev = evaluate(&pt.params)?;
-        for (j, f) in ex.iter().enumerate() {
-            values[j].push(f(&ev));
+        Ok(ex.iter().map(|f| f(&ev)).collect())
+    });
+    for row in rows {
+        for (j, v) in row?.into_iter().enumerate() {
+            values[j].push(v);
         }
     }
     Ok(targets
@@ -232,7 +237,8 @@ pub fn hrv_cohort(cat: &Catalog, targets: &[Target], n: usize) -> Result<Vec<Coh
         duration_s: HRV_DURATION_S,
         ..AutonomicOptions::default()
     };
-    for seed in 0..n as u64 {
+    let rows = par_map(n, |i| -> Result<Vec<f64>, Error> {
+        let seed = i as u64;
         let mut rng = SimRng::new(seed);
         let pt = Patient::with_variability(&cat.patient, 20.0, &mut rng)?;
         let ev = evaluate(&pt.params)?;
@@ -244,8 +250,11 @@ pub fn hrv_cohort(cat: &Catalog, targets: &[Target], n: usize) -> Result<Vec<Coh
         let h = au.hrv.ok_or_else(|| {
             Error::InvalidInput(format!("graine {seed} : moins de 20 battements"))
         })?;
-        for (j, f) in ex.iter().enumerate() {
-            values[j].push(f(&h));
+        Ok(ex.iter().map(|f| f(&h)).collect())
+    });
+    for row in rows {
+        for (j, v) in row?.into_iter().enumerate() {
+            values[j].push(v);
         }
     }
     Ok(rows_from(targets, values))
@@ -438,32 +447,51 @@ pub struct DiseaseGroup {
 
 /// Cas par stade pour MMVD, MRC et Addison (`n` cas, graines `seed0 + i`).
 pub fn disease_checks(cat: &Catalog, n: usize, seed0: u64) -> Result<Vec<DiseaseGroup>, Error> {
-    let mut out = Vec::new();
+    // groupes (maladie, stade) dans l'ordre de sortie
+    let mut groups = Vec::new();
     for id in ["mmvd", "ckd", "addison"] {
         let m = cat
             .disease(id)
             .ok_or_else(|| Error::UnknownDisease(id.into()))?;
         for st in &m.stages {
-            let mut samples = Vec::with_capacity(n);
-            let mut deaths = Vec::new();
-            for i in 0..n as u64 {
-                let mut rng = SimRng::new(seed0 + i);
-                let mut pt = Patient::with_variability(&cat.patient, 20.0, &mut rng)?;
-                pt.add_disease_staged(m, Some(&st.name), &mut rng)?;
-                match evaluate(&pt.params) {
-                    Ok(e) => samples.push(disease_values(&e)),
-                    // décès mécanistique : compté à part, hors moyennes (comme calibrate.py)
-                    Err(Error::NonViable { cause, .. }) => deaths.push(cause),
-                    Err(e) => return Err(e),
-                }
-            }
-            out.push(DiseaseGroup {
-                disease: id.into(),
-                stage: st.name.clone(),
-                samples,
-                deaths,
-            });
+            groups.push((id, m, st));
         }
+    }
+    // Tous les cas de tous les groupes dans une seule file : calculs indépendants répartis sur
+    // les cœurs (quelques cas sévères coûtent cent fois plus que les autres ; une file par
+    // groupe attendrait le plus lent de chaque groupe).
+    let cases = par_map(
+        groups.len() * n,
+        |k| -> Result<Result<Vec<f64>, &'static str>, Error> {
+            let (_, m, st) = groups[k / n];
+            let mut rng = SimRng::new(seed0 + (k % n) as u64);
+            let mut pt = Patient::with_variability(&cat.patient, 20.0, &mut rng)?;
+            pt.add_disease_staged(m, Some(&st.name), &mut rng)?;
+            match evaluate(&pt.params) {
+                Ok(e) => Ok(Ok(disease_values(&e))),
+                // décès mécanistique : compté à part, hors moyennes (comme calibrate.py)
+                Err(Error::NonViable { cause, .. }) => Ok(Err(cause)),
+                Err(e) => Err(e),
+            }
+        },
+    );
+    let mut cases = cases.into_iter();
+    let mut out = Vec::with_capacity(groups.len());
+    for (id, _, st) in &groups {
+        let mut samples = Vec::with_capacity(n);
+        let mut deaths = Vec::new();
+        for case in cases.by_ref().take(n) {
+            match case? {
+                Ok(values) => samples.push(values),
+                Err(cause) => deaths.push(cause),
+            }
+        }
+        out.push(DiseaseGroup {
+            disease: (*id).into(),
+            stage: st.name.clone(),
+            samples,
+            deaths,
+        });
     }
     Ok(out)
 }

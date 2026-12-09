@@ -20,6 +20,7 @@ statistiquement équivalente à la référence (écart relatif < 5 % OU < 3 erre
 combinées, comme le banc de calibration M5).
 Code de sortie != 0 si un critère que la référence tient échoue, ou si une métrique s'écarte."""
 import argparse, base64, io, json, os, shlex, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, 'reference/python')
 import numpy as np
 from scipy.io import wavfile
@@ -98,9 +99,13 @@ tmp = tempfile.mkdtemp()
 RUN = [c for i, c in enumerate(CASES) if not a.case or i in a.case]
 for label, hr, dis in RUN:
     rows = []
-    for seed in range(a.seed0, a.seed0 + a.seeds):
-        path = os.path.join(tmp, f'{len(results)}_{seed}.wav')
-        info = gen(hr, dis, seed, path)
+    jobs = [(seed, os.path.join(tmp, f'{len(results)}_{seed}.wav')) for seed in range(a.seed0, a.seed0 + a.seeds)]
+    if a.python:
+        infos = [gen(hr, dis, seed, path) for seed, path in jobs]
+    else:  # un processus du CLI par graine, indépendants : répartis sur les cœurs, résultats dans l'ordre des graines
+        with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+            infos = list(pool.map(lambda j: gen(hr, dis, *j), jobs))
+    for (seed, path), info in zip(jobs, infos):
         m = pcg_metrics.metrics(path)
         x = wavfile.read(path)[1]
         rr = np.diff(info['beats'])

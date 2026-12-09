@@ -22,6 +22,7 @@ pub mod kinetics;
 pub mod math;
 pub mod modules;
 pub mod ode;
+pub mod par;
 pub mod params;
 pub mod patient;
 pub mod pcg;
