@@ -15,5 +15,5 @@ EVENT,52.2,step_closure
 EVENT,62.2,end_surgery
 EVENT,62.2,vaporizer_0
 EVENT,62.2,fresh_gas_4
-EVENT,65.7,extubation
-MILESTONES,{"loc":1611.0,"intubation":1581.0,"vaporizer_off":3741.0,"swallowing":3941.0,"extubation":3951.0,"head_lift":3991.0,"sternal":null}
+EVENT,65.8,extubation
+MILESTONES,{"loc":1611.0,"intubation":1581.0,"vaporizer_off":3741.0,"swallowing":3951.0,"extubation":3961.0,"head_lift":4001.0,"sternal":null}
