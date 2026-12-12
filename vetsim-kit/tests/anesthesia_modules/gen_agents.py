@@ -47,14 +47,15 @@ M.append(mod("acepromazine", "Acépromazine", "D",
   pk(1.0, 5.0, 10.0, 20.0),
   {"type": "emax", "emax": 1.0, "ec50_mg_L": k("ace_ec50", 0.01), "hill": 1.0, "effects": [
      lin("ven_cap", "mul", k("ace_vencap", 0.3)), lin("hb", "mul", -0.21)]
-     + ([lin("map_set", "add", -k("ace_mapset", 0.0))] if k("ace_mapset", 0.0) > 0 else [])},
+     + ([lin("map_set", "add", -k("ace_mapset", 0.0))] if k("ace_mapset", 0.0) > 0 else [])
+     + ([lin("vagal_add", "add", k("ace_vagal", 0.0))] if k("ace_vagal", 0.0) > 0 else [])},
   {"classes": ["phenothiazine"], "ke0_per_min": 0.05, "im": {"f": 1.0, "ka_per_h": 2.0},
    "sedation": sat(0.3, 0.01, 1.0), "mac_reduction": sat(0.4, 0.0012, 1.0),
    "evidence": "D", "source": "PK entièrement placeholder D (seule la t½ IV de 7,1 h est publiée, Hashem 1992). Épargne de MAC plafonnée à 40 % (halothane, Heard 1986, résumé : 34 à 46 % de 0,02 à 0,2 mg/kg IM, moyenne 40 %, maximum dès 0,04 mg/kg) ; EC50 0,0012 mg/L calée le 12/12/2026 pour 34 % à 0,02 mg/kg IM avec la PK placeholder (l'ancienne valeur 0,005 donnait 24 %) : niveau C. Vérification non utilisée pour le calage : acépromazine 0,02 + méthadone 0,5 mg/kg IM, MAC de l'isoflurane −68 % (Monteiro 2016, résumé) ; modèle −65 %. Sédation placeholder."},
   ["Hashem A et al. 1992, Dtsch Tierarztl Wochenschr, PMID 1425314 (résumé)", "Rangel JPP et al. 2020, Vet Anaesth Analg, doi:10.1016/j.vaa.2020.02.007 (résumé)",
    "Sutil DV et al. 2017, Vet Anaesth Analg, doi:10.1016/j.vaa.2016.11.012 (résumé)", "Heard DJ et al. 1986, Am J Vet Res, doi:10.2460/ajvr.1986.47.10.2113 (résumé)",
    "Monteiro ER et al. 2016, Vet Anaesth Analg 43:27, doi:10.1111/vaa.12265 (résumé)"],
-  "Recalé le 12/12/2026 sur Rangel 2020 (résumé : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % non significatif, fréquence cardiaque et RVS inchangées, pas d'effet de la dose de 10 à 100 µg/kg IV). Veinodilatation ven_cap × (1 + 1·E), consigne du baroréflexe abaissée de 13 mmHg à effet maximal (map_set, mécanisme retenu pour l'absence de tachycardie réflexe : forme D) et EC50 hémodynamique 0,003 mg/L (0,01 avant) pour un effet presque maximal dès 10 µg/kg. Modèle à 0,1 mg/kg IV : PAM −18 %, FC +16 %, DC −5 % ; avant (veinodilatation seule, × (1 + 2·E)) : PAM −12 %, FC +33 %, DC −8 %. Écarts restants : la fréquence monte encore et le débit baisse moins que publié ; hémoglobine −21 % à effet maximal (CaO2 −21 %, Rangel 2020 ; séquestration splénique, Sutil 2017). Pas d'analgésie."))
+  "Recalé le 12/12/2026 sur Rangel 2020 (résumé : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % non significatif, fréquence cardiaque et RVS inchangées, pas d'effet de la dose de 10 à 100 µg/kg IV). Veinodilatation ven_cap × (1 + 1,5·E), consigne du baroréflexe abaissée de 8 mmHg à effet maximal (map_set) et tonus vagal accru (vagal_add + 0,2·E) : ces deux derniers termes sont les mécanismes retenus pour l'absence de tachycardie réflexe (forme D, valeurs calées). EC50 hémodynamique 0,003 mg/L (0,01 avant) pour un effet presque maximal dès 10 µg/kg. Modèle, doses cumulées jusqu'à 0,1 mg/kg IV : PAM −18 %, FC +3 %, volume d'éjection −14 %, DC −11 %, RVS −8 % ; avant ce recalage (veinodilatation seule, × (1 + 2·E)) : PAM −12 %, FC +33 %, DC −8 %. Le terme vagal abaisse la fréquence d'environ 13/min sous isoflurane dans le rejeu de Höglund 2016 ; il a été introduit avec le second recalage des halogénés, qui la remonte d'autant. Hémoglobine −21 % à effet maximal (CaO2 −21 %, Rangel 2020 ; séquestration splénique, Sutil 2017). Pas d'analgésie."))
 M.append(mod("methadone", "Méthadone", "C",
   pk(3.0, 4.0, 25.0, 30.0),
   {"type": "emax", "emax": 1.0, "ec50_mg_L": OPIOID_THER_EC50, "hill": 1.3, "effects": OPIOID_EFFECTS,
@@ -146,8 +147,8 @@ M.append(mod("atipamezole", "Atipamézole", "C",
    "antagonist": {"targets": ["dexmedetomidine"], "ki_mg_L": 0.005},
    "evidence": "C", "source": "PK IM : Cl/F 554 mL/h/kg (9,23 mL/min/kg en supposant F = 1, D), Vz/F 1,49 L/kg (partage Vc/Vp D), ka 9,56 h⁻¹ calculé sur le Tmax de 0,35 h et la t½ de 1,8 h (Cowan 2026, lu). Ki et ke0 placeholders D (éveil en 3 à 7 min après atipamézole IM, Vainio & Vähä-Vahe 1990, résumé)."},
   ["Cowan R et al. 2026, J Vet Pharmacol Ther (PMC13159760, lu)", "Vainio O, Vähä-Vahe T 1990, J Vet Pharmacol Ther, doi:10.1111/j.1365-2885.1990.tb00742.x (résumé)",
-   "Turunen H et al. 2019, Am J Vet Res, doi:10.2460/ajvr.80.10.912 (résumé)"],
-  "Antagonisme compétitif de la dexmédétomidine (EC50 de toutes ses courbes multipliées par 1 + C/Ki). Rechute de sédation possible quand l'atipamézole s'élimine avant l'agoniste (Turunen 2019)."))
+   "Turunen H et al. 2019, Am J Vet Res, doi:10.2460/ajvr.80.10.912 (résumé)", "Ko JC et al. 2013, J Am Vet Med Assoc, doi:10.2460/javma.242.3.339 (résumé)"],
+  "Antagonisme compétitif de la dexmédétomidine (EC50 de toutes ses courbes multipliées par 1 + C/Ki). Rechute de sédation possible quand l'atipamézole s'élimine avant l'agoniste (Turunen 2019). Rejeu du 12/12/2026 : 100 µg/kg IM, 30 min après 10 µg/kg IM de dexmédétomidine, la sédation est levée en 6 min et la fréquence cardiaque remonte de 37 à 65/min sans retrouver sa valeur de base (86), comme chez Turunen 2019 (fréquence et index cardiaque non restaurés, résumé) ; 150 µg/kg IM, 60 min après 15 µg/kg, elle remonte à 72/min (retour aux valeurs de base chez Ko 2013, résumé)."))
 M.append(mod("naloxone", "Naloxone", "C",
   pk(2.1, 1.0, 58.0, 30.0),
   {"type": "emax", "emax": 1.0, "ec50_mg_L": 1.0, "hill": 1.0, "effects": []},

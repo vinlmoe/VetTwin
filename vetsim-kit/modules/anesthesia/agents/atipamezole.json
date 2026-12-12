@@ -48,7 +48,8 @@
  "refs": [
   "Cowan R et al. 2026, J Vet Pharmacol Ther (PMC13159760, lu)",
   "Vainio O, Vähä-Vahe T 1990, J Vet Pharmacol Ther, doi:10.1111/j.1365-2885.1990.tb00742.x (résumé)",
-  "Turunen H et al. 2019, Am J Vet Res, doi:10.2460/ajvr.80.10.912 (résumé)"
+  "Turunen H et al. 2019, Am J Vet Res, doi:10.2460/ajvr.80.10.912 (résumé)",
+  "Ko JC et al. 2013, J Am Vet Med Assoc, doi:10.2460/javma.242.3.339 (résumé)"
  ],
- "notes": "Antagonisme compétitif de la dexmédétomidine (EC50 de toutes ses courbes multipliées par 1 + C/Ki). Rechute de sédation possible quand l'atipamézole s'élimine avant l'agoniste (Turunen 2019)."
+ "notes": "Antagonisme compétitif de la dexmédétomidine (EC50 de toutes ses courbes multipliées par 1 + C/Ki). Rechute de sédation possible quand l'atipamézole s'élimine avant l'agoniste (Turunen 2019). Rejeu du 12/12/2026 : 100 µg/kg IM, 30 min après 10 µg/kg IM de dexmédétomidine, la sédation est levée en 6 min et la fréquence cardiaque remonte de 37 à 65/min sans retrouver sa valeur de base (86), comme chez Turunen 2019 (fréquence et index cardiaque non restaurés, résumé) ; 150 µg/kg IM, 60 min après 15 µg/kg, elle remonte à 72/min (retour aux valeurs de base chez Ko 2013, résumé)."
 }

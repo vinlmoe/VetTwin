@@ -494,28 +494,78 @@ fn propofol_dose() {
     }
 }
 
-fn atipamezole() {
+/// Antagonisation : dexmédétomidine IM, puis atipamézole IM après `delay_s`. Turunen 2019 (médétomidine
+/// 20 µg/kg, atipamézole 100 µg/kg à 30 min) : fréquence et index cardiaque non restaurés. Ko 2013
+/// (dexmédétomidine 15 µg/kg avec buprénorphine, atipamézole 150 µg/kg à 60 min) : retour aux valeurs de base.
+fn atipamezole(dex_mg_kg: f64, delay_s: f64, atip_mg_kg: f64) {
     let mut s = session();
     let h0 = run(&mut s, 30.0, 10.0).eval.as_ref().unwrap().params.hr;
-    s.apply(bolus("dexmedetomidine", 0.01, AdminRoute::Im))
+    s.apply(bolus("dexmedetomidine", dex_mg_kg, AdminRoute::Im))
         .unwrap();
-    let sn = run(&mut s, 1200.0, 30.0);
+    let sn = run(&mut s, delay_s, 30.0);
     let hd = sn.eval.as_ref().unwrap().params.hr;
-    s.apply(bolus("atipamezole", 0.1, AdminRoute::Im)).unwrap();
+    s.apply(bolus("atipamezole", atip_mg_kg, AdminRoute::Im))
+        .unwrap();
     let t0 = s.time_s();
     let (mut t_sed, mut t_hr) = (None, None);
-    for _ in 0..240 {
+    let mut at = String::new();
+    for i in 1..=720 {
         let sn = s.step(5.0).unwrap();
+        let hr = sn.eval.as_ref().unwrap().params.hr;
         if t_sed.is_none() && sn.depth.sedation < 0.1 {
             t_sed = Some((sn.t_s - t0) / 60.0);
         }
-        if t_hr.is_none() && sn.eval.as_ref().unwrap().params.hr > 0.8 * h0 {
+        if t_hr.is_none() && hr > 0.8 * h0 {
             t_hr = Some((sn.t_s - t0) / 60.0);
+        }
+        if [60, 120, 360, 720].contains(&i) {
+            at += &format!(
+                " ; {} min FC {:.0} sédation {:.2}",
+                i / 12,
+                hr,
+                sn.depth.sedation
+            );
         }
     }
     println!(
-        "atipamezole 100 µg/kg IM après dex 10 µg/kg IM (20 min) : FC {h0:.0} → {hd:.0} ; sédation < 0,1 à {t_sed:.1?} min ; FC > 80 % de base à {t_hr:.1?} min"
+        "atipamezole {:.0} µg/kg IM, {:.0} min après dex {:.0} µg/kg IM : FC {h0:.0} → {hd:.0} ; sédation < 0,1 à {t_sed:.1?} min ; FC > 80 % de base à {t_hr:.1?} min{at}",
+        atip_mg_kg * 1000.0,
+        delay_s / 60.0,
+        dex_mg_kg * 1000.0
     );
+}
+
+/// Acépromazine chez le chien vigile, doses cumulées de 10, 25, 50 et 100 µg/kg IV toutes les 20 min
+/// (Rangel 2020, résumé : PAM −17 %, volume d'éjection −16 %, FC et RVS inchangées, pas d'effet de la dose).
+fn acepromazine() {
+    let mut s = session();
+    let b = run(&mut s, 30.0, 10.0);
+    let (h0, p0, c0) = {
+        let e = b.eval.as_ref().unwrap();
+        (e.params.hr, e.hemo.summary.map, e.hemo.summary.co)
+    };
+    let mut out = vec![];
+    for (cum, d) in [(10.0, 0.01), (25.0, 0.015), (50.0, 0.025), (100.0, 0.05)] {
+        s.apply(Event::Bolus {
+            agent: "acepromazine".into(),
+            mg_per_kg: d,
+            route: AdminRoute::Iv,
+            duration_s: Some(30.0),
+        })
+        .unwrap();
+        let sn = run(&mut s, 1200.0, 10.0);
+        let e = sn.eval.as_ref().unwrap();
+        let (h, p, c) = (e.params.hr, e.hemo.summary.map, e.hemo.summary.co);
+        out.push(format!(
+            "{cum} µg/kg FC {:+.0} % PAM {:+.0} % DC {:+.0} % VES {:+.0} % RVS {:+.0} %",
+            100.0 * (h / h0 - 1.0),
+            100.0 * (p / p0 - 1.0),
+            100.0 * (c / c0 - 1.0),
+            100.0 * ((c / h) / (c0 / h0) - 1.0),
+            100.0 * ((p / c) / (p0 / c0) - 1.0)
+        ));
+    }
+    println!("acépromazine IV cumulée : {}", out.join(" ; "));
 }
 
 fn main() {
@@ -734,6 +784,13 @@ fn main() {
         }
     }
     if on("atipamezole") {
-        atipamezole();
+        atipamezole(0.01, 1200.0, 0.1);
+    }
+    if on("acepromazine") {
+        acepromazine();
+    }
+    if on("atipamezole2") {
+        atipamezole(0.01, 1800.0, 0.1);
+        atipamezole(0.015, 3600.0, 0.15);
     }
 }

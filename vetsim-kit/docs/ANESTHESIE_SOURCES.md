@@ -151,3 +151,11 @@ Usage dans le modèle (anesthesia_model 1.9.0) : le blocage de la réponse auton
 - Acépromazine, doses cumulées de 10 à 100 µg/kg IV chez le chien vigile : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % (non significatif), CaO2 −21 %, FC et RVS inchangées, pas d'effet de la dose (Rangel 2020, Vet Anaesth Analg 47:447, résumé). Modèle : PAM −18 %, FC +16 %, DC −5 %.
 - Conséquence sur le rejeu de Höglund 2016, sans réajustement : PAS 78 / 87 / 102 / 101 mmHg, FC 90 / 93 / 96 / 95/min.
 
+## Second recalage : acépromazine et halogénés ensemble (12/12/2026)
+
+- Acépromazine : veinodilatation × (1 + 1,5·E), consigne du baroréflexe −8 mmHg, tonus vagal +0,2·E. Doses cumulées de 10 à 100 µg/kg IV (scénario `acepromazine` du banc) : PAM −18 %, FC +3 %, volume d'éjection −14 %, DC −11 %, RVS −8 % (Rangel 2020 : −17 %, inchangée, −16 %, jusqu'à −19 %, inchangée).
+- Halogénés : c = 0,27, b = 0,30, v = 0,08. Isoflurane à 1,2 puis 2 MAC : PAM −20 / −41, FC +36 / +47, DC +1 / −19 (Bernard 1990 : −22 / −38 ; +60 / +54 ; 0 / −17).
+- Les deux corrections se compensent dans le rejeu de Höglund 2016 (gains de la nociception inchangés) : PAS 78 / 86 / 98 / 98 mmHg, FC 88 / 90 / 94 / 91/min.
+- Écart aggravé : propofol après acépromazine + méthadone, PAM −39 % et FC +82 % (Cattai 2018 : −31 %, +62 %).
+- Atipamézole : Turunen 2019 (Am J Vet Res 80:912, résumé), 100 µg/kg IM 30 min après médétomidine 20 µg/kg IM : fréquence et index cardiaque non restaurés, rechutes de sédation. Ko 2013 (J Am Vet Med Assoc 242:339, résumé), 150 µg/kg IM 1 h après dexmédétomidine 15 µg/kg + buprénorphine : retour de la FC et du DC aux valeurs de base. Modèle : 65/min (base 86) dans le premier protocole, 72/min dans le second.
+

@@ -34,7 +34,7 @@
       1,
       {
        "mul": [
-        1.0,
+        1.5,
         "E"
        ]
       }
@@ -61,7 +61,17 @@
     "op": "add",
     "expr": {
      "mul": [
-      -13.0,
+      -8.0,
+      "E"
+     ]
+    }
+   },
+   {
+    "param": "vagal_add",
+    "op": "add",
+    "expr": {
+     "mul": [
+      0.2,
       "E"
      ]
     }
@@ -97,5 +107,5 @@
   "Heard DJ et al. 1986, Am J Vet Res, doi:10.2460/ajvr.1986.47.10.2113 (résumé)",
   "Monteiro ER et al. 2016, Vet Anaesth Analg 43:27, doi:10.1111/vaa.12265 (résumé)"
  ],
- "notes": "Recalé le 12/12/2026 sur Rangel 2020 (résumé : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % non significatif, fréquence cardiaque et RVS inchangées, pas d'effet de la dose de 10 à 100 µg/kg IV). Veinodilatation ven_cap × (1 + 1·E), consigne du baroréflexe abaissée de 13 mmHg à effet maximal (map_set, mécanisme retenu pour l'absence de tachycardie réflexe : forme D) et EC50 hémodynamique 0,003 mg/L (0,01 avant) pour un effet presque maximal dès 10 µg/kg. Modèle à 0,1 mg/kg IV : PAM −18 %, FC +16 %, DC −5 % ; avant (veinodilatation seule, × (1 + 2·E)) : PAM −12 %, FC +33 %, DC −8 %. Écarts restants : la fréquence monte encore et le débit baisse moins que publié ; hémoglobine −21 % à effet maximal (CaO2 −21 %, Rangel 2020 ; séquestration splénique, Sutil 2017). Pas d'analgésie."
+ "notes": "Recalé le 12/12/2026 sur Rangel 2020 (résumé : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % non significatif, fréquence cardiaque et RVS inchangées, pas d'effet de la dose de 10 à 100 µg/kg IV). Veinodilatation ven_cap × (1 + 1,5·E), consigne du baroréflexe abaissée de 8 mmHg à effet maximal (map_set) et tonus vagal accru (vagal_add + 0,2·E) : ces deux derniers termes sont les mécanismes retenus pour l'absence de tachycardie réflexe (forme D, valeurs calées). EC50 hémodynamique 0,003 mg/L (0,01 avant) pour un effet presque maximal dès 10 µg/kg. Modèle, doses cumulées jusqu'à 0,1 mg/kg IV : PAM −18 %, FC +3 %, volume d'éjection −14 %, DC −11 %, RVS −8 % ; avant ce recalage (veinodilatation seule, × (1 + 2·E)) : PAM −12 %, FC +33 %, DC −8 %. Le terme vagal abaisse la fréquence d'environ 13/min sous isoflurane dans le rejeu de Höglund 2016 ; il a été introduit avec le second recalage des halogénés, qui la remonte d'autant. Hémoglobine −21 % à effet maximal (CaO2 −21 %, Rangel 2020 ; séquestration splénique, Sutil 2017). Pas d'analgésie."
 }
