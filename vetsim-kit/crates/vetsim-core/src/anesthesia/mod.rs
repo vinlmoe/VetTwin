@@ -1499,7 +1499,11 @@ impl Session {
             let an = a.anesthesia.as_ref();
             let ka_im = an.and_then(|x| x.im).map_or(0.0, |r| r.ka_per_h / 60.0);
             let ka_sc = an.and_then(|x| x.sc).map_or(0.0, |r| r.ka_per_h / 60.0);
-            let (cl, q) = (k.cl / 60.0, k.q / 60.0); // L/min
+            let (mut cl, q) = (k.cl / 60.0, k.q / 60.0); // L/min
+            if let Some(cs) = an.and_then(|x| x.clearance_saturation) {
+                // clairance décroissante avec la concentration plasmatique (dexmédétomidine)
+                cl *= cs.factor(y[i + 2] / k.vc, self.shift(j));
+            }
             let input = self.cri[j] * bw / 60.0 + self.push_now[j]; // mg/min
             dy[i] = -ka_im * y[i];
             dy[i + 1] = -ka_sc * y[i + 1];

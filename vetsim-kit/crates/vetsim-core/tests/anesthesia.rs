@@ -397,6 +397,34 @@ fn atipamezole_reverses_dexmedetomidine() {
     assert!(h1 > h0);
 }
 
+/// Clairance de la dexmédétomidine décroissante avec la concentration : à débit six fois plus élevé,
+/// la concentration d'équilibre est plus de six fois plus haute (Pascoe 2006 : 0,198 et 1,903 ng/mL
+/// à 0,5 et 3 µg/kg/h, rapport 9,6).
+#[test]
+fn dexmedetomidine_clearance_falls_with_concentration() {
+    let cp = |rate_mg_kg_h: f64| {
+        let mut s = session();
+        s.apply(Event::Cri {
+            agent: "dexmedetomidine".into(),
+            mg_per_kg_h: rate_mg_kg_h,
+        })
+        .unwrap();
+        let sn = run(&mut s, 5400.0, 30.0);
+        sn.agents
+            .iter()
+            .find(|x| x.id == "dexmedetomidine")
+            .unwrap()
+            .cp
+    };
+    let (lo, hi) = (cp(0.0005), cp(0.003));
+    assert!(lo > 0.0, "concentration {lo}");
+    assert!(
+        hi / lo > 7.0 && hi / lo < 14.0,
+        "rapport des concentrations {} pour un rapport des débits de 6",
+        hi / lo
+    );
+}
+
 #[test]
 fn premedication_reduces_propofol_requirement() {
     // pic d'indice de perte de conscience après 2,6 mg/kg de propofol, avec et sans prémédication

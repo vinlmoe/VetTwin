@@ -100,6 +100,8 @@ Les effets hémodynamiques du propofol et de l'alfaxalone sont plasmatiques ($EP
 (intubation à 140 s, Cattai 2018).
 Un antagoniste multiplie toutes les EC50 de ses cibles par $1 + \sum C_{e,ant}/K_i$ (antagonisme compétitif).
 
+\textbf{Clairance dépendante de la concentration (12/12/2026).} Un agent peut déclarer un bloc \vp{clearance_saturation} : sa clairance vaut alors $CL \cdot \bigl(f_{min} + (1 - f_{min})/(1 + (C_p/C_{50})^h)\bigr)$, où $CL$ est la clairance du bloc \vp{pk}, atteinte à concentration nulle. Seule la dexmédétomidine l'utilise ($CL = 45$~mL/min/kg, $f_{min} = 0{,}2$, $C_{50} = 2$~ng/mL, $h = 1$) : les clairances publiées chez le chien vont de 8~mL/min/kg après un bolus de 5~µg/kg (Dent 2019) à 42 en perfusion de 0,5~µg/kg/h (déduite de Pascoe 2006), et un antagoniste périphérique fait plus que la doubler (Bennett 2016). Un antagoniste de l'agent multiplie $C_{50}$ comme ses EC50 : l'atipamézole accélère donc l'élimination de la dexmédétomidine. Forme et constantes calées, mécanisme admis.
+
 \subsection{Stocks de CO$_2$ et d'O$_2$}
 \[
 C_{CO_2}\,\frac{\dd P_aCO_2}{\dd t} = \dot V_{CO_2} - \frac{\dot V_A\,P_aCO_2}{0{,}863},\qquad
@@ -230,6 +232,7 @@ Test & Propriété \\
 \vp{untreated_apnea_desaturates_then_causes_hypoxic_arrest} & apnée totale : désaturation puis arrêt hypoxique. \\
 \vp{sevoflurane_recovers_faster_than_isoflurane} & retour de la déglutition plus précoce (ordre de Lopez 2009). \\
 \vp{atipamezole_reverses_dexmedetomidine} & sédation levée, FC remontée. \\
+\vp{dexmedetomidine_clearance_falls_with_concentration} & débit de perfusion $\times 6$ : concentration d'équilibre $\times 7$ à 14 (Pascoe 2006 : $\times 9{,}6$). \\
 \vp{premedication_reduces_propofol_requirement} & 2,6 mg/kg de propofol : inconscience seulement après prémédication. \\
 \vp{uncontrolled_nociception_sensitizes_and_ketamine_limits_it} & sensibilisation, freinée par la kétamine. \\
 \vp{anesthesia_cools_and_warming_limits_it} & hypothermie peropératoire, limitée par le réchauffement. \\

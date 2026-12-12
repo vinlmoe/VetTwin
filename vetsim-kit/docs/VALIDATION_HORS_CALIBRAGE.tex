@@ -805,9 +805,30 @@ Acépromazine : veinodilatation $\times(1 + 1{,}5\,E)$, consigne du baroréflexe
 
 Scénarios rejoués après ce recalage, valeurs qui changent : isoflurane 2 MAC en ventilation spontanée, FC 117/min, PAM 70~mmHg, DC 3,08~L/min (104, 65 et 2,87 avant) ; hémorragie sous isoflurane 1,3 MAC, décès à 35\,\% de la volémie (30\,\% avant) ; extubation après 2~h d'isoflurane à 1,5 MAC, 22,8 min (22,4). Inchangés : PaO$_2$ sous oxygène (524 à 550~mmHg), décubitus sternal à 1 MAC (9,0 min), apnée sous oxygène (désaturation à 6,0 min, arrêt à 12,5 min), captation, température, épargne de MAC, doses de propofol.
 
-\textbf{Atipamézole.} Le rejeu de deux protocoles publiés (scénario \vp{atipamezole2}) montre que le comportement du modèle n'est pas un écart : 100~µg/kg IM, 30 min après 10~µg/kg IM de dexmédétomidine, la sédation est levée en 6,4 min et la fréquence remonte de 37 à 65/min sans retrouver sa valeur de base (86), comme chez Turunen 2019 (fréquence et index cardiaque non restaurés, résumé) ; 150~µg/kg IM, 60 min après 15~µg/kg, elle remonte à 72/min, soit 84\,\% de la base (retour aux valeurs de base chez Ko 2013, résumé).
+\section{Dexmédétomidine : clairance dépendante de la concentration (12/12/2026)}
 
-\textbf{Dexmédétomidine en perfusion.} Les concentrations restent 1,4 à 2,3 fois celles de Pascoe 2006. Les clairances publiées vont de 8 (Dent 2019) à 16--21 (Kuusela 2000) et 26--42~mL/min/kg (déduites de Pascoe 2006) ; la valeur du modèle, 20, est au milieu géométrique de cet intervalle et aucune valeur ne satisfait les trois études. Écart non réductible avec les sources lues.
+Les clairances publiées chez le chien s'ordonnent selon la concentration atteinte : 8~mL/min/kg après 5~µg/kg IV (Dent 2019, résumé), 16 à 21 après 10 et 20~µg/kg IV (Kuusela 2000, résumé), 26 puis 42 déduites des perfusions de 3 et 0,5~µg/kg/h (Pascoe 2006, résumé, en supposant l'équilibre atteint), 35 à 70 déduites de 0,23 à 0,47~ng/mL à 25~µg/m$^2$/h (Lin 2008, résumé). La clairance fait plus que doubler quand un antagoniste périphérique lève la vasoconstriction (Bennett 2016, résumé) et décroît avec l'exposition chez l'homme (Alvarez-Jimenez 2022, résumé). Une clairance unique ne pouvait donc pas reproduire à la fois les bolus et les perfusions.
+
+Moteur : bloc \vp{clearance_saturation} du module, $CL = 45 \times (0{,}2 + 0{,}8/(1 + C_p/2~\text{ng/mL}))$~mL/min/kg ; volume central 0,30~L/kg, périphérique 1,0~L/kg, échange 40~mL/min/kg. Épargne de MAC recalée (EC50 0,68~ng/mL, pente 1,05) ; autres concentrations d'effet inchangées.
+
+\begin{center}
+\begin{tabular}{@{}p{8.2cm}lll@{}}
+\toprule
+Cible & Publié & Avant & Après\\
+\midrule
+Perfusion 0,5~µg/kg/h, plasma à 60 min (Pascoe 2006) & 0,198 ng/mL & 0,45 & 0,21\\
+Perfusion 3~µg/kg/h, plasma à 60 min (Pascoe 2006) & 1,903 ng/mL & 2,69 & 1,85\\
+Épargne de MAC à 0,5 et 3~µg/kg/h (Pascoe 2006) & 18 ; 59\,\% & 18 ; 59 & 18 ; 59\\
+Épargne de MAC à 2~µg/kg/h, hors calage (Acevedo-Arcique 2014) & 43,4\,\% & 50 & 50\\
+10~µg/kg IM à 15 min, FC ; DC & $-55$ ; $-59$\,\% & $-57$ ; $-59$ & $-57$ ; $-59$\\
+Propofol pour la perte de conscience après dexmédétomidine 5~µg/kg + méthadone & 2,5 ; 1,8 mg/kg & 2,2 & 2,2\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Calculé sur la pharmacocinétique seule : 5,6~ng/mL 15 min après 10~µg/kg IV (Kuusela 2000 : 5,5 au pic de sédation), 12,4 après 20~µg/kg (14,0), demi-vie de 36 min après 5~µg/kg IV (Dent 2019 : 36). Écart restant : la clairance apparente après bolus (dose/AUC) est de 21 à 26~mL/min/kg, pour 8 chez Dent 2019. Les effets durent moins longtemps qu'avant : après 1~µg/kg IV, la fréquence est à $-14$\,\% à 60 min ($-27$\,\% avant).
+
+\textbf{Atipamézole.} Le comportement du modèle a été comparé à deux protocoles publiés (scénario \vp{atipamezole2}). L'atipamézole décale aussi la concentration de demi-effet de la clairance, donc la dexmédétomidine s'élimine plus vite après antagonisation. 100~µg/kg IM, 30 min après 10~µg/kg IM de dexmédétomidine : sédation levée en 5,0 min, fréquence de 37 à 74/min, soit 85\,\% de la base (86) ; chez Turunen 2019 (résumé), fréquence et index cardiaque ne sont pas restaurés. 150~µg/kg IM, 60 min après 15~µg/kg : 76/min, soit 88\,\% ; chez Ko 2013 (résumé), retour aux valeurs de base. Avant la clairance dépendante de la concentration, ces deux rejeux donnaient 65 et 72/min.
 
 \section{Effet sur les références du projet}
 \begin{itemize}

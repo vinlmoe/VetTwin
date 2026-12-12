@@ -159,3 +159,11 @@ Usage dans le modèle (anesthesia_model 1.9.0) : le blocage de la réponse auton
 - Écart aggravé : propofol après acépromazine + méthadone, PAM −39 % et FC +82 % (Cattai 2018 : −31 %, +62 %).
 - Atipamézole : Turunen 2019 (Am J Vet Res 80:912, résumé), 100 µg/kg IM 30 min après médétomidine 20 µg/kg IM : fréquence et index cardiaque non restaurés, rechutes de sédation. Ko 2013 (J Am Vet Med Assoc 242:339, résumé), 150 µg/kg IM 1 h après dexmédétomidine 15 µg/kg + buprénorphine : retour de la FC et du DC aux valeurs de base. Modèle : 65/min (base 86) dans le premier protocole, 72/min dans le second.
 
+## Dexmédétomidine : clairance dépendante de la concentration (12/12/2026)
+
+- Lin 2008 (Vet Anaesth Analg 35:141, résumé) : charge 25 µg/m² puis 25 µg/m²/h pendant 24 h chez dix beagles ; concentration plasmatique moyenne 0,23 à 0,47 ng/mL, demi-vie d'élimination d'environ 0,46 h.
+- Bennett 2016 (J Vet Pharmacol Ther 39:336, résumé) : médétomidine 10 µg/kg IV avec ou sans MK-467 250 µg/kg ; clairance apparente de la dexmédétomidine plus que doublée avec MK-467, attribuée à la levée de la vasoconstriction.
+- Alvarez-Jimenez 2022 (Anesthesiology 136:279, résumé, homme) : la clairance décroît quand l'exposition augmente ; modèle à élimination non linéaire supérieur au modèle linéaire ; le débit cardiaque n'explique pas la variabilité de la clairance.
+- Modèle : CL = 45 mL/min/kg × (0,2 + 0,8 / (1 + Cp / 2 ng/mL)) ; Vc 0,30, Vp 1,0 L/kg, Q 40 mL/min/kg. Perfusions de Pascoe 2006 : 0,21 et 1,85 ng/mL à 60 min (0,198 et 1,903 mesurées). Épargne de MAC : EC50 0,68 ng/mL, pente 1,05.
+- L'atipamézole décale la concentration de demi-effet de la clairance. Rejeux : 74/min (Turunen 2019) et 76/min (Ko 2013) pour une base de 86.
+
