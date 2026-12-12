@@ -116,3 +116,12 @@ Recherche du 19/11/2026. Les bases de RCP (ircp.anmv.anses.fr, med-vet.fr, medic
 - Oxygénation apnéique par cathéter : PaCO2 +1,3 à +2,0 mmHg/min (Yokota 2019, Eur J Cardiothorac Surg, résumé).
 
 Comparaison du modèle : apnée totale sous O2 pur (PAO2 660) : SpO2 < 90 % à 5,8 min, arrêt à 11,6 min, PaCO2 96 ; flow-by (FiO2 0,40 du modèle) : 105 s ; air ambiant en apnée stricte : environ 25 s (réserve de la CRF ≈ 1 min de VO2 ; pas de mesure publiée d'apnée stricte à l'air trouvée).
+
+## Réponse hémodynamique à la stimulation chirurgicale (recherche du 12/12/2026)
+
+- Ovariohystérectomie, huit chiennes saines de 17,5 ± 7 kg, acépromazine 0,03 mg/kg IM + méthadone 0,2 mg/kg SC, propofol 4,1 ± 1 mg/kg, isoflurane télé-expiratoire 1,9 à 2,2 %, ventilation spontanée : PAS 77,6 ± 12 / 88,5 ± 18 / 105,6 ± 20 / 98,8 ± 21 mmHg et FC 89,5 ± 22 / 91,5 ± 22 / 89,6 ± 20 / 95,2 ± 19 /min avant incision, de l'incision à l'ouverture, au retrait des ovaires, puis jusqu'à la fin (Höglund 2016, Acta Vet Scand 58:80, doi:10.1186/s13028-016-0263-y, PMC5112883, lu).
+- Même protocole, dix chiennes : la pression monte au retrait de chaque ovaire, la FC au premier seulement ; l'isoflurane télé-expiratoire ne change pas (Höglund 2014, Vet Surg 43:852, doi:10.1111/j.1532-950X.2014.12264.x, résumé).
+- Sévoflurane, cinq beagles, stimulation électrique à 0,7, 1,0 et 1,3 MAC-BAR : la PAM monte à la stimulation, pas la FC ; MAC-BAR 2,26 % ; ni le fentanyl ni le maropitant ne l'abaissent (Thomas 2025, Am J Vet Res 86(3), doi:10.2460/ajvr.24.08.0232, résumé).
+- La kétamine abaisse la MAC-BAR du sévoflurane de 22 % au plus (Love 2011, Vet Anaesth Analg 38:292, doi:10.1111/j.1467-2995.2011.00616.x, résumé).
+
+Usage dans le modèle (anesthesia_model 1.9.0) : le blocage de la réponse autonome est calculé sur la profondeur hypnotique sans l'épargne de MAC ; les gains `r_sys` (1,2·NU), `map_set` (80·NU), `s0` (0,3·NU) et `vagal_add` (−0,1·NU) sont ajustés sur Höglund 2016. Modèle rejoué sur ce protocole : PAS 77 / 88 / 104 / 103 mmHg, FC 92 / 95 / 98 / 98 /min. Avant la correction : 77 / 82 / 87 / 91 mmHg. La série a servi à l'ajustement : elle n'est plus une validation indépendante.

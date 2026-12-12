@@ -1120,8 +1120,12 @@ impl Session {
         let pd = self.pd_summary();
         let depth = self.depth(&pd);
         let (n_eff, moving) = self.stimulus(&depth);
+        // Blocage de la réponse autonome par la profondeur hypnotique seule (multiples de MAC,
+        // corrigés de la température), sans l'épargne de MAC `R` : un analgésique agit ici par
+        // `antinoc`, pas deux fois, et un sédatif non analgésique n'émousse pas la réponse.
         let a_depth = {
-            let x = math::pow(depth.delta.max(0.0), self.model.bar_hill);
+            let h = depth.hypnotic / self.temp_factor();
+            let x = math::pow(h.max(0.0), self.model.bar_hill);
             x / (math::pow(self.model.mac_bar, self.model.bar_hill) + x)
         };
         let nu_target = n_eff * (1.0 - pd.antinoc) * (1.0 - a_depth);

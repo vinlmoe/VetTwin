@@ -1,7 +1,7 @@
 {
  "schema_version": "1.0.0",
  "id": "anesthesia_model",
- "version": "1.8.0",
+ "version": "1.9.0",
  "name": {
   "fr": "Constantes du modèle d'anesthésie"
  },
@@ -263,7 +263,7 @@
    "op": "add",
    "expr": {
     "mul": [
-     0.4,
+     0.3,
      "NU"
     ]
    },
@@ -277,7 +277,7 @@
    "op": "add",
    "expr": {
     "mul": [
-     -0.3,
+     -0.1,
      "NU"
     ]
    }
@@ -322,8 +322,7 @@
      1,
      {
       "mul": [
-       0.5,
-       0.4,
+       1.2,
        "NU"
       ]
      }
@@ -348,7 +347,7 @@
    "op": "add",
    "expr": {
     "mul": [
-     20,
+     80,
      "NU"
     ]
    }
@@ -453,9 +452,12 @@
   "Cain SM 1977, J Appl Physiol 42:228, doi:10.1152/jappl.1977.42.2.228 (résumé)",
   "DeBehnke DJ et al. 1995, Resuscitation 30:169, doi:10.1016/0300-9572(95)00873-r (résumé)",
   "McNally EM et al. 2009, Am J Vet Res 70:1333, doi:10.2460/ajvr.70.11.1333 (résumé)",
-  "Ambros B et al. 2018, Vet Anaesth Analg 45:452, doi:10.1016/j.vaa.2018.03.004 (résumé)"
+  "Ambros B et al. 2018, Vet Anaesth Analg 45:452, doi:10.1016/j.vaa.2018.03.004 (résumé)",
+  "Höglund OV et al. 2016, Acta Vet Scand 58:80, doi:10.1186/s13028-016-0263-y (PMC5112883, lu)",
+  "Höglund OV et al. 2014, Vet Surg 43:852, doi:10.1111/j.1532-950X.2014.12264.x (résumé)",
+  "Thomas C et al. 2025, Am J Vet Res 86(3), doi:10.2460/ajvr.24.08.0232 (résumé)"
  ],
- "notes": "Tous placeholders D : mécanismes posés, valeurs à sourcer. Tissus : répartition classique des modèles physiologiques d'absorption (groupe richement vascularisé 9 % du poids et 75 % du débit ; muscle 50 % / 19 % ; graisse 20 % / 6 %), d'origine humaine, non lue. Nociception : une activation sympathique Δs = 0,4·NU (gain placeholder D) relève le tonus de base s0 et retire du tonus vagal (vagal_add − 0,3·NU, placeholder D) : FC et, avec les coefficients mêmes du baroréflexe du moteur (MODEL_SPEC §3 : ees × (1 + 0,4·Δs), r_sys × (1 + 0,5·Δs), vol_shift + 0,2·85·bw·Δs), l'inotropisme, les RVS et le recrutement veineux, que le baroréflexe calcule par rapport à s0 ; elle réinitialise le baroréflexe vers le haut (map_set + 20·NU mmHg, réaction de défense : amplitude placeholder D), sans quoi le baroréflexe opposerait une bradycardie à l'hypertension de la stimulation ; elle relève aussi la commande ventilatoire, et, par l'état de stress lent, VO2, VCO2 et la glycémie. Température : Q10 = 2 sur VO2 et VCO2 (exp(ln2/10·ΔT)). Les ESV de stress (vpc_rate) ne sont pas branchées : elles basculeraient l'évaluation sur la conduction battement par battement. Dette d'O2 : la fraction DEBT de la dette tolérée déprime la contractilité (ees × (1 − 0,7·DEBT)) et la FC (hr × (1 − 0,6·DEBT), bradycardie hypoxique) : placeholders D ; l'arrêt survient quand la dette tolérée est atteinte.",
+ "notes": "Placeholders D sauf mention : mécanismes posés, valeurs à sourcer. Tissus : répartition classique des modèles physiologiques d'absorption (groupe richement vascularisé 9 % du poids et 75 % du débit ; muscle 50 % / 19 % ; graisse 20 % / 6 %), d'origine humaine, non lue. Nociception : la réponse NU = N_eff·(1 − antinociception)·(1 − blocage), où le blocage dépend de la seule profondeur hypnotique (multiples de MAC corrigés de la température, sans l'épargne de MAC des prémédications : un morphinique agit par son antinociception, pas deux fois ; un sédatif non analgésique n'émousse pas la réponse). Les gains sont ajustés (v1.9.0) sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane télé-expiratoire 1,9–2,2 % ; PAS 78 / 89 / 106 / 99 mmHg et FC 90 / 92 / 90 / 95 /min avant incision, à l'incision, au retrait des ovaires, à la fermeture) : le modèle rejoué donne 77 / 88 / 104 / 103 mmHg et 92 / 95 / 98 / 98 /min. La réponse est d'abord pressive : r_sys × (1 + 1,2·NU) et réinitialisation du baroréflexe vers le haut (map_set + 80·NU mmHg, réaction de défense, sans quoi le baroréflexe opposerait une bradycardie à l'hypertension) ; l'activation sympathique de base s0 + 0,3·NU et le retrait vagal (vagal_add − 0,1·NU) sont faibles, la FC variant peu à la stimulation chez le chien anesthésié (Höglund 2016 ; Thomas 2025 : la PAM monte, pas la FC ; Höglund 2014 : la FC monte au premier ovaire seulement). L'inotropisme (ees × (1 + 0,16·NU)) et le recrutement veineux (vol_shift + 0,2·85·bw·0,4·NU) gardent les coefficients du baroréflexe du moteur (MODEL_SPEC §3) pour Δs = 0,4·NU. Ajustement sur une seule série (niveau C pour r_sys, map_set, s0, vagal_add) ; pente du blocage (bar_hill), commande ventilatoire, VO2, VCO2 et glycémie restent des placeholders D. Température : Q10 = 2 sur VO2 et VCO2 (exp(ln2/10·ΔT)). Les ESV de stress (vpc_rate) ne sont pas branchées : elles basculeraient l'évaluation sur la conduction battement par battement. Dette d'O2 : la fraction DEBT de la dette tolérée déprime la contractilité (ees × (1 − 0,7·DEBT)) et la FC (hr × (1 − 0,6·DEBT), bradycardie hypoxique) : placeholders D ; l'arrêt survient quand la dette tolérée est atteinte.",
  "hypoxia_effects": [
   {
    "param": "ees_lv",

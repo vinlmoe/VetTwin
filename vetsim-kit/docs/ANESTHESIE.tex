@@ -155,19 +155,26 @@ et de $L$ (déglutition) ; un agent dissociatif majoritaire conserve le réflexe
 \subsection{Nociception, douleur et conséquences}
 \begin{align*}
 N_{eff} &= \max_k\ N_k\,(1 - b_{terr(k)})\,(1 + \vp{sens_gain}\,S), \qquad
-\nu^* = N_{eff}\,(1 - A_{méd})\,\Bigl(1 - \frac{\Delta^h}{\mathrm{MAC_{BAR}}^h + \Delta^h}\Bigr),\\
+\nu^* = N_{eff}\,(1 - A_{méd})\,\Bigl(1 - \frac{(H/f_T)^h}{\mathrm{MAC_{BAR}}^h + (H/f_T)^h}\Bigr),\\
 \dot\nu &= (\nu^* - \nu)/\tau_\nu,\qquad \dot\sigma = (\nu - \sigma)/\tau_{stress},\qquad
 \dot S = k_S\,\nu\,(1 - S)(1 - E_{NMDA}) - S/\tau_S.
 \end{align*}
 $N_k$ : stimuli actifs (temps opératoires du scénario, stimulus test, douleur postopératoire décroissante) ;
 $b$ : fraction bloquée par les blocs locorégionaux du territoire ; $A_{méd}$ : antinociception combinée.
+Le blocage de la réponse autonome dépend de la seule profondeur hypnotique $H/f_T$, sans l'épargne de MAC $R$ (correction du 12/12/2026) :
+avec $\Delta$, un morphinique était compté deux fois (par $R$ et par $A_{méd}$) et un sédatif non analgésique (acépromazine) émoussait la réponse.
+Le mouvement, lui, reste jugé sur $\Delta$, qui porte l'épargne de MAC mesurée sur ce critère.
 Mouvement si $u_k < 1/(1 + (\Delta/N_{eff})^\gamma)$, $u_k$ tiré à chaque stimulus (graine explicite), patient inconscient.
-Les conséquences passent par les effets JSON de \vp{anesthesia_model.json}. Une activation sympathique $\Delta s = 0{,}4\,\nu$ relève
-le tonus de base \vp{s0} (FC) et, avec les coefficients mêmes du baroréflexe du moteur ($ees \times (1 + 0{,}4\,\Delta s)$,
-$r_{sys}\times(1 + 0{,}5\,\Delta s)$, \vp{vol_shift} $+\ 0{,}2\cdot 85\cdot bw\cdot\Delta s$), l'inotropisme, les RVS et le recrutement veineux,
-que le baroréflexe calcule relativement à \vp{s0}. $\nu$ retire du tonus vagal et réinitialise le baroréflexe vers le haut
-(\vp{map_set} $+\ 20\,\nu$ mmHg, réaction de défense) ; sans cette réinitialisation, le baroréflexe opposerait une bradycardie à l'hypertension
-de la stimulation. $\nu$ relève aussi la commande ventilatoire ; l'état de stress $\sigma$ augmente VO$_2$, VCO$_2$ et la glycémie. La sensibilisation $S$ amplifie les stimuli ultérieurs et la douleur postopératoire.
+Les conséquences passent par les effets JSON de \vp{anesthesia_model.json}. La réponse est d'abord pressive :
+$r_{sys}\times(1 + 1{,}2\,\nu)$ et réinitialisation du baroréflexe vers le haut (\vp{map_set} $+\ 80\,\nu$ mmHg, réaction de défense),
+sans laquelle le baroréflexe opposerait une bradycardie à l'hypertension de la stimulation. Le tonus sympathique de base
+(\vp{s0} $+\ 0{,}3\,\nu$) et le retrait vagal (\vp{vagal_add} $-\ 0{,}1\,\nu$) sont faibles : la FC varie peu à la stimulation chez le chien
+anesthésié (Höglund 2016 ; Thomas 2025). L'inotropisme ($ees \times (1 + 0{,}16\,\nu)$) et le recrutement veineux
+(\vp{vol_shift} $+\ 0{,}2\cdot 85\cdot bw\cdot 0{,}4\,\nu$) gardent les coefficients du baroréflexe du moteur.
+Ces quatre gains sont ajustés sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane ;
+PAS 78 / 89 / 106 / 99 mmHg et FC 90 / 92 / 90 / 95 /min avant incision, à l'incision, au retrait des ovaires et à la fermeture ;
+modèle 77 / 88 / 104 / 103 mmHg et 92 / 95 / 98 / 98 /min) : niveau C, une seule série, qui ne peut donc plus servir de validation indépendante.
+$\nu$ relève aussi la commande ventilatoire ; l'état de stress $\sigma$ augmente VO$_2$, VCO$_2$ et la glycémie. La sensibilisation $S$ amplifie les stimuli ultérieurs et la douleur postopératoire.
 Indice de douleur du modèle $10\,\nu$ (échelle 0--10 non validée) quand le patient est conscient ; agitation au réveil si la
 conscience est partielle et $\nu > 0{,}4$.
 
