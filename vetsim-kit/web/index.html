@@ -9,30 +9,31 @@
 <body>
   <aside id="side">
     <h1>VetTwins</h1>
-    <p class="sub">Patient virtuel canin · moteur vetsim <span id="api"></span> · calcul dans le navigateur</p>
+    <p class="sub" data-i18n>Patient virtuel canin · moteur vetsim <span id="api"></span> · calcul dans le navigateur</p>
     <form id="case-form" aria-label="Patient">
-      <label>Poids (kg)<input id="bw" type="number" min="1" max="90" step="0.5" value="20" required></label>
-      <label>Maladie<select id="disease"></select></label>
-      <label id="stage-wrap">Stade<select id="stage"></select></label>
-      <button id="evaluate" type="submit" class="primary" title="Entrée">Évaluer</button>
+      <label data-i18n>Poids (kg)<input id="bw" type="number" min="1" max="90" step="0.5" value="20" required></label>
+      <label data-i18n>Maladie<select id="disease"></select></label>
+      <label id="stage-wrap" data-i18n>Stade<select id="stage"></select></label>
+      <button id="evaluate" type="submit" class="primary" title="Entrée" data-i18n>Évaluer</button>
     </form>
     <div id="treatment-banner" class="banner" hidden></div>
-    <button id="copy-link" type="button" title="L'adresse décrit le cas affiché (patient, onglet, traitement) : à distribuer aux étudiants">Copier le lien du cas</button>
-    <p class="note">Médicaments : onglet « Traitement (PK/PD) », puis « Examiner le patient à cet instant ». Les concentrations découlent toujours des doses (PK/PD).</p>
-    <p class="warn">Outil pédagogique : ne jamais utiliser pour décider d'une dose ou d'un traitement réel. Les niveaux de preuve [A–D] sont ceux des modules ; D = placeholder.</p>
+    <button id="copy-link" type="button" data-i18n title="L'adresse décrit le cas affiché (patient, onglet, traitement) : à distribuer aux étudiants">Copier le lien du cas</button>
+    <p class="note" data-i18n>Médicaments : onglet « Traitement (PK/PD) », puis « Examiner le patient à cet instant ». Les concentrations découlent toujours des doses (PK/PD).</p>
+    <p class="warn" data-i18n>Outil pédagogique : ne jamais utiliser pour décider d'une dose ou d'un traitement réel. Les niveaux de preuve [A–D] sont ceux des modules ; D = placeholder.</p>
+    <button id="lang-switch" type="button" lang="en" style="align-self:flex-start;margin-top:auto;border:none;background:none;padding:2px 0;border-radius:0;font-size:12px;color:var(--muted);text-decoration:underline">English</button>
   </aside>
   <main>
     <header class="case">
-      <h2 id="case-label">Chargement du moteur…</h2>
-      <nav id="tabs" role="tablist" aria-label="Vues du patient">
+      <h2 id="case-label" data-i18n>Chargement du moteur…</h2>
+      <nav id="tabs" role="tablist" aria-label="Vues du patient" data-i18n>
         <button role="tab" id="tab-patient" aria-controls="view" data-tab="patient" class="on">Patient</button>
         <button role="tab" id="tab-respiration" aria-controls="view" data-tab="respiration">Respiration</button>
-        <button role="tab" id="tab-model" aria-controls="view" data-tab="model">Schéma du modèle</button>
+        <button role="tab" id="tab-model" aria-controls="view" data-tab="model" data-i18n>Schéma du modèle</button>
         <button role="tab" id="tab-auscultation" aria-controls="view" data-tab="auscultation">Auscultation</button>
-        <button role="tab" id="tab-heart" aria-controls="view" data-tab="heart">Cœur animé</button>
-        <button role="tab" id="tab-echo" aria-controls="view" data-tab="echo">Échographie</button>
-        <button role="tab" id="tab-treatment" aria-controls="view" data-tab="treatment">Traitement (PK/PD)</button>
-        <button role="tab" id="tab-anesthesia" aria-controls="view" data-tab="anesthesia">Anesthésie</button>
+        <button role="tab" id="tab-heart" aria-controls="view" data-tab="heart" data-i18n>Cœur animé</button>
+        <button role="tab" id="tab-echo" aria-controls="view" data-tab="echo" data-i18n>Échographie</button>
+        <button role="tab" id="tab-treatment" aria-controls="view" data-tab="treatment" data-i18n>Traitement (PK/PD)</button>
+        <button role="tab" id="tab-anesthesia" aria-controls="view" data-tab="anesthesia" data-i18n>Anesthésie</button>
       </nav>
     </header>
     <div id="error" class="error" role="alert" hidden></div>

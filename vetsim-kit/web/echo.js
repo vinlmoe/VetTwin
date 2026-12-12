@@ -12,6 +12,9 @@
 //   téléphone (DeviceOrientation).
 // Usage pédagogique uniquement.
 
+// t et T sont déjà pris ici (temps, tissus) : les fonctions de traduction sont importées sous _t et _T.
+import { t as _t, T as _T, DEC } from './i18n.js';
+
 const D2R = Math.PI / 180;
 const T = { AIR: 0, WALL: 1, BONE: 2, LUNG: 3, FAT: 4, PERI: 5, MYO: 6, BLOOD: 7, VALVE: 8 };
 const TISSUE_KEY = ['', 'wall', 'bone', 'lung', 'fat', 'peri', 'myo', 'blood', 'valve'];
@@ -1105,13 +1108,13 @@ function views(sc, G) {
   const aoAtLa = fromHeart(sc, add(G.A, mul(G.ao, Math.abs(G.LAc[2]) * 0.9)));
   if (G.mesh) return meshViews(sc, G, laMid, aoAxis, aoAtLa);
   return [
-    { id: 'rplax4', name: 'Parasternale droite grand axe 4 cavités', side: 'right', target: lvMid, normal: sc.e2, beam: mul(sc.e1, -1), lat: mul(sc.e3, -1), lax: true,
+    { id: 'rplax4', name: _t('Parasternale droite grand axe 4 cavités'), side: 'right', target: lvMid, normal: sc.e2, beam: mul(sc.e1, -1), lat: mul(sc.e3, -1), lax: true,
       keys: [fromHeart(sc, [0, 0, G.epiL * 0.95]), laMid, fromHeart(sc, [G.M[0], 0, 0])] },
-    { id: 'rplax5', name: 'Parasternale droite grand axe, chambre de chasse', side: 'right', target: fromHeart(sc, [0.2 * G.d, 0.14 * G.d, G.l * 0.35]),
+    { id: 'rplax5', name: _t('Parasternale droite grand axe, chambre de chasse'), side: 'right', target: fromHeart(sc, [0.2 * G.d, 0.14 * G.d, G.l * 0.35]),
       normal: norm(cross(sc.e3, dirFromHeart(sc, [0.83, 0.55, 0]))), beam: mul(dirFromHeart(sc, [0.83, 0.55, 0]), -1), lat: mul(sc.e3, -1), lax: true },
-    { id: 'rpsa', name: 'Parasternale droite petit axe (piliers)', side: 'right', target: fromHeart(sc, [0, 0, G.l * 0.55]), normal: sc.e3, beam: mul(sc.e1, -1), lat: sc.e2 },
-    { id: 'rpsab', name: 'Parasternale droite petit axe, base (Ao/OG)', side: 'right', target: mul(add(aoAtLa, laMid), 0.5), normal: aoAxis, beam: mul(sc.e1, -1), lat: sc.e2 },
-    { id: 'lap4', name: 'Apicale gauche 4 cavités', side: 'left', target: fromHeart(sc, [0, 0, G.l * 0.3]), normal: sc.e2, beam: mul(sc.e3, -1), lat: sc.e1, lax: true,
+    { id: 'rpsa', name: _t('Parasternale droite petit axe (piliers)'), side: 'right', target: fromHeart(sc, [0, 0, G.l * 0.55]), normal: sc.e3, beam: mul(sc.e1, -1), lat: sc.e2 },
+    { id: 'rpsab', name: _t('Parasternale droite petit axe, base (Ao/OG)'), side: 'right', target: mul(add(aoAtLa, laMid), 0.5), normal: aoAxis, beam: mul(sc.e1, -1), lat: sc.e2 },
+    { id: 'lap4', name: _t('Apicale gauche 4 cavités'), side: 'left', target: fromHeart(sc, [0, 0, G.l * 0.3]), normal: sc.e2, beam: mul(sc.e3, -1), lat: sc.e1, lax: true,
       keys: [laMid, fromHeart(sc, [0, 0, G.epiL * 0.9])] },
   ];
 }
@@ -1132,13 +1135,13 @@ function meshViews(sc, G, laMid, aoAxis, aoAtLa) {
   // toit de l'OG (à l'opposé de l'anneau) : l'oreillette doit tenir entière dans le secteur
   const laRoof = fromHeart(sc, laRoofOf(G));
   return [
-    { id: 'rplax4', name: 'Parasternale droite grand axe 4 cavités', side: 'right', target: mid(M, [0, 0, 0], G.l * 0.45), normal: n4, beam: mul(inPlane(n4), -1), lat: mul(sc.e3, -1), lax: true,
+    { id: 'rplax4', name: _t('Parasternale droite grand axe 4 cavités'), side: 'right', target: mid(M, [0, 0, 0], G.l * 0.45), normal: n4, beam: mul(inPlane(n4), -1), lat: mul(sc.e3, -1), lax: true,
       keys: [fromHeart(sc, [0, 0, G.epiL * 0.95]), laMid, fromHeart(sc, M), laRoof] },
-    { id: 'rplax5', name: 'Parasternale droite grand axe, chambre de chasse', side: 'right', target: mid(A, M, G.l * 0.3),
+    { id: 'rplax5', name: _t('Parasternale droite grand axe, chambre de chasse'), side: 'right', target: mid(A, M, G.l * 0.3),
       normal: n5, beam: mul(inPlane(n5), -1), lat: mul(sc.e3, -1), lax: true, keys: [fromHeart(sc, A), fromHeart(sc, M)] },
-    { id: 'rpsa', name: 'Parasternale droite petit axe (piliers)', side: 'right', target: fromHeart(sc, [0, 0, G.l * 0.55]), normal: sc.e3, beam: mul(sc.e1, -1), lat: sc.e2 },
-    { id: 'rpsab', name: 'Parasternale droite petit axe, base (Ao/OG)', side: 'right', target: fromHeart(sc, baseMid), normal: dirFromHeart(sc, nb), beam: mul(sc.e1, -1), lat: sc.e2 },
-    { id: 'lap4', name: 'Apicale gauche 4 cavités', side: 'left', target: mid(M, [0, 0, 0], G.l * 0.3), normal: n4, beam: mul(sc.e3, -1), lat: inPlane(n4), lax: true,
+    { id: 'rpsa', name: _t('Parasternale droite petit axe (piliers)'), side: 'right', target: fromHeart(sc, [0, 0, G.l * 0.55]), normal: sc.e3, beam: mul(sc.e1, -1), lat: sc.e2 },
+    { id: 'rpsab', name: _t('Parasternale droite petit axe, base (Ao/OG)'), side: 'right', target: fromHeart(sc, baseMid), normal: dirFromHeart(sc, nb), beam: mul(sc.e1, -1), lat: sc.e2 },
+    { id: 'lap4', name: _t('Apicale gauche 4 cavités'), side: 'left', target: mid(M, [0, 0, 0], G.l * 0.3), normal: n4, beam: mul(sc.e3, -1), lat: inPlane(n4), lax: true,
       keys: [laMid, fromHeart(sc, [0, 0, G.epiL * 0.9])] },
     ...(G.pa ? [paView(sc, G)] : []),
   ];
@@ -1149,7 +1152,7 @@ function meshViews(sc, G, laMid, aoAxis, aoAtLa) {
 function paView(sc, G) {
   const A = G.pa, n = norm(cross(sub(A.P, G.pv), sub(A.B, G.pv))), c = mul(add(add(G.pv, A.P), A.B), 1 / 3);
   const nn = dirFromHeart(sc, n);
-  return { id: 'rpsapa', name: 'Parasternale droite petit axe, base (tronc pulmonaire)', side: 'right', target: fromHeart(sc, c),
+  return { id: 'rpsapa', name: _t('Parasternale droite petit axe, base (tronc pulmonaire)'), side: 'right', target: fromHeart(sc, c),
     normal: dot(nn, sc.e3) < 0 ? mul(nn, -1) : nn, beam: mul(sc.e1, -1), lat: sc.e2, keys: [fromHeart(sc, G.pv), fromHeart(sc, A.P), fromHeart(sc, A.B)] };
 }
 
@@ -1572,18 +1575,18 @@ export function mountEcho(v, r, E, ui) {
   const slider = (id, lab, min, max, step, val, unit = '°') => `<label class="ec-sl">${lab} <b id="${id}-v">${fmt(val, step < 1 ? 1 : 0)}${unit}</b>
      <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
   const P = E.pose;
-  v.innerHTML = `<div class="warn">Prototype d'échocardiographie virtuelle. La géométrie des cavités vient du modèle : volumes, paroi à volume myocardique constant, OG et OD observées, ouvertures valvulaires suivant les débits. Forme du cœur : cœur humain sain segmenté sur scanner (Rodero et al. 2021, Zenodo 10.5281/zenodo.4590294, CC BY 4.0), mis aux dimensions du modèle canin ; anatomie humaine faute de segmentation canine ouverte. Le thorax, l'orientation du cœur et l'acoustique sont schématiques (evidence D). Usage pédagogique uniquement.</div>
+  v.innerHTML = `<div class="warn">${_t("Prototype d'échocardiographie virtuelle. La géométrie des cavités vient du modèle : volumes, paroi à volume myocardique constant, OG et OD observées, ouvertures valvulaires suivant les débits. Forme du cœur : cœur humain sain segmenté sur scanner (Rodero et al. 2021, Zenodo 10.5281/zenodo.4590294, CC BY 4.0), mis aux dimensions du modèle canin ; anatomie humaine faute de segmentation canine ouverte. Le thorax, l'orientation du cœur et l'acoustique sont schématiques (evidence D). Usage pédagogique uniquement.")}</div>
   <div class="ec">
     <div class="ec-main">
       <div class="ec-bar">
-        <button class="hv-play" id="e-play" aria-label="Lecture ou pause (espace)">${E.playing ? '❚❚' : '▶'}</button>
+        <button class="hv-play" id="e-play" aria-label="${_t('Lecture ou pause (espace)')}">${E.playing ? '❚❚' : '▶'}</button>
         <span id="e-time" class="note"></span>
-        <span class="hv-seg">${[0.1, 0.25, 0.5, 1].map((s) => `<button data-espeed="${s}" class="${E.speed === s ? 'on' : ''}">×${String(s).replace('.', ',')}</button>`).join('')}</span>
-        <button id="e-prev" title="image précédente (←)">◀︎</button><button id="e-next" title="image suivante (→)">▶︎</button>
-        <label class="inline"><input type="checkbox" id="e-mm" ${E.mmode ? 'checked' : ''}> Mode TM</label>
-        <label class="inline">Doppler <select id="e-dop">${[['off', 'aucun'], ['color', 'couleur'], ['pw', 'pulsé (PW)'], ['cw', 'continu (CW)'], ['color+pw', 'couleur + PW'], ['color+cw', 'couleur + CW']].map(([k, l]) => `<option value="${k}" ${E.dop === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="inline"><input type="checkbox" id="e-flip" ${set.flip ? 'checked' : ''}> Inverser gauche-droite</label>
-        <label class="inline"><input type="checkbox" id="e-harm" ${set.harmonic ? 'checked' : ''}> Harmonique</label>
+        <span class="hv-seg">${[0.1, 0.25, 0.5, 1].map((s) => `<button data-espeed="${s}" class="${E.speed === s ? 'on' : ''}">×${String(s).replace('.', DEC)}</button>`).join('')}</span>
+        <button id="e-prev" title="${_t('image précédente (←)')}">◀︎</button><button id="e-next" title="${_t('image suivante (→)')}">▶︎</button>
+        <label class="inline"><input type="checkbox" id="e-mm" ${E.mmode ? 'checked' : ''}> ${_t('Mode TM')}</label>
+        <label class="inline">${_t('Doppler')} <select id="e-dop">${[['off', _t('aucun')], ['color', _t('couleur')], ['pw', _t('pulsé (PW)')], ['cw', _t('continu (CW)')], ['color+pw', _t('couleur + PW')], ['color+cw', _t('couleur + CW')]].map(([k, l]) => `<option value="${k}" ${E.dop === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="inline"><input type="checkbox" id="e-flip" ${set.flip ? 'checked' : ''}> ${_t('Inverser gauche-droite')}</label>
+        <label class="inline"><input type="checkbox" id="e-harm" ${set.harmonic ? 'checked' : ''}> ${_t('Harmonique')}</label>
       </div>
       <canvas id="e-img" width="640" height="560" class="ec-img"></canvas>
       <canvas id="e-mmc" width="640" height="300" class="ec-img" ${E.mmode ? '' : 'hidden'}></canvas>
@@ -1592,40 +1595,40 @@ export function mountEcho(v, r, E, ui) {
       <div class="note" id="e-perf"></div>
     </div>
     <div class="ec-side">
-      ${ui.card('Sonde', `
-        <div class="row"><label>Fenêtre<select id="e-side"><option value="right" ${P.side === 'right' ? 'selected' : ''}>Hémithorax droit</option><option value="left" ${P.side === 'left' ? 'selected' : ''}>Hémithorax gauche</option></select></label></div>
-        ${slider('e-psi', 'Hauteur sur la paroi (ventral ↔ dorsal)', -85, 60, 0.5, P.psi)}
-        ${slider('e-z', 'Position crânio-caudale', -12, 12, 0.05, P.z, ' cm')}
-        ${slider('e-tz', 'Angulation crânio-caudale', -60, 60, 0.5, P.tiltZ)}
-        ${slider('e-tc', 'Angulation dorso-ventrale', -60, 60, 0.5, P.tiltC)}
-        ${slider('e-rot', 'Rotation (repère)', -180, 180, 1, P.rot)}
-        <div class="row"><button id="e-gyro">Sonde = téléphone (gyroscope)</button><button id="e-cal" hidden>Recalibrer</button></div>
-        <div class="note" id="e-gyro-st">Sur un téléphone : ouvrir cette page, tenir le téléphone comme une sonde (bord supérieur vers le thorax) puis activer. Le point de contact reste réglé par les curseurs.</div>
+      ${ui.card(_t('Sonde'), `
+        <div class="row"><label>${_t('Fenêtre')}<select id="e-side"><option value="right" ${P.side === 'right' ? 'selected' : ''}>${_t('Hémithorax droit')}</option><option value="left" ${P.side === 'left' ? 'selected' : ''}>${_t('Hémithorax gauche')}</option></select></label></div>
+        ${slider('e-psi', _t('Hauteur sur la paroi (ventral ↔ dorsal)'), -85, 60, 0.5, P.psi)}
+        ${slider('e-z', _t('Position crânio-caudale'), -12, 12, 0.05, P.z, ' cm')}
+        ${slider('e-tz', _t('Angulation crânio-caudale'), -60, 60, 0.5, P.tiltZ)}
+        ${slider('e-tc', _t('Angulation dorso-ventrale'), -60, 60, 0.5, P.tiltC)}
+        ${slider('e-rot', _t('Rotation (repère)'), -180, 180, 1, P.rot)}
+        <div class="row"><button id="e-gyro">${_t('Sonde = téléphone (gyroscope)')}</button><button id="e-cal" hidden>${_t('Recalibrer')}</button></div>
+        <div class="note" id="e-gyro-st">${_t('Sur un téléphone : ouvrir cette page, tenir le téléphone comme une sonde (bord supérieur vers le thorax) puis activer. Le point de contact reste réglé par les curseurs.')}</div>
         <div id="e-score" class="note"></div>
-        <div class="note">Aide (place la sonde sur la coupe de référence) :</div>
+        <div class="note">${_t('Aide (place la sonde sur la coupe de référence) :')}</div>
         <div class="ec-views">${VIEWS.map((x, i) => `<button data-view="${i}">${x.name}</button>`).join('')}</div>
         <canvas id="e-inset" width="320" height="170" class="ec-inset"></canvas>`)}
-      ${ui.card('Doppler', `
-        ${slider('e-cs', 'Échelle couleur (Nyquist)', 10, 150, 1, set.cScale, ' cm/s')}
-        ${slider('e-wf', 'Filtre de paroi', 0, 0.3, 0.01, set.wallFilter, '')}
-        ${slider('e-pws', 'Échelle PW (Nyquist)', 20, 300, 1, set.pwScale, ' cm/s')}
-        ${slider('e-cws', 'Échelle CW', 100, 800, 10, set.cwScale, ' cm/s')}
-        ${slider('e-bx', 'Boîte couleur : centre', -40, 40, 1, E.box.c, '°')}
-        ${slider('e-bw', 'Boîte couleur : largeur', 10, 80, 1, E.box.w, '°')}
-        ${slider('e-br0', 'Boîte couleur : haut', 0.5, 15, 0.1, E.box.r0, ' cm')}
-        ${slider('e-br1', 'Boîte couleur : bas', 1, 20, 0.1, E.box.r1, ' cm')}
-        <div class="note">PW/CW : clic sur l'image (pendant la lecture, ou Maj + clic) pour placer la ligne et la porte. La limite de Nyquist dépend de la profondeur (fréquence de répétition maximale) : au-delà, repliement spectral.</div>`)}
-      ${ui.card('Réglages', `
-        ${slider('e-freq', 'Fréquence', 2, 10, 0.5, set.freq, ' MHz')}
-        ${slider('e-depth', 'Profondeur', 3, 20, 0.5, set.depth, ' cm')}
-        ${slider('e-focus', 'Focale', 1, 20, 0.5, set.focus, ' cm')}
-        ${slider('e-gain', 'Gain', -30, 30, 1, set.gain, ' dB')}
-        ${slider('e-dr', 'Gamme dynamique', 30, 80, 1, set.dr, ' dB')}
-        <div class="row">${['proche', 'milieu', 'loin'].map((k, i) => slider('e-tgc' + i, 'TGC ' + k, -20, 20, 1, set.tgc[i], ' dB')).join('')}</div>`)}
-      ${ui.card('Mesures (image figée)', `
-        <div class="row"><label>Mesure<select id="e-mlab">${MEAS.map((m) => `<option value="${m[0]}">${m[1]}</option>`).join('')}</select></label>
-        <button id="e-mclear">Effacer</button><button id="e-truth">${E.showTruth ? 'Masquer' : 'Comparer au'} modèle</button></div>
-        <div class="note">Mettre en pause, puis cliquer-glisser sur l'image (ou sur le TM) entre les deux bords à mesurer.</div>
+      ${ui.card(_t('Doppler'), `
+        ${slider('e-cs', _t('Échelle couleur (Nyquist)'), 10, 150, 1, set.cScale, ' cm/s')}
+        ${slider('e-wf', _t('Filtre de paroi'), 0, 0.3, 0.01, set.wallFilter, '')}
+        ${slider('e-pws', _t('Échelle PW (Nyquist)'), 20, 300, 1, set.pwScale, ' cm/s')}
+        ${slider('e-cws', _t('Échelle CW'), 100, 800, 10, set.cwScale, ' cm/s')}
+        ${slider('e-bx', _t('Boîte couleur : centre'), -40, 40, 1, E.box.c, '°')}
+        ${slider('e-bw', _t('Boîte couleur : largeur'), 10, 80, 1, E.box.w, '°')}
+        ${slider('e-br0', _t('Boîte couleur : haut'), 0.5, 15, 0.1, E.box.r0, ' cm')}
+        ${slider('e-br1', _t('Boîte couleur : bas'), 1, 20, 0.1, E.box.r1, ' cm')}
+        <div class="note">${_t("PW/CW : clic sur l'image (pendant la lecture, ou Maj + clic) pour placer la ligne et la porte. La limite de Nyquist dépend de la profondeur (fréquence de répétition maximale) : au-delà, repliement spectral.")}</div>`)}
+      ${ui.card(_t('Réglages'), `
+        ${slider('e-freq', _t('Fréquence'), 2, 10, 0.5, set.freq, ' MHz')}
+        ${slider('e-depth', _t('Profondeur'), 3, 20, 0.5, set.depth, ' cm')}
+        ${slider('e-focus', _t('Focale'), 1, 20, 0.5, set.focus, ' cm')}
+        ${slider('e-gain', _t('Gain'), -30, 30, 1, set.gain, ' dB')}
+        ${slider('e-dr', _t('Gamme dynamique'), 30, 80, 1, set.dr, ' dB')}
+        <div class="row">${[_t('TGC proche'), _t('TGC milieu'), _t('TGC loin')].map((k, i) => slider('e-tgc' + i, k, -20, 20, 1, set.tgc[i], ' dB')).join('')}</div>`)}
+      ${ui.card(_t('Mesures (image figée)'), `
+        <div class="row"><label>${_t('Mesure')}<select id="e-mlab">${MEAS.map((m) => `<option value="${m[0]}">${m[1]}</option>`).join('')}</select></label>
+        <button id="e-mclear">${_t('Effacer')}</button><button id="e-truth">${E.showTruth ? _t('Masquer modèle') : _t('Comparer au modèle')}</button></div>
+        <div class="note">${_t("Mettre en pause, puis cliquer-glisser sur l'image (ou sur le TM) entre les deux bords à mesurer.")}</div>
         <div id="e-mlist"></div>`)}
     </div>
   </div>`;
@@ -1686,7 +1689,7 @@ export function mountEcho(v, r, E, ui) {
     ctx.putImageData(img, 0, 0);
     overlay(f, G);
     drawEcg();
-    $('#e-perf').textContent = `${NL} lignes × ${NS} échantillons, ${fmt(performance.now() - t0, 0)} ms par image`;
+    $('#e-perf').textContent = _T`${NL} lignes × ${NS} échantillons, ${fmt(performance.now() - t0, 0)} ms par image`;
     frame++;
     return { f, G };
   }
@@ -1694,8 +1697,8 @@ export function mountEcho(v, r, E, ui) {
   function overlay(f, G) {
     ctx.save();
     ctx.font = '12px system-ui'; ctx.fillStyle = '#9fd3c7';
-    ctx.fillText(`${set.harmonic ? `H ${fmt(set.freq, 1)}/${fmt(2 * set.freq, 1)}` : fmt(set.freq, 1)} MHz  ·  prof. ${fmt(set.depth, 1)} cm  ·  gain ${set.gain} dB  ·  GD ${set.dr} dB`, 8, 16);
-    ctx.fillText(`FC ${fmt(r.hr, 0)}/min`, W - 90, 16);
+    ctx.fillText(_T`${set.harmonic ? `H ${fmt(set.freq, 1)}/${fmt(2 * set.freq, 1)}` : fmt(set.freq, 1)} MHz  ·  prof. ${fmt(set.depth, 1)} cm  ·  gain ${set.gain} dB  ·  GD ${set.dr} dB`, 8, 16);
+    ctx.fillText(_T`FC ${fmt(r.hr, 0)}/min`, W - 90, 16);
     // échelle de profondeur
     ctx.strokeStyle = '#6aa'; ctx.fillStyle = '#6aa';
     for (let c = 1; c < set.depth; c++) {
@@ -1809,7 +1812,7 @@ export function mountEcho(v, r, E, ui) {
       if (px === 0 || E.mmT[px - 1] === undefined || Math.abs(E.mmT[px - 1] - tt) > 0.1) mctx.moveTo(px, y); else mctx.lineTo(px, y);
     }
     mctx.stroke();
-    mctx.fillStyle = '#9fd3c7'; mctx.font = '12px system-ui'; mctx.fillText('Mode TM : 3 s par balayage', 8, 14);
+    mctx.fillStyle = '#9fd3c7'; mctx.font = '12px system-ui'; mctx.fillText(_t('Mode TM : 3 s par balayage'), 8, 14);
     for (const m of E.meas) if (m.where === 'm') drawCaliper(mctx, m, 0, 0, 0);
     if (E.drag && E.drag.where === 'm') drawCaliper(mctx, E.drag, 0, 0, 0);
   }
@@ -1848,7 +1851,7 @@ export function mountEcho(v, r, E, ui) {
     for (let v = -Math.floor(vmax / step) * step; v <= vmax; v += step) {
       const y = SH / 2 - v / vmax * SH / 2; sctx.fillRect(SW - 10, y, 10, 1); sctx.fillText(fmt(v / 100, step >= 100 ? 0 : 1), SW - 40, y + 4);
     }
-    sctx.fillText(`${mode === 'pw' ? 'PW' : 'CW'} · ${fmt(dopFreq(set), 1)} MHz · échelle ±${fmt(vmax / 100, 2)} m/s${mode === 'pw' ? ` (Nyquist max à ${fmt(E.gate.r, 1)} cm : ${fmt(nyquistMax(set, E.gate.r) / 100, 2)} m/s)` : ''} · m/s`, 8, 14);
+    sctx.fillText(_T`${mode === 'pw' ? 'PW' : 'CW'} · ${fmt(dopFreq(set), 1)} MHz · échelle ±${fmt(vmax / 100, 2)} m/s${mode === 'pw' ? _T` (Nyquist max à ${fmt(E.gate.r, 1)} cm : ${fmt(nyquistMax(set, E.gate.r) / 100, 2)} m/s)` : ''} · m/s`, 8, 14);
     // ECG
     sctx.strokeStyle = '#3ad16b'; sctx.beginPath();
     for (let px = 0; px < SW; px++) {
@@ -1870,8 +1873,8 @@ export function mountEcho(v, r, E, ui) {
     const u = [f.b[0] * c + f.L[0] * s2, f.b[1] * c + f.L[1] * s2, f.b[2] * c + f.L[2] * s2];
     const q = dopplerAt(sc, G, Dd, r.echo.geometry, add(f.P, mul(u, E.gate.r)), u, E.t);
     $('#e-dopinfo').textContent = q && q.speed > 5
-      ? `À la porte, maintenant : vitesse du sang ${fmt(q.speed / 100, 2)} m/s, angle faisceau/flux ${fmt(Math.acos(Math.min(1, Math.abs(q.v) / q.speed)) / D2R, 0)}° → vitesse mesurée ${fmt(q.v / 100, 2)} m/s (cos θ).`
-      : 'Porte hors d\'un flux notable à cet instant.';
+      ? _T`À la porte, maintenant : vitesse du sang ${fmt(q.speed / 100, 2)} m/s, angle faisceau/flux ${fmt(Math.acos(Math.min(1, Math.abs(q.v) / q.speed)) / D2R, 0)}° → vitesse mesurée ${fmt(q.v / 100, 2)} m/s (cos θ).`
+      : _t("Porte hors d'un flux notable à cet instant.");
   }
 
   // ---------------------------------------------- schéma d'orientation (deux projections)
@@ -1880,8 +1883,8 @@ export function mountEcho(v, r, E, ui) {
     g.clearRect(0, 0, w, h); g.fillStyle = '#f7f9fa'; g.fillRect(0, 0, w, h);
     const k = (h - 30) / (2 * sc.Y);
     const panels = [
-      { ox: w * 0.25, lab: 'coupe transverse (vue caudale)', px: (p) => -p[0], py: (p) => -p[1], ax: sc.X },
-      { ox: w * 0.73, lab: 'vue latérale droite', px: (p) => p[2], py: (p) => -p[1], ax: Math.max(sc.Y, 1) },
+      { ox: w * 0.25, lab: _t('coupe transverse (vue caudale)'), px: (p) => -p[0], py: (p) => -p[1], ax: sc.X },
+      { ox: w * 0.73, lab: _t('vue latérale droite'), px: (p) => p[2], py: (p) => -p[1], ax: Math.max(sc.Y, 1) },
     ];
     for (const pn of panels) {
       const P = (p) => [pn.ox + pn.px(p) * k, h / 2 + 4 + pn.py(p) * k];
@@ -1921,9 +1924,9 @@ export function mountEcho(v, r, E, ui) {
     }
     const n = norm(cross(f.b, f.L)), lvTilt = Math.asin(Math.min(1, Math.abs(dot(sc.e3, n)))) / D2R;
     let html = best.s.q > 0.05
-      ? `Coupe la plus proche : <b>${best.vw.name}</b>, qualité ${fmt(100 * best.s.q, 0)} % (plan à ${fmt(best.s.ang, 0)}°, cible à ${fmt(best.s.off, 1)} cm du plan)`
-      : 'Aucune coupe de référence reconnue.';
-    if (best.vw.lax && best.s.q > 0.05) html += `<br>Axe du VG hors du plan : ${fmt(lvTilt, 0)}° (raccourcissement apparent ≈ ${fmt(100 * (1 - Math.cos(lvTilt * D2R)), 0)} %)`;
+      ? _T`Coupe la plus proche : <b>${best.vw.name}</b>, qualité ${fmt(100 * best.s.q, 0)} % (plan à ${fmt(best.s.ang, 0)}°, cible à ${fmt(best.s.off, 1)} cm du plan)`
+      : _t('Aucune coupe de référence reconnue.');
+    if (best.vw.lax && best.s.q > 0.05) html += '<br>' + _T`Axe du VG hors du plan : ${fmt(lvTilt, 0)}° (raccourcissement apparent ≈ ${fmt(100 * (1 - Math.cos(lvTilt * D2R)), 0)} %)`;
     $('#e-score').innerHTML = html;
   }
 
@@ -1936,16 +1939,16 @@ export function mountEcho(v, r, E, ui) {
     const get = (k) => { const x = E.meas.filter((m) => m.lab === k); return x.length ? x.reduce((a, m) => a + (m.where === 's' ? Math.abs(m.v) : m.cm), 0) / x.length : null; };
     const dv = [];
     const lvd = get('lvidd'), lvs = get('lvids'), la = get('la'), ao = get('ao');
-    if (lvd && lvs) dv.push(`FR = ${fmt(100 * (1 - lvs / lvd), 0)} %${E.showTruth ? ` (modèle ${fmt(100 * tr.fs, 0)} %)` : ''}`);
-    if (lvd) dv.push(`LVIDdN = ${fmt(lvd / Math.pow(r.echo.bw, 0.294), 2)}${E.showTruth ? ` (modèle ${fmt(tr.lvidd_n, 2)})` : ''}`);
-    if (la && ao) dv.push(`OG/Ao = ${fmt(la / ao, 2)}${E.showTruth ? ` (modèle ${fmt(tr.la_ao, 2)})` : ''}`);
+    if (lvd && lvs) dv.push(_T`FR = ${fmt(100 * (1 - lvs / lvd), 0)} %${E.showTruth ? _T` (modèle ${fmt(100 * tr.fs, 0)} %)` : ''}`);
+    if (lvd) dv.push(`LVIDdN = ${fmt(lvd / Math.pow(r.echo.bw, 0.294), 2)}${E.showTruth ? _T` (modèle ${fmt(tr.lvidd_n, 2)})` : ''}`);
+    if (la && ao) dv.push(_T`OG/Ao = ${fmt(la / ao, 2)}${E.showTruth ? _T` (modèle ${fmt(tr.la_ao, 2)})` : ''}`);
     const mpa = get('mpa');
-    if (mpa && ao) dv.push(`AP/Ao = ${fmt(mpa / ao, 2)}${E.showTruth && tr.mpa_ao ? ` (modèle ${fmt(tr.mpa_ao, 2)})` : ''}`);
+    if (mpa && ao) dv.push(_T`AP/Ao = ${fmt(mpa / ao, 2)}${E.showTruth && tr.mpa_ao ? _T` (modèle ${fmt(tr.mpa_ao, 2)})` : ''}`);
     const dE = get('dE'), dA = get('dA');
-    if (dE && dA) dv.push(`E/A = ${fmt(dE / dA, 2)}${E.showTruth && dt.e_a ? ` (modèle ${fmt(dt.e_a, 2)})` : ''}`);
-    $('#e-mlist').innerHTML = (rows.length ? `<table class="ec-tab"><tr><th>Mesure</th><th>Vous</th>${E.showTruth ? '<th>Modèle</th>' : ''}</tr>${rows.join('')}</table>` : '')
+    if (dE && dA) dv.push(`E/A = ${fmt(dE / dA, 2)}${E.showTruth && dt.e_a ? _T` (modèle ${fmt(dt.e_a, 2)})` : ''}`);
+    $('#e-mlist').innerHTML = (rows.length ? `<table class="ec-tab"><tr><th>${_t('Mesure')}</th><th>${_t('Vous')}</th>${E.showTruth ? `<th>${_t('Modèle')}</th>` : ''}</tr>${rows.join('')}</table>` : '')
       + (dv.length ? `<div class="note">${dv.join(' · ')}</div>` : '')
-      + (E.showTruth ? `<div class="note">Modèle (coupe parfaite, moyenne de ${tr.n_beats} battements) : LVIDd ${fmt(tr.lvidd, 2)} cm, LVIDs ${fmt(tr.lvids, 2)} cm, paroi ${fmt(tr.wall_d, 2)}/${fmt(tr.wall_s, 2)} cm, Ao ${fmt(tr.ao, 2)} cm, OG ${fmt(tr.la_d, 2)} cm (fermeture aortique), volume de l'OG ${fmt(tr.la_min, 1)}–${fmt(tr.la_max, 1)} mL (${fmt(tr.la_max / r.echo.bw, 2)} mL/kg), FE ${fmt(100 * tr.ef, 0)} %. Doppler : E ${fmt(dt.e / 100, 2)} m/s, A ${fmt(dt.a / 100, 2)} m/s${dt.e_a ? `, E/A ${fmt(dt.e_a, 2)}` : ' (pas d\'onde A)'}, Vmax aortique ${fmt(dt.ao_peak / 100, 2)} m/s (ITV ${fmt(dt.ao_vti, 1)} cm), pulmonaire ${fmt(dt.pu_peak / 100, 2)} m/s${dt.pu_at ? ` (TA ${fmt(dt.pu_at, 0)} ms, TA/TE ${fmt(dt.pu_at_et, 2)})` : ''}${tr.mpa_ao ? `, tronc pulmonaire ${fmt(tr.mpa, 2)} cm (AP/Ao ${fmt(tr.mpa_ao, 2)})` : ''}${dt.mr_peak ? `, IM ${fmt(dt.mr_peak / 100, 2)} m/s (EROA ${fmt(dt.eroa_mr, 2)} cm²)` : ''}${dt.tr_peak ? `, IT ${fmt(dt.tr_peak / 100, 2)} m/s → PAPs estimée ${fmt(dt.pasp_est, 0)} mmHg (modèle ${fmt(dt.pasp_true, 0)})` : ''}.</div>` : '');
+      + (E.showTruth ? `<div class="note">${_T`Modèle (coupe parfaite, moyenne de ${tr.n_beats} battements) : LVIDd ${fmt(tr.lvidd, 2)} cm, LVIDs ${fmt(tr.lvids, 2)} cm, paroi ${fmt(tr.wall_d, 2)}/${fmt(tr.wall_s, 2)} cm, Ao ${fmt(tr.ao, 2)} cm, OG ${fmt(tr.la_d, 2)} cm (fermeture aortique), volume de l'OG ${fmt(tr.la_min, 1)}–${fmt(tr.la_max, 1)} mL (${fmt(tr.la_max / r.echo.bw, 2)} mL/kg), FE ${fmt(100 * tr.ef, 0)} %.`} ${_T`Doppler : E ${fmt(dt.e / 100, 2)} m/s, A ${fmt(dt.a / 100, 2)} m/s`}${dt.e_a ? `, E/A ${fmt(dt.e_a, 2)}` : _t(" (pas d'onde A)")}${_T`, Vmax aortique ${fmt(dt.ao_peak / 100, 2)} m/s (ITV ${fmt(dt.ao_vti, 1)} cm), pulmonaire ${fmt(dt.pu_peak / 100, 2)} m/s`}${dt.pu_at ? _T` (TA ${fmt(dt.pu_at, 0)} ms, TA/TE ${fmt(dt.pu_at_et, 2)})` : ''}${tr.mpa_ao ? _T`, tronc pulmonaire ${fmt(tr.mpa, 2)} cm (AP/Ao ${fmt(tr.mpa_ao, 2)})` : ''}${dt.mr_peak ? _T`, IM ${fmt(dt.mr_peak / 100, 2)} m/s (EROA ${fmt(dt.eroa_mr, 2)} cm²)` : ''}${dt.tr_peak ? _T`, IT ${fmt(dt.tr_peak / 100, 2)} m/s → PAPs estimée ${fmt(dt.pasp_est, 0)} mmHg (modèle ${fmt(dt.pasp_true, 0)})` : ''}.</div>` : '');
   }
   const truthOf = (k) => { const v = { lvidd: tr.lvidd, lvids: tr.lvids, ivsd: tr.wall_d, lvwd: tr.wall_d, ivss: tr.wall_s, lvws: tr.wall_s, la: tr.la_d, ao: tr.ao, mpa: tr.mpa }[k];
     return v !== undefined ? fmt(v, 2) + ' cm' : '—'; };
@@ -2001,7 +2004,7 @@ export function mountEcho(v, r, E, ui) {
   $('#e-flip').onchange = (ev) => { set.flip = ev.target.checked; dirty = true; };
   $('#e-harm').onchange = (ev) => { set.harmonic = ev.target.checked; dirty = true; E.mLast = undefined; };
   $('#e-mclear').onclick = () => { E.meas = []; renderMeas(); dirty = true; };
-  $('#e-truth').onclick = () => { E.showTruth = !E.showTruth; $('#e-truth').textContent = (E.showTruth ? 'Masquer' : 'Comparer au') + ' modèle'; renderMeas(); };
+  $('#e-truth').onclick = () => { E.showTruth = !E.showTruth; $('#e-truth').textContent = E.showTruth ? _t('Masquer modèle') : _t('Comparer au modèle'); renderMeas(); };
 
   // calipers et ligne TM
   const toCm = (ev) => {
@@ -2054,13 +2057,13 @@ export function mountEcho(v, r, E, ui) {
   $('#e-gyro').onclick = async () => {
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        const p = await DeviceOrientationEvent.requestPermission(); if (p !== 'granted') throw new Error('permission refusée');
+        const p = await DeviceOrientationEvent.requestPermission(); if (p !== 'granted') throw new Error(_t('permission refusée'));
       }
-      if (E.gyro.on) { window.removeEventListener('deviceorientation', onOri); E.gyro = {}; $('#e-gyro-st').textContent = 'Gyroscope arrêté.'; $('#e-cal').hidden = true; return; }
+      if (E.gyro.on) { window.removeEventListener('deviceorientation', onOri); E.gyro = {}; $('#e-gyro-st').textContent = _t('Gyroscope arrêté.'); $('#e-cal').hidden = true; return; }
       E.gyro = { on: true }; window.addEventListener('deviceorientation', onOri);
       $('#e-cal').hidden = false;
-      $('#e-gyro-st').textContent = 'Gyroscope actif : la pose actuelle sert de référence. Inclinez le téléphone pour orienter le faisceau.';
-    } catch (e) { $('#e-gyro-st').textContent = 'Gyroscope indisponible : ' + e.message + ' (page servie en HTTPS requise sur téléphone).'; }
+      $('#e-gyro-st').textContent = _t('Gyroscope actif : la pose actuelle sert de référence. Inclinez le téléphone pour orienter le faisceau.');
+    } catch (e) { $('#e-gyro-st').textContent = _T`Gyroscope indisponible : ${e.message} (page servie en HTTPS requise sur téléphone).`; }
   };
   $('#e-cal').onclick = () => { E.gyro.R0 = null; };
 
@@ -2077,9 +2080,9 @@ export function mountEcho(v, r, E, ui) {
   E.raf = requestAnimationFrame(tick);
 }
 
-const MEAS = [['dE', 'E mitrale (Doppler)'], ['dA', 'A mitrale (Doppler)'], ['dAo', 'Vmax aortique (Doppler)'], ['dPu', 'Vmax pulmonaire (Doppler)'], ['dMR', 'Vmax IM (Doppler)'], ['dTR', 'Vmax IT (Doppler)'],
-  ['lvidd', 'LVIDd (VG télédiastole)'], ['lvids', 'LVIDs (VG télésystole)'], ['ivsd', 'SIVd'], ['lvwd', 'PPVGd'],
-  ['ivss', 'SIVs'], ['lvws', 'PPVGs'], ['la', 'OG (petit axe, fermeture Ao)'], ['ao', 'Ao (petit axe)'], ['mpa', 'AP (tronc pulmonaire)'], ['', 'Autre (sans étiquette)']];
+const MEAS = [['dE', _t('E mitrale (Doppler)')], ['dA', _t('A mitrale (Doppler)')], ['dAo', _t('Vmax aortique (Doppler)')], ['dPu', _t('Vmax pulmonaire (Doppler)')], ['dMR', _t('Vmax IM (Doppler)')], ['dTR', _t('Vmax IT (Doppler)')],
+  ['lvidd', _t('LVIDd (VG télédiastole)')], ['lvids', _t('LVIDs (VG télésystole)')], ['ivsd', _t('SIVd')], ['lvwd', _t('PPVGd')],
+  ['ivss', _t('SIVs')], ['lvws', _t('PPVGs')], ['la', _t('OG (petit axe, fermeture Ao)')], ['ao', _t('Ao (petit axe)')], ['mpa', _t('AP (tronc pulmonaire)')], ['', _t('Autre (sans étiquette)')]];
 const labOf = (k) => (MEAS.find((m) => m[0] === k) || ['', ''])[1].split(' (')[0];
 
 // Accès aux fonctions internes pour les tests et le diagnostic (aucun effet sur l'interface).
