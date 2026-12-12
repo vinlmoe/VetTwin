@@ -29,14 +29,14 @@ def resp_depression(ec50, source):
             "effects": [{"param": "vent_drive", "op": "mul", "expr": {"add": [1, {"mul": [-0.9, "T"]}]}}]}
 M = []
 M.append(mod("dexmedetomidine", "Dexmédétomidine", "C",
-  pk(0.12, 0.25, 8.0, 30.0),
-  {"type": "emax", "emax": 1.0, "ec50_mg_L": 0.002, "hill": 1.0, "effects": [
+  pk(round(0.12 * k("dex_pk", 1.0), 4), round(0.25 * k("dex_pk", 1.0), 4), round(8.0 * k("dex_pk", 1.0), 4), round(30.0 * k("dex_pk", 1.0), 4)),
+  {"type": "emax", "emax": 1.0, "ec50_mg_L": round(0.002 / k("dex_pk", 1.0), 7), "hill": 1.0, "effects": [
      lin("r_sys", "mul", k("dex_rsys", 1.0), "EP"),
      lin("s0", "add", -k("dex_s0", 0.15), "E", [0, 1]),
      lin("vagal_add", "add", k("dex_vagal", 0.3))]},
   {"classes": ["alpha2_agonist"], "ke0_per_min": 0.2, "im": {"f": 1.0, "ka_per_h": 5.96},
-   "sedation": sat(0.5, 0.002, 1.5), "mac_reduction": sat(0.8, 0.0030, 1.27), "antinociception": sat(0.4, 0.002, 1.0),
-   "evidence": "C", "source": "Clairance et Vss : Dent 2019 (résumé). Vc/Vp : partage placeholder D (Vc + Vp = Vss). IM : ka 5,96 h⁻¹ calculé sur le Tmax de 20,5 min (Aarnes 2023, résumé) avec t½ 36 min ; F = 1 placeholder D. ke0 placeholder D (pic de sédation 12 min après IV, Alves 2024). Épargne de MAC (recalée le 20/11/2026) : EC50 3,0 ng/mL et pente 1,27 (max 0,8 imposé, D), ajustées sur les protocoles de Pascoe 2006 (charge puis CRI de 0,5 et 3 µg/kg/h : −18 % et −59 %, cité par Acevedo-Arcique 2014, lu) aux concentrations que produit la PK du modèle à ces débits (1,1 et 6,7 ng/mL à 60 min). Les concentrations mesurées par Pascoe (0,198 et 1,903 ng/mL, résumé) sont 3 à 6 fois plus basses que celles du modèle : la PK (Dent 2019) n'est pas cohérente avec elles, écart non résolu (docs/VALIDATION_HORS_CALIBRAGE.tex). Hors échantillon : 2 µg/kg + 2 µg/kg/h, −43,4 % (Acevedo-Arcique 2014, lu). Sédation : EC50 de l'ordre des concentrations au pic de sédation (Kuusela 2000 : 5,5 ng/mL à 10 µg/kg) ; plafond 0,5 placeholder D (dose de propofol 5,2 → 2,9 mg/kg après 5 µg/kg IM, Canfrán 2016). Antinociception : placeholder D."},
+   "sedation": sat(0.5, round(0.002 / k("dex_pk", 1.0), 7), 1.5), "mac_reduction": sat(0.8, round(0.0030 / k("dex_pk", 1.0), 7), 1.27), "antinociception": sat(0.4, round(0.002 / k("dex_pk", 1.0), 7), 1.0),
+   "evidence": "C", "source": "PK recalée le 12/12/2026 : clairance 20 mL/min/kg (Kuusela 2000, résumé : 0,97 à 1,24 L/h/kg, soit 16 à 21 mL/min/kg), volume central 0,30 L/kg (concentration extrapolée à l'origine 18,6 ng/mL après 5 µg/kg IV, Dent 2019, résumé : 0,27 L/kg), demi-vie terminale de 36 min conservée (Dent 2019). L'ancienne PK (clairance 8 mL/min/kg et Vss 0,37 L/kg de Dent 2019) donnait 34 ng/mL une minute après 5 µg/kg IV et 19 ng/mL dix minutes après 10 µg/kg IV (Kuusela : 5,5 ng/mL au pic de sédation) ; clairance et volumes ont été multipliés par 2,5 et toutes les concentrations d'effet divisées par 2,5, sans changer aucun effet. Partage Vc/Vp : placeholder D. IM : ka 5,96 h⁻¹ calculé sur le Tmax de 20,5 min (Aarnes 2023, résumé) avec t½ 36 min ; F = 1 placeholder D. ke0 placeholder D (pic de sédation 12 min après IV, Alves 2024). Épargne de MAC (recalée le 20/11/2026) : EC50 1,2 ng/mL (3,0 avant le recalage de la PK) et pente 1,27 (max 0,8 imposé, D), ajustées sur les protocoles de Pascoe 2006 (charge puis CRI de 0,5 et 3 µg/kg/h : −18 % et −59 %, cité par Acevedo-Arcique 2014, lu) aux concentrations que produit la PK du modèle à ces débits (0,45 et 2,7 ng/mL à 60 min). Les concentrations mesurées par Pascoe (0,198 et 1,903 ng/mL, résumé) restent 1,4 à 2,3 fois plus basses que celles du modèle (3 à 6 fois avant le 12/12/2026) : écart réduit, non résolu (docs/VALIDATION_HORS_CALIBRAGE.tex). Hors échantillon : 2 µg/kg + 2 µg/kg/h, −43,4 % (Acevedo-Arcique 2014, lu). Sédation : EC50 de l'ordre des concentrations au pic de sédation (Kuusela 2000 : 5,5 ng/mL à 10 µg/kg) ; plafond 0,5 placeholder D (dose de propofol 5,2 → 2,9 mg/kg après 5 µg/kg IM, Canfrán 2016). Antinociception : placeholder D."},
   ["Dent BT et al. 2019, Am J Vet Res, doi:10.2460/ajvr.80.10.969 (résumé)", "Aarnes TK et al. 2023, Am J Vet Res, doi:10.2460/ajvr.22.10.0184 (résumé)",
    "Congdon JM et al. 2011, JAVMA, doi:10.2460/javma.239.1.81 (résumé)", "Pypendop BH, Verstegen JP 1998, Vet Surg (résumé)",
    "Pascoe PJ et al. 2006, Vet Anaesth Analg 33:97, doi:10.1111/j.1467-2995.2005.00236.x (résumé)", "Pascoe PJ 2015, Vet Anaesth Analg, doi:10.1111/vaa.12220 (résumé)",
@@ -45,15 +45,16 @@ M.append(mod("dexmedetomidine", "Dexmédétomidine", "C",
   "Effet biphasique : vasoconstriction périphérique (α2B) portée par la concentration PLASMATIQUE (EP), sympatholyse centrale et tonus vagal par le site effet (E). Coefficients calés par petite grille (examples/anesthesia_timing.rs) sur 10 µg/kg IM à 15 min : modèle FC −58 %, DC −57 %, PAM +32 % pour des cibles FC −55 % et DC −59 % (Congdon 2011) et PAM +36 % (Alves 2024, 2 µg/kg IV). Un bloc AV du 2e degré peut émerger du tonus vagal (av_vagal du moteur) à plus forte dose, sans terme ad hoc ; il n'apparaît pas dans ce scénario de calage, alors que Karna 2022 le décrit chez tous les chiens (avec morphine)."))
 M.append(mod("acepromazine", "Acépromazine", "D",
   pk(1.0, 5.0, 10.0, 20.0),
-  {"type": "emax", "emax": 1.0, "ec50_mg_L": 0.01, "hill": 1.0, "effects": [
-     lin("ven_cap", "mul", k("ace_vencap", 0.3)), lin("hb", "mul", -0.21)]},
+  {"type": "emax", "emax": 1.0, "ec50_mg_L": k("ace_ec50", 0.01), "hill": 1.0, "effects": [
+     lin("ven_cap", "mul", k("ace_vencap", 0.3)), lin("hb", "mul", -0.21)]
+     + ([lin("map_set", "add", -k("ace_mapset", 0.0))] if k("ace_mapset", 0.0) > 0 else [])},
   {"classes": ["phenothiazine"], "ke0_per_min": 0.05, "im": {"f": 1.0, "ka_per_h": 2.0},
    "sedation": sat(0.3, 0.01, 1.0), "mac_reduction": sat(0.4, 0.0012, 1.0),
    "evidence": "D", "source": "PK entièrement placeholder D (seule la t½ IV de 7,1 h est publiée, Hashem 1992). Épargne de MAC plafonnée à 40 % (halothane, Heard 1986, résumé : 34 à 46 % de 0,02 à 0,2 mg/kg IM, moyenne 40 %, maximum dès 0,04 mg/kg) ; EC50 0,0012 mg/L calée le 12/12/2026 pour 34 % à 0,02 mg/kg IM avec la PK placeholder (l'ancienne valeur 0,005 donnait 24 %) : niveau C. Vérification non utilisée pour le calage : acépromazine 0,02 + méthadone 0,5 mg/kg IM, MAC de l'isoflurane −68 % (Monteiro 2016, résumé) ; modèle −65 %. Sédation placeholder."},
   ["Hashem A et al. 1992, Dtsch Tierarztl Wochenschr, PMID 1425314 (résumé)", "Rangel JPP et al. 2020, Vet Anaesth Analg, doi:10.1016/j.vaa.2020.02.007 (résumé)",
    "Sutil DV et al. 2017, Vet Anaesth Analg, doi:10.1016/j.vaa.2016.11.012 (résumé)", "Heard DJ et al. 1986, Am J Vet Res, doi:10.2460/ajvr.1986.47.10.2113 (résumé)",
    "Monteiro ER et al. 2016, Vet Anaesth Analg 43:27, doi:10.1111/vaa.12265 (résumé)"],
-  "Blocage α1 : veinodilatation (ven_cap × (1 + 2·E), borne du balayage) pour une PAM −12 % chez le vigile (cible −17 % sans changement de RVS, Rangel 2020 : écart signalé) ; hémoglobine −21 % à effet maximal (CaO2 −21 %, Rangel 2020 ; séquestration splénique, Sutil 2017). Pas d'analgésie."))
+  "Recalé le 12/12/2026 sur Rangel 2020 (résumé : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % non significatif, fréquence cardiaque et RVS inchangées, pas d'effet de la dose de 10 à 100 µg/kg IV). Veinodilatation ven_cap × (1 + 1·E), consigne du baroréflexe abaissée de 13 mmHg à effet maximal (map_set, mécanisme retenu pour l'absence de tachycardie réflexe : forme D) et EC50 hémodynamique 0,003 mg/L (0,01 avant) pour un effet presque maximal dès 10 µg/kg. Modèle à 0,1 mg/kg IV : PAM −18 %, FC +16 %, DC −5 % ; avant (veinodilatation seule, × (1 + 2·E)) : PAM −12 %, FC +33 %, DC −8 %. Écarts restants : la fréquence monte encore et le débit baisse moins que publié ; hémoglobine −21 % à effet maximal (CaO2 −21 %, Rangel 2020 ; séquestration splénique, Sutil 2017). Pas d'analgésie."))
 M.append(mod("methadone", "Méthadone", "C",
   pk(3.0, 4.0, 25.0, 30.0),
   {"type": "emax", "emax": 1.0, "ec50_mg_L": OPIOID_THER_EC50, "hill": 1.3, "effects": OPIOID_EFFECTS,
@@ -105,13 +106,14 @@ M.append(mod("alfaxalone", "Alfaxalone", "C",
 M.append(mod("ketamine", "Kétamine", "C",
   pk(0.371, 3.69, 58.2, 60.0),
   {"type": "emax", "emax": 1.0, "ec50_mg_L": 2.0, "hill": 1.5, "effects": [
-     lin("s0", "add", k("ket_s0", 0.3), "E", [0, 1]), lin("vent_drive", "mul", -0.2)]},
+     lin("s0", "add", k("ket_s0", 0.3), "E", [0, 1]), lin("vent_drive", "mul", -0.2)]
+     + ([lin("vagal_add", "add", -k("ket_vagal", 0.0))] if k("ket_vagal", 0.0) > 0 else [])},
   {"classes": ["dissociative"], "ke0_per_min": 0.5, "c_imm_mg_L": k("ket_cimm", 20.0),
    "mac_reduction": sat(0.922, 2.945, 3.01), "antinociception": sat(0.4, 1.0, 1.0), "antihyperalgesia": sat(0.8, 0.2, 1.0),
    "evidence": "C", "source": "PK : Vc 0,371 L/kg, Vss 4,06 L/kg, Cl 58,2 mL/min/kg (Pypendop & Ilkiw 2005, résumé) ; Q placeholder D. Épargne de MAC de l'isoflurane : Emax 92,2 %, EC50 2,945 µg/mL, γ 3,01 (Pypendop 2007, résumé, sur les données de Solano 2006). c_imm (perte de conscience) calé sur la dose d'induction de 6,1 mg/kg avec diazépam (Hampton 2019) : D. Antinociception, effet anti-hyperalgésique (NMDA) à faible concentration et ke0 : placeholders D."},
   ["Pypendop BH, Ilkiw JE 2005, Am J Vet Res, doi:10.2460/ajvr.2005.66.2034 (résumé)", "Pypendop BH et al. 2007, Vet Anaesth Analg, doi:10.1111/j.1467-2995.2006.00324.x (résumé)",
    "Solano AM et al. 2006, Am J Vet Res, doi:10.2460/ajvr.67.1.21 (résumé)", "Hampton CE et al. 2019, Am J Vet Res (résumé)", "Muir WW et al. 2003, Am J Vet Res 64:1155 (résumé)"],
-  "Anesthésie dissociative : réflexe palpébral conservé, globe central. Stimulation sympathique (s0 + 0,8·E, plafond du balayage) : FC +23 % après 6,1 mg/kg + midazolam pour une cible de +75 % (Hampton 2019, kétamine-diazépam) ; le baroréflexe du moteur compense : écart signalé. Remarque : la contribution hypnotique (c_imm) et l'épargne de MAC se cumulent dans la profondeur Δ : simplification signalée."))
+  "Anesthésie dissociative : réflexe palpébral conservé, globe central. Stimulation sympathique (s0 + 0,8·E) et retrait vagal (vagal_add − 0,65·E, ajouté le 12/12/2026) : FC +77 % après 6,1 mg/kg + midazolam pour une cible de +75 % (Hampton 2019, kétamine-diazépam, résumé). Avec le tonus sympathique seul, le baroréflexe compensait et la fréquence ne montait que de 8 %. Le retrait vagal est le mécanisme retenu, sa valeur est calée (forme D). Remarque : la contribution hypnotique (c_imm) et l'épargne de MAC se cumulent dans la profondeur Δ : simplification signalée."))
 M.append(mod("midazolam", "Midazolam", "C",
   pk(1.0, 2.0, 27.0, 30.0),
   {"type": "emax", "emax": 1.0, "ec50_mg_L": 0.5, "hill": 1.0, "effects": [lin("vent_drive", "mul", -0.15)]},

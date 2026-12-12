@@ -143,3 +143,11 @@ Usage dans le modèle (anesthesia_model 1.9.0) : le blocage de la réponse auton
 - Variante écartée : c = 0,28, b = 0,20, v = 0,09 donne FC +42 / +67 et survit à 2,5 MAC, mais porte la fréquence à 117/min dans le rejeu de Höglund 2016 (90 ± 22 mesurée, prémédication acépromazine + méthadone).
 - Rejeu de Höglund 2016 après recalage, gains de la nociception inchangés : PAS 81 / 91 / 106 / 106 mmHg (publié 78 / 89 / 106 / 99), FC 95 / 98 / 100 / 99 (publié 90 / 92 / 90 / 95).
 - La valeur de la veinodilatation n'est mesurée dans aucune source lue : mécanisme admis, valeur calée.
+
+## Molécules recalées (12/12/2026)
+
+- Dexmédétomidine, PK : clairance 0,97 à 1,24 L/h/kg après 10 et 20 µg/kg IV ; pic de sédation à 5,5 ± 1,3 ng/mL après 10 µg/kg (Kuusela 2000, J Vet Pharmacol Ther 23:15, résumé). Après 5 µg/kg IV : concentration extrapolée à l'origine 18,6 ± 3,3 ng/mL, clairance 8,0 ± 1,6 mL/min/kg, Vss 371 ± 72 mL/kg, demi-vie 36 ± 6 min (Dent 2019, résumé). En perfusion sous isoflurane : 0,198 ± 0,081 et 1,903 ± 0,621 ng/mL à 0,5 et 3 µg/kg/h (Pascoe 2006, résumé). Ces trois sources ne s'accordent pas sur la clairance (8, 16 à 21, puis 26 à 42 mL/min/kg déduits de Pascoe). Modèle : 20 mL/min/kg, Vc 0,30 L/kg, demi-vie 36 min ; concentrations d'effet divisées par 2,5.
+- Kétamine-diazépam (6,1 et 0,26 mg/kg IV) : FC +74,7 % après l'induction (Hampton 2019, Am J Vet Res 80:33, résumé). Modèle : +77 % avec un retrait vagal ajouté.
+- Acépromazine, doses cumulées de 10 à 100 µg/kg IV chez le chien vigile : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % (non significatif), CaO2 −21 %, FC et RVS inchangées, pas d'effet de la dose (Rangel 2020, Vet Anaesth Analg 47:447, résumé). Modèle : PAM −18 %, FC +16 %, DC −5 %.
+- Conséquence sur le rejeu de Höglund 2016, sans réajustement : PAS 78 / 87 / 102 / 101 mmHg, FC 90 / 93 / 96 / 95/min.
+

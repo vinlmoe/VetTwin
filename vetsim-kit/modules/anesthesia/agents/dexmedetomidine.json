@@ -11,10 +11,10 @@
  },
  "evidence": "C",
  "pk": {
-  "vc_L_kg": 0.12,
-  "vp_L_kg": 0.25,
-  "cl_mL_min_kg": 8.0,
-  "q_mL_min_kg": 30.0,
+  "vc_L_kg": 0.3,
+  "vp_L_kg": 0.625,
+  "cl_mL_min_kg": 20.0,
+  "q_mL_min_kg": 75.0,
   "ka_per_h": 1.0,
   "f": 0.0,
   "renal_exp": 0.0,
@@ -23,7 +23,7 @@
  "pd": {
   "type": "emax",
   "emax": 1.0,
-  "ec50_mg_L": 0.002,
+  "ec50_mg_L": 0.0008,
   "hill": 1.0,
   "effects": [
    {
@@ -78,21 +78,21 @@
   },
   "sedation": {
    "max": 0.5,
-   "ec50_mg_L": 0.002,
+   "ec50_mg_L": 0.0008,
    "hill": 1.5
   },
   "mac_reduction": {
    "max": 0.8,
-   "ec50_mg_L": 0.003,
+   "ec50_mg_L": 0.0012,
    "hill": 1.27
   },
   "antinociception": {
    "max": 0.4,
-   "ec50_mg_L": 0.002,
+   "ec50_mg_L": 0.0008,
    "hill": 1.0
   },
   "evidence": "C",
-  "source": "Clairance et Vss : Dent 2019 (résumé). Vc/Vp : partage placeholder D (Vc + Vp = Vss). IM : ka 5,96 h⁻¹ calculé sur le Tmax de 20,5 min (Aarnes 2023, résumé) avec t½ 36 min ; F = 1 placeholder D. ke0 placeholder D (pic de sédation 12 min après IV, Alves 2024). Épargne de MAC (recalée le 20/11/2026) : EC50 3,0 ng/mL et pente 1,27 (max 0,8 imposé, D), ajustées sur les protocoles de Pascoe 2006 (charge puis CRI de 0,5 et 3 µg/kg/h : −18 % et −59 %, cité par Acevedo-Arcique 2014, lu) aux concentrations que produit la PK du modèle à ces débits (1,1 et 6,7 ng/mL à 60 min). Les concentrations mesurées par Pascoe (0,198 et 1,903 ng/mL, résumé) sont 3 à 6 fois plus basses que celles du modèle : la PK (Dent 2019) n'est pas cohérente avec elles, écart non résolu (docs/VALIDATION_HORS_CALIBRAGE.tex). Hors échantillon : 2 µg/kg + 2 µg/kg/h, −43,4 % (Acevedo-Arcique 2014, lu). Sédation : EC50 de l'ordre des concentrations au pic de sédation (Kuusela 2000 : 5,5 ng/mL à 10 µg/kg) ; plafond 0,5 placeholder D (dose de propofol 5,2 → 2,9 mg/kg après 5 µg/kg IM, Canfrán 2016). Antinociception : placeholder D."
+  "source": "PK recalée le 12/12/2026 : clairance 20 mL/min/kg (Kuusela 2000, résumé : 0,97 à 1,24 L/h/kg, soit 16 à 21 mL/min/kg), volume central 0,30 L/kg (concentration extrapolée à l'origine 18,6 ng/mL après 5 µg/kg IV, Dent 2019, résumé : 0,27 L/kg), demi-vie terminale de 36 min conservée (Dent 2019). L'ancienne PK (clairance 8 mL/min/kg et Vss 0,37 L/kg de Dent 2019) donnait 34 ng/mL une minute après 5 µg/kg IV et 19 ng/mL dix minutes après 10 µg/kg IV (Kuusela : 5,5 ng/mL au pic de sédation) ; clairance et volumes ont été multipliés par 2,5 et toutes les concentrations d'effet divisées par 2,5, sans changer aucun effet. Partage Vc/Vp : placeholder D. IM : ka 5,96 h⁻¹ calculé sur le Tmax de 20,5 min (Aarnes 2023, résumé) avec t½ 36 min ; F = 1 placeholder D. ke0 placeholder D (pic de sédation 12 min après IV, Alves 2024). Épargne de MAC (recalée le 20/11/2026) : EC50 1,2 ng/mL (3,0 avant le recalage de la PK) et pente 1,27 (max 0,8 imposé, D), ajustées sur les protocoles de Pascoe 2006 (charge puis CRI de 0,5 et 3 µg/kg/h : −18 % et −59 %, cité par Acevedo-Arcique 2014, lu) aux concentrations que produit la PK du modèle à ces débits (0,45 et 2,7 ng/mL à 60 min). Les concentrations mesurées par Pascoe (0,198 et 1,903 ng/mL, résumé) restent 1,4 à 2,3 fois plus basses que celles du modèle (3 à 6 fois avant le 12/12/2026) : écart réduit, non résolu (docs/VALIDATION_HORS_CALIBRAGE.tex). Hors échantillon : 2 µg/kg + 2 µg/kg/h, −43,4 % (Acevedo-Arcique 2014, lu). Sédation : EC50 de l'ordre des concentrations au pic de sédation (Kuusela 2000 : 5,5 ng/mL à 10 µg/kg) ; plafond 0,5 placeholder D (dose de propofol 5,2 → 2,9 mg/kg après 5 µg/kg IM, Canfrán 2016). Antinociception : placeholder D."
  },
  "refs": [
   "Dent BT et al. 2019, Am J Vet Res, doi:10.2460/ajvr.80.10.969 (résumé)",
