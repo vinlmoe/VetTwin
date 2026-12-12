@@ -165,15 +165,18 @@ Le blocage de la réponse autonome dépend de la seule profondeur hypnotique $H/
 avec $\Delta$, un morphinique était compté deux fois (par $R$ et par $A_{méd}$) et un sédatif non analgésique (acépromazine) émoussait la réponse.
 Le mouvement, lui, reste jugé sur $\Delta$, qui porte l'épargne de MAC mesurée sur ce critère.
 Mouvement si $u_k < 1/(1 + (\Delta/N_{eff})^\gamma)$, $u_k$ tiré à chaque stimulus (graine explicite), patient inconscient.
-Les conséquences passent par les effets JSON de \vp{anesthesia_model.json}. La réponse est d'abord pressive :
-$r_{sys}\times(1 + 1{,}2\,\nu)$ et réinitialisation du baroréflexe vers le haut (\vp{map_set} $+\ 80\,\nu$ mmHg, réaction de défense),
+Les conséquences passent par les effets JSON de \vp{anesthesia_model.json}. Les effets hémodynamiques portent sur une réponse saturée
+$s = 0{,}4\,(1 - e^{-\nu/0{,}4})$, plafonnée à 0,4 : sans ce plafond, un animal sans analgésie à 1~MAC prenait $+100$~mmHg de PAM au pédicule ovarien
+(placeholder D). La réponse est d'abord pressive :
+$r_{sys}\times(1 + 1{,}6\,s)$ et réinitialisation du baroréflexe vers le haut (\vp{map_set} $+\ 110\,s$ mmHg, réaction de défense),
 sans laquelle le baroréflexe opposerait une bradycardie à l'hypertension de la stimulation. Le tonus sympathique de base
-(\vp{s0} $+\ 0{,}3\,\nu$) et le retrait vagal (\vp{vagal_add} $-\ 0{,}1\,\nu$) sont faibles : la FC varie peu à la stimulation chez le chien
-anesthésié (Höglund 2016 ; Thomas 2025). L'inotropisme ($ees \times (1 + 0{,}16\,\nu)$) et le recrutement veineux
-(\vp{vol_shift} $+\ 0{,}2\cdot 85\cdot bw\cdot 0{,}4\,\nu$) gardent les coefficients du baroréflexe du moteur.
+(\vp{s0} $+\ 0{,}4\,s$) et le retrait vagal (\vp{vagal_add} $-\ 0{,}16\,s$) sont faibles : la FC varie peu à la stimulation dans la série d'ajustement
+et sous sévoflurane (Höglund 2016 ; Thomas 2025). L'inotropisme ($ees \times (1 + 0{,}16\,s)$) et le recrutement veineux
+(\vp{vol_shift} $+\ 0{,}2\cdot 85\cdot bw\cdot 0{,}4\,s$) gardent les coefficients du baroréflexe du moteur.
 Ces quatre gains sont ajustés sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane ;
 PAS 78 / 89 / 106 / 99 mmHg et FC 90 / 92 / 90 / 95 /min avant incision, à l'incision, au retrait des ovaires et à la fermeture ;
-modèle 77 / 88 / 104 / 103 mmHg et 92 / 95 / 98 / 98 /min) : niveau C, une seule série, qui ne peut donc plus servir de validation indépendante.
+modèle 77 / 88 / 104 / 104 mmHg et 92 / 96 / 99 / 99 /min) : niveau C, une seule série, qui ne peut donc plus servir de validation indépendante.
+Série discordante, non rejouable (morphine absente du modèle) : FC 89 $\to$ 112 /min et PAS 100 $\to$ 110 mmHg à la ligature du premier pédicule (Gomes 2024).
 $\nu$ relève aussi la commande ventilatoire ; l'état de stress $\sigma$ augmente VO$_2$, VCO$_2$ et la glycémie. La sensibilisation $S$ amplifie les stimuli ultérieurs et la douleur postopératoire.
 Indice de douleur du modèle $10\,\nu$ (échelle 0--10 non validée) quand le patient est conscient ; agitation au réveil si la
 conscience est partielle et $\nu > 0{,}4$.

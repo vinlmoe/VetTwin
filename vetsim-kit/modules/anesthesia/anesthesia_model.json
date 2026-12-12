@@ -263,8 +263,31 @@
    "op": "add",
    "expr": {
     "mul": [
-     0.3,
-     "NU"
+     0.4,
+     {
+      "mul": [
+       0.4,
+       {
+        "sub": [
+         1,
+         {
+          "exp": [
+           {
+            "neg": [
+             {
+              "div": [
+               "NU",
+               0.4
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
     ]
    },
    "clamp": [
@@ -277,8 +300,31 @@
    "op": "add",
    "expr": {
     "mul": [
-     -0.1,
-     "NU"
+     -0.16,
+     {
+      "mul": [
+       0.4,
+       {
+        "sub": [
+         1,
+         {
+          "exp": [
+           {
+            "neg": [
+             {
+              "div": [
+               "NU",
+               0.4
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
     ]
    }
   },
@@ -290,9 +336,31 @@
      1,
      {
       "mul": [
-       0.4,
-       0.4,
-       "NU"
+       0.16,
+       {
+        "mul": [
+         0.4,
+         {
+          "sub": [
+           1,
+           {
+            "exp": [
+             {
+              "neg": [
+               {
+                "div": [
+                 "NU",
+                 0.4
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
       ]
      }
     ]
@@ -306,9 +374,31 @@
      1,
      {
       "mul": [
-       0.4,
-       0.4,
-       "NU"
+       0.16,
+       {
+        "mul": [
+         0.4,
+         {
+          "sub": [
+           1,
+           {
+            "exp": [
+             {
+              "neg": [
+               {
+                "div": [
+                 "NU",
+                 0.4
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
       ]
      }
     ]
@@ -322,8 +412,31 @@
      1,
      {
       "mul": [
-       1.2,
-       "NU"
+       1.6,
+       {
+        "mul": [
+         0.4,
+         {
+          "sub": [
+           1,
+           {
+            "exp": [
+             {
+              "neg": [
+               {
+                "div": [
+                 "NU",
+                 0.4
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
       ]
      }
     ]
@@ -338,7 +451,30 @@
      85,
      "BW",
      0.4,
-     "NU"
+     {
+      "mul": [
+       0.4,
+       {
+        "sub": [
+         1,
+         {
+          "exp": [
+           {
+            "neg": [
+             {
+              "div": [
+               "NU",
+               0.4
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
     ]
    }
   },
@@ -347,8 +483,31 @@
    "op": "add",
    "expr": {
     "mul": [
-     80,
-     "NU"
+     110.0,
+     {
+      "mul": [
+       0.4,
+       {
+        "sub": [
+         1,
+         {
+          "exp": [
+           {
+            "neg": [
+             {
+              "div": [
+               "NU",
+               0.4
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
     ]
    }
   },
@@ -455,9 +614,10 @@
   "Ambros B et al. 2018, Vet Anaesth Analg 45:452, doi:10.1016/j.vaa.2018.03.004 (résumé)",
   "Höglund OV et al. 2016, Acta Vet Scand 58:80, doi:10.1186/s13028-016-0263-y (PMC5112883, lu)",
   "Höglund OV et al. 2014, Vet Surg 43:852, doi:10.1111/j.1532-950X.2014.12264.x (résumé)",
-  "Thomas C et al. 2025, Am J Vet Res 86(3), doi:10.2460/ajvr.24.08.0232 (résumé)"
+  "Thomas C et al. 2025, Am J Vet Res 86(3), doi:10.2460/ajvr.24.08.0232 (résumé)",
+  "Gomes VH et al. 2024, Vet Anaesth Analg 51:64, doi:10.1016/j.vaa.2023.07.002 (résumé)"
  ],
- "notes": "Placeholders D sauf mention : mécanismes posés, valeurs à sourcer. Tissus : répartition classique des modèles physiologiques d'absorption (groupe richement vascularisé 9 % du poids et 75 % du débit ; muscle 50 % / 19 % ; graisse 20 % / 6 %), d'origine humaine, non lue. Nociception : la réponse NU = N_eff·(1 − antinociception)·(1 − blocage), où le blocage dépend de la seule profondeur hypnotique (multiples de MAC corrigés de la température, sans l'épargne de MAC des prémédications : un morphinique agit par son antinociception, pas deux fois ; un sédatif non analgésique n'émousse pas la réponse). Les gains sont ajustés (v1.9.0) sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane télé-expiratoire 1,9–2,2 % ; PAS 78 / 89 / 106 / 99 mmHg et FC 90 / 92 / 90 / 95 /min avant incision, à l'incision, au retrait des ovaires, à la fermeture) : le modèle rejoué donne 77 / 88 / 104 / 103 mmHg et 92 / 95 / 98 / 98 /min. La réponse est d'abord pressive : r_sys × (1 + 1,2·NU) et réinitialisation du baroréflexe vers le haut (map_set + 80·NU mmHg, réaction de défense, sans quoi le baroréflexe opposerait une bradycardie à l'hypertension) ; l'activation sympathique de base s0 + 0,3·NU et le retrait vagal (vagal_add − 0,1·NU) sont faibles, la FC variant peu à la stimulation chez le chien anesthésié (Höglund 2016 ; Thomas 2025 : la PAM monte, pas la FC ; Höglund 2014 : la FC monte au premier ovaire seulement). L'inotropisme (ees × (1 + 0,16·NU)) et le recrutement veineux (vol_shift + 0,2·85·bw·0,4·NU) gardent les coefficients du baroréflexe du moteur (MODEL_SPEC §3) pour Δs = 0,4·NU. Ajustement sur une seule série (niveau C pour r_sys, map_set, s0, vagal_add) ; pente du blocage (bar_hill), commande ventilatoire, VO2, VCO2 et glycémie restent des placeholders D. Température : Q10 = 2 sur VO2 et VCO2 (exp(ln2/10·ΔT)). Les ESV de stress (vpc_rate) ne sont pas branchées : elles basculeraient l'évaluation sur la conduction battement par battement. Dette d'O2 : la fraction DEBT de la dette tolérée déprime la contractilité (ees × (1 − 0,7·DEBT)) et la FC (hr × (1 − 0,6·DEBT), bradycardie hypoxique) : placeholders D ; l'arrêt survient quand la dette tolérée est atteinte.",
+ "notes": "Placeholders D sauf mention : mécanismes posés, valeurs à sourcer. Tissus : répartition classique des modèles physiologiques d'absorption (groupe richement vascularisé 9 % du poids et 75 % du débit ; muscle 50 % / 19 % ; graisse 20 % / 6 %), d'origine humaine, non lue. Nociception : la réponse NU = N_eff·(1 − antinociception)·(1 − blocage), où le blocage dépend de la seule profondeur hypnotique (multiples de MAC corrigés de la température, sans l'épargne de MAC des prémédications : un morphinique agit par son antinociception, pas deux fois ; un sédatif non analgésique n'émousse pas la réponse). Les effets hémodynamiques portent sur une réponse saturée S = 0,4·(1 − exp(−NU/0,4)), plafonnée à 0,4 : sans ce plafond, un animal sans analgésie à 1 MAC prenait +100 mmHg de PAM au pédicule ovarien (placeholder D : aucune mesure trouvée chez le chien sans prémédication). Les gains sont ajustés (v1.9.0) sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane télé-expiratoire 1,9–2,2 % ; PAS 78 / 89 / 106 / 99 mmHg et FC 90 / 92 / 90 / 95 /min avant incision, à l'incision, au retrait des ovaires, à la fermeture) : le modèle rejoué donne 77 / 88 / 104 / 104 mmHg et 92 / 95 / 99 / 99 /min. La réponse est d'abord pressive : r_sys × (1 + 1,6·S) et réinitialisation du baroréflexe vers le haut (map_set + 110·S mmHg, réaction de défense, sans quoi le baroréflexe opposerait une bradycardie à l'hypertension) ; l'activation sympathique de base s0 + 0,4·S et le retrait vagal (vagal_add − 0,16·S) sont faibles, la FC variant peu à la stimulation dans cette série et sous sévoflurane (Thomas 2025 : la PAM monte, pas la FC ; Höglund 2014 : la FC monte au premier ovaire seulement). Série discordante : FC 89 → 112 /min et PAS 100 → 110 mmHg à la ligature du premier pédicule après acépromazine et morphine (Gomes 2024, résumé). L'inotropisme (ees × (1 + 0,16·S)) et le recrutement veineux (vol_shift + 0,2·85·bw·0,4·S) gardent les coefficients du baroréflexe du moteur (MODEL_SPEC §3). Ajustement sur une seule série (niveau C pour r_sys, map_set, s0, vagal_add) ; pente du blocage (bar_hill), commande ventilatoire, VO2, VCO2 et glycémie restent des placeholders D. Température : Q10 = 2 sur VO2 et VCO2 (exp(ln2/10·ΔT)). Les ESV de stress (vpc_rate) ne sont pas branchées : elles basculeraient l'évaluation sur la conduction battement par battement. Dette d'O2 : la fraction DEBT de la dette tolérée déprime la contractilité (ees × (1 − 0,7·DEBT)) et la FC (hr × (1 − 0,6·DEBT), bradycardie hypoxique) : placeholders D ; l'arrêt survient quand la dette tolérée est atteinte.",
  "hypoxia_effects": [
   {
    "param": "ees_lv",

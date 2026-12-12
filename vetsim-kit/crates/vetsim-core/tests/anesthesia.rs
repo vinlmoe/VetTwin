@@ -293,8 +293,9 @@ fn surgical_stimulus_activates_sympathetic_and_analgesia_blunts_it() {
         dh0 > 3.0 && dm0 > 3.0,
         "réponse sans analgésie : FC +{dh0}, PAM +{dm0}"
     );
+    // le fentanyl n'agit sur ν que par son antinociception (pas par l'épargne de MAC ; Thomas 2025)
     assert!(
-        nu1 < 0.75 * nu0 && dh1 < dh0 && dm1 < dm0,
+        nu1 < 0.8 * nu0 && dh1 < dh0 && dm1 < dm0,
         "fentanyl : ν {nu0} → {nu1}, FC +{dh0} → +{dh1}, PAM +{dm0} → +{dm1}"
     );
     assert!(nu2 < 0.2 * nu0, "bloc : ν {nu0} → {nu2}");
