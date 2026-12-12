@@ -23,7 +23,7 @@ INK='#222222'; BLUE='#1f4e8c'; ORANGE='#c8611a'; GREY='#888888'
 plt.rcParams.update({'font.size':8,'font.family':'DejaVu Sans','axes.spines.top':False,'axes.spines.right':False})
 fig,ax=plt.subplots(1,3,figsize=(7.2,2.7))
 x=[0,1,2,3]; lab=['before\nincision','incision','ovarian\npedicles','cervix,\nclosure']
-T=[('sap','Systolic arterial pressure (mmHg)',(40,180)),('hr','Heart rate (/min)',(40,160)),('fe_iso','End-tidal isoflurane (%)',(0,3))]
+T=[('sap','Systolic arterial pressure (mmHg)',(40,160)),('hr','Heart rate (/min)',(40,160)),('fe_iso','End-tidal isoflurane (%)',(0,3))]
 for a,(k,t,yl) in zip(ax,T):
     m,s=PUB[k]
     a.errorbar(x,m,yerr=s,color=INK,marker='o',ms=4,lw=1.2,capsize=2,elinewidth=0.8)

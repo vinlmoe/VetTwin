@@ -17,7 +17,7 @@ plt.rcParams.update({'font.size':8,'font.family':'DejaVu Sans','axes.spines.top'
 fig,ax=plt.subplots(5,1,figsize=(7.2,7.6),sharex=True,gridspec_kw={'height_ratios':[1.25,1,1,1,0.8]})
 def lab(a,x,y,s,c,**k): a.text(x,y,s,color=c,fontsize=7.5,**k)
 a=ax[0]; a.plot(t,g('map'),color=BLUE,lw=1.5); a.plot(t,g('hr'),color=ORANGE,lw=1.5)
-a.set_ylim(40,150); lab(a,3,112,'Mean arterial pressure (mmHg)',BLUE); lab(a,3,56,'Heart rate (/min)',ORANGE)
+a.set_ylim(40,130); lab(a,3,108,'Mean arterial pressure (mmHg)',BLUE); lab(a,3,56,'Heart rate (/min)',ORANGE)
 a=ax[1]; a.plot(t,g('fi_iso'),color=GREY,lw=1.2); a.plot(t,g('fe_iso'),color=BLUE,lw=1.5)
 a.set_ylim(0,2.2); lab(a,3,1.75,'Isoflurane (%): inspired',GREY); lab(a,3,1.35,'end-tidal',BLUE)
 a=ax[2]; a.plot(t,g('delta'),color=BLUE,lw=1.5); a.plot(t,g('nu'),color=ORANGE,lw=1.5)
