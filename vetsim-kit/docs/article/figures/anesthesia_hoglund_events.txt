@@ -14,7 +14,7 @@ EVENT,57.0,step_skin_incision
 VAP,58.0,3.81
 PHASE,58.0,phase2_start
 EVENT,58.0,step_exteriorize
-VAP,60.0,3.71
+VAP,60.0,3.72
 EVENT,60.0,step_ovarian_ligament
 VAP,63.0,3.76
 EVENT,63.0,step_second_pedicle
@@ -23,5 +23,5 @@ PHASE,66.0,phase3_start
 EVENT,66.0,step_cervix
 VAP,68.0,3.43
 EVENT,68.0,step_closure
-VAP,78.0,3.16
+VAP,78.0,3.17
 PHASE,78.0,end
