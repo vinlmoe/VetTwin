@@ -11,7 +11,11 @@ use std::path::PathBuf;
 use vetsim_api::Engine;
 
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    // VETSIM_ROOT : autre dossier contenant modules/ (analyse de sensibilité sur une copie)
+    match std::env::var("VETSIM_ROOT") {
+        Ok(r) => PathBuf::from(r),
+        Err(_) => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."),
+    }
 }
 fn load(rel: &str) -> Json {
     serde_json::from_str(&std::fs::read_to_string(root().join(rel)).unwrap()).unwrap()
