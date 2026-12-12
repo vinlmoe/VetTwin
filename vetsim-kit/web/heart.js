@@ -8,6 +8,7 @@
 // Seule la géométrie est schématique (vue frontale : OD et VD à gauche de l'écran).
 // Usage pédagogique uniquement.
 import { COLORS, timeChart } from './charts.js';
+import { t as tr, T } from './i18n.js'; // « tr » : t est déjà l'instant courant dans ce fichier
 
 // ------------------------------------------------------------------ palette
 const C = {
@@ -19,9 +20,9 @@ const C = {
 };
 // Couleurs des phases mécaniques (cœur gauche).
 const PHASES = {
-  ivc: ['Contraction isovolumique', '#f2a33a'], ej: ['Éjection', '#d64545'],
-  ivr: ['Relaxation isovolumique', '#8b5cc7'], fe: ['Remplissage passif (E)', '#5aa9e6'],
-  fa: ['Systole atriale (A)', '#2e6fd1'], rest: ['Diastole, valves fermées', '#b8c2cc'],
+  ivc: [tr('Contraction isovolumique'), '#f2a33a'], ej: [tr('Éjection'), '#d64545'],
+  ivr: [tr('Relaxation isovolumique'), '#8b5cc7'], fe: [tr('Remplissage passif (E)'), '#5aa9e6'],
+  fa: [tr('Systole atriale (A)'), '#2e6fd1'], rest: [tr('Diastole, valves fermées'), '#b8c2cc'],
 };
 
 // ------------------------------------------------------------------ géométrie (schéma)
@@ -37,17 +38,17 @@ const SHAPES = {
 const EPI = { d: 'M60,192 C52,266 128,336 254,374 C336,326 376,262 366,192 Z', c: [213, 196] };
 // Gros vaisseaux.
 const VESSELS = [
-  { d: 'M136,8 L136,62', w: 26, col: 'V', lab: ['VCS', 150, 18] },
-  { d: 'M366,104 L398,98 M364,146 L398,152', w: 12, col: 'A', lab: ['VP', 384, 128] },
-  { d: 'M233,190 C228,132 232,72 268,44 C302,18 344,26 360,62', w: 22, col: 'A', lab: ['Ao', 316, 22] },
-  { d: 'M189,190 C188,150 198,108 228,84', w: 18, col: 'V', lab: ['AP', 212, 156] },
+  { d: 'M136,8 L136,62', w: 26, col: 'V', lab: [tr('VCS'), 150, 18] },
+  { d: 'M366,104 L398,98 M364,146 L398,152', w: 12, col: 'A', lab: [tr('VP'), 384, 128] },
+  { d: 'M233,190 C228,132 232,72 268,44 C302,18 344,26 360,62', w: 22, col: 'A', lab: [tr('Ao'), 316, 22] },
+  { d: 'M189,190 C188,150 198,108 228,84', w: 18, col: 'V', lab: [tr('AP'), 212, 156] },
 ];
 // Valves : extrémités de l'anneau, sens antérograde (unitaire), débit du modèle.
 const VALVES = {
-  tr: { a: [86, 186], b: [150, 186], d: [0, 1], q: 'q_tr', name: 'Tricuspide' },
-  pu: { a: [180, 190], b: [198, 190], d: [0, -1], q: 'q_pu', name: 'Pulmonaire' },
-  ao: { a: [223, 190], b: [243, 190], d: [0, -1], q: 'q_ao', name: 'Aortique' },
-  mi: { a: [264, 186], b: [334, 186], d: [0, 1], q: 'q_mi', name: 'Mitrale' },
+  tr: { a: [86, 186], b: [150, 186], d: [0, 1], q: 'q_tr', name: tr('Tricuspide') },
+  pu: { a: [180, 190], b: [198, 190], d: [0, -1], q: 'q_pu', name: tr('Pulmonaire') },
+  ao: { a: [223, 190], b: [243, 190], d: [0, -1], q: 'q_ao', name: tr('Aortique') },
+  mi: { a: [264, 186], b: [334, 186], d: [0, 1], q: 'q_mi', name: tr('Mitrale') },
 };
 // Tissu de conduction et cavité qui le porte (il suit sa contraction).
 const PATHS = {
@@ -62,16 +63,16 @@ const PATHS = {
 const PATH_OF = { internodal: 'ra', bachmann: 'la', rbb: 'rv', purk_r: 'rv', lbb: 'lv', purk_l: 'lv' };
 const SA = [148, 64], AVN = [207, 186], HISB = [209, 214];
 const V_ORIGIN = { sinus: [210, 262], junctional: [210, 262], ventricular_escape: [209, 304], ectopic: [330, 252] };
-const LABELS = { ra: ['OD', 112, 128], la: ['OG', 300, 124], rv: ['VD', 132, 252], lv: ['VG', 282, 262] };
+const LABELS = { ra: [tr('OD'), 112, 128], la: [tr('OG'), 300, 124], rv: [tr('VD'), 132, 252], lv: [tr('VG'), 282, 262] };
 
 const ORIGIN_FR = {
-  sinus: 'Battement sinusal conduit', junctional: 'Échappement jonctionnel',
-  ventricular_escape: 'Échappement ventriculaire', ectopic: 'Extrasystole ventriculaire',
+  sinus: tr('Battement sinusal conduit'), junctional: tr('Échappement jonctionnel'),
+  ventricular_escape: tr('Échappement ventriculaire'), ectopic: tr('Extrasystole ventriculaire'),
 };
 const FATE_FR = {
-  conducted: 'conduit', nodal_refractory: 'bloqué au nœud AV (période réfractaire)',
-  concealed: 'bloqué dans le nœud AV (conduction cachée)', collision: 'bloqué : influx précédent encore dans le His-Purkinje',
-  infranodal: 'bloqué sous le His (bloc infranodal)', ventricular_refractory: 'arrivé aux ventricules réfractaires',
+  conducted: tr('conduit'), nodal_refractory: tr('bloqué au nœud AV (période réfractaire)'),
+  concealed: tr('bloqué dans le nœud AV (conduction cachée)'), collision: tr('bloqué : influx précédent encore dans le His-Purkinje'),
+  infranodal: tr('bloqué sous le His (bloc infranodal)'), ventricular_refractory: tr('arrivé aux ventricules réfractaires'),
 };
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -168,17 +169,17 @@ export function mountHeart(v, r, H, ui) {
       <text class="h-vlab" x="${x.lab[1]}" y="${x.lab[2]}">${x.lab[0]}</text>`;
   v.innerHTML = `<div class="hv">
     <div class="hv-bar">
-      <button class="hv-play" id="h-play" aria-label="Lecture ou pause (espace)">${H.playing ? '❚❚' : '▶'}</button>
+      <button class="hv-play" id="h-play" aria-label="${tr('Lecture ou pause (espace)')}">${H.playing ? '❚❚' : '▶'}</button>
       <div class="hv-time"><span id="h-tl">${ui.fmt(H.t, 2)}</span><small> s / ${ui.fmt(dur, 0)} s</small></div>
-      <input id="h-t" class="hv-scrub" type="range" min="0" max="${dur}" step="0.002" value="${H.t}" aria-label="Instant">
-      <div class="hv-seg" role="group" aria-label="Vitesse">${sw('×1', 1)}${sw('×½', 0.5)}${sw('×¼', 0.25)}${sw('×⅒', 0.1)}</div>
-      <div class="hv-seg"><button id="h-prev" title="Battement précédent (←)">⟨ battement</button><button id="h-next" title="Battement suivant (→)">battement ⟩</button></div>
+      <input id="h-t" class="hv-scrub" type="range" min="0" max="${dur}" step="0.002" value="${H.t}" aria-label="${tr('Instant')}">
+      <div class="hv-seg" role="group" aria-label="${tr('Vitesse')}">${sw('×1', 1)}${sw('×½', 0.5)}${sw('×¼', 0.25)}${sw('×⅒', 0.1)}</div>
+      <div class="hv-seg"><button id="h-prev" title="${tr('Battement précédent (←)')}">${tr('⟨ battement')}</button><button id="h-next" title="${tr('Battement suivant (→)')}">${tr('battement ⟩')}</button></div>
     </div>
     <div class="hv-main">
       <div class="hv-stage">
-        <div class="hv-chips"><span class="hv-chip" id="h-chip-e"><i></i><b>Électrique</b><span id="h-elec"></span></span>
-          <span class="hv-chip" id="h-chip-m"><i></i><b>Mécanique</b><span id="h-mech"></span></span></div>
-        <svg id="h-svg" viewBox="30 0 390 390" role="img" aria-label="Schéma animé du cœur : cavités, valves, gros vaisseaux et tissu de conduction">
+        <div class="hv-chips"><span class="hv-chip" id="h-chip-e"><i></i><b>${tr('Électrique')}</b><span id="h-elec"></span></span>
+          <span class="hv-chip" id="h-chip-m"><i></i><b>${tr('Mécanique')}</b><span id="h-mech"></span></span></div>
+        <svg id="h-svg" viewBox="30 0 390 390" role="img" aria-label="${tr('Schéma animé du cœur : cavités, valves, gros vaisseaux et tissu de conduction')}">
           <defs>
             <radialGradient id="h-g-V" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#dfe5f8"/><stop offset="1" stop-color="${C.bloodV}"/></radialGradient>
             <radialGradient id="h-g-A" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#fde1dd"/><stop offset="1" stop-color="${C.bloodA}"/></radialGradient>
@@ -196,22 +197,22 @@ export function mountHeart(v, r, H, ui) {
           <circle id="h-avn-p" cx="${AVN[0]}" cy="${AVN[1]}" r="10.5" fill="none" stroke-width="3.5" opacity="0" transform="rotate(-90 ${AVN[0]} ${AVN[1]})"/>
           <g id="h-marks"></g><g id="h-dots" filter="url(#h-glow)"></g>
           <circle id="h-focus" r="8" fill="none" stroke="${C.block}" stroke-width="3" opacity="0"/>
-          <text class="h-small" x="${SA[0] - 12}" y="${SA[1] + 22}" text-anchor="end">nœud sinusal</text>
-          <text class="h-small" x="${AVN[0] + 22}" y="${AVN[1] + 26}">nœud AV</text>
+          <text class="h-small" x="${SA[0] - 12}" y="${SA[1] + 22}" text-anchor="end">${tr('nœud sinusal')}</text>
+          <text class="h-small" x="${AVN[0] + 22}" y="${AVN[1] + 26}">${tr('nœud AV')}</text>
         </svg>
-        <canvas id="h-ribbon" class="hv-ribbon" aria-label="Phases du cœur gauche"></canvas>
-        <div class="hv-legend">${Object.values(PHASES).map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}<span><i class="hatch"></i>Régurgitation mitrale</span></div>
-        <div class="hv-legend"><span><i style="background:${C.dep}"></i>Myocarde dépolarisé</span><span><i style="background:${C.myoDark}"></i>Paroi active (épaissie)</span><span><i style="background:${C.conduct}"></i>Tissu de conduction</span><span><i style="background:${C.fwd}"></i>Débit antérograde</span><span><i style="background:${C.reg}"></i>Régurgitation, blocage, foyer</span></div>
+        <canvas id="h-ribbon" class="hv-ribbon" aria-label="${tr('Phases du cœur gauche')}"></canvas>
+        <div class="hv-legend">${Object.values(PHASES).map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}<span><i class="hatch"></i>${tr('Régurgitation mitrale')}</span></div>
+        <div class="hv-legend"><span><i style="background:${C.dep}"></i>${tr('Myocarde dépolarisé')}</span><span><i style="background:${C.myoDark}"></i>${tr('Paroi active (épaissie)')}</span><span><i style="background:${C.conduct}"></i>${tr('Tissu de conduction')}</span><span><i style="background:${C.fwd}"></i>${tr('Débit antérograde')}</span><span><i style="background:${C.reg}"></i>${tr('Régurgitation, blocage, foyer')}</span></div>
       </div>
       <div class="hv-side">
-        ${ui.card('ECG, dérivation II', ui.canvas('h-ecg', 96))}
-        ${ui.card('Activation mécanique', ui.canvas('h-act', 74) + ui.legend([['Ventricules (élastance active)', COLORS.lv], ['Oreillettes', COLORS.la]]))}
-        ${ui.card('Pressions (mmHg)', ui.canvas('h-pr', 96) + ui.legend([['Aorte', COLORS.ao], ['VG', COLORS.lv], ['OG', COLORS.la]]))}
-        ${ui.card('Débits valvulaires (mL/s)', ui.canvas('h-q', 96) + ui.legend([['Mitral', COLORS.la], ['Aortique', COLORS.ao], ['< 0 : régurgitation', '#9aa5b1']]))}
-        ${ui.card('Volumes ventriculaires (mL)', ui.canvas('h-vol', 74) + ui.legend([['VG', COLORS.lv], ['VD', COLORS.pa]]))}
+        ${ui.card(tr('ECG, dérivation II'), ui.canvas('h-ecg', 96))}
+        ${ui.card(tr('Activation mécanique'), ui.canvas('h-act', 74) + ui.legend([[tr('Ventricules (élastance active)'), COLORS.lv], [tr('Oreillettes'), COLORS.la]]))}
+        ${ui.card(tr('Pressions (mmHg)'), ui.canvas('h-pr', 96) + ui.legend([[tr('Aorte'), COLORS.ao], [tr('VG'), COLORS.lv], [tr('OG'), COLORS.la]]))}
+        ${ui.card(tr('Débits valvulaires (mL/s)'), ui.canvas('h-q', 96) + ui.legend([[tr('Mitral'), COLORS.la], [tr('Aortique'), COLORS.ao], [tr('< 0 : régurgitation'), '#9aa5b1']]))}
+        ${ui.card(tr('Volumes ventriculaires (mL)'), ui.canvas('h-vol', 74) + ui.legend([[tr('VG'), COLORS.lv], [tr('VD'), COLORS.pa]]))}
       </div>
     </div>
-    <div class="note">Tout ce qui est animé vient du moteur : séquence de conduction et devenir de chaque influx au nœud AV, bornes des ondes P, QRS et T de l'ECG, activation mécanique, volumes, pressions et débits simulés battement par battement. Conventions du modèle : l'influx atteint le nœud AV après la conduction intra-atriale (PA) ; la mécanique ventriculaire démarre au début du QRS + délai électromécanique ; la repolarisation atriale suit l'onde Ta de l'ECG. Géométrie et trajets schématiques ; ventricules à l'échelle de la racine cubique du volume, oreillettes amplifiées (leur volume inclut les veines). Clavier : espace (lecture), ← → (battement). Usage pédagogique uniquement.</div>
+    <div class="note">${tr("Tout ce qui est animé vient du moteur : séquence de conduction et devenir de chaque influx au nœud AV, bornes des ondes P, QRS et T de l'ECG, activation mécanique, volumes, pressions et débits simulés battement par battement. Conventions du modèle : l'influx atteint le nœud AV après la conduction intra-atriale (PA) ; la mécanique ventriculaire démarre au début du QRS + délai électromécanique ; la repolarisation atriale suit l'onde Ta de l'ECG. Géométrie et trajets schématiques ; ventricules à l'échelle de la racine cubique du volume, oreillettes amplifiées (leur volume inclut les veines). Clavier : espace (lecture), ← → (battement). Usage pédagogique uniquement.")}</div>
   </div>`;
   const svg = v.querySelector('#h-svg');
   const el = (id) => svg.querySelector('#' + id);
@@ -365,20 +366,20 @@ export function mountHeart(v, r, H, ui) {
     const e = [];
     const im = lastBefore(tl.impulses, t, 't');
     let ecol = C.conduct;
-    if (b) e.push(a && !a.organized && b.origin === 'sinus' ? 'Conduit depuis les oreillettes fibrillantes' : ORIGIN_FR[b.origin] || b.origin);
+    if (b) e.push(a && !a.organized && b.origin === 'sinus' ? tr('Conduit depuis les oreillettes fibrillantes') : ORIGIN_FR[b.origin] || b.origin);
     if (b && b.t_his === null) ecol = C.block;
     if (im && t - im.t < 0.6) {
-      e.push(`influx au nœud AV : ${FATE_FR[im.fate] || im.fate}${im.t_his !== null ? ` (AH ${ui.fmt((im.t_his - (im.t_avn ?? im.t)) * 1000, 0)} ms)` : ''}`);
+      e.push(T`influx au nœud AV : ${FATE_FR[im.fate] || im.fate}${im.t_his !== null ? ` (AH ${ui.fmt((im.t_his - (im.t_avn ?? im.t)) * 1000, 0)} ms)` : ''}`);
       if (im.fate !== 'conducted') ecol = C.block;
     }
-    if (tl.saBlocked.some((x) => within(t, x, x + 0.4))) { e.push('décharge sinusale bloquée à la sortie'); ecol = C.block; }
-    if (a && !a.organized) e.push('oreillettes en fibrillation');
-    if (!tl.atria.length) e.push('aucune activation atriale (arrêt atrial)');
+    if (tl.saBlocked.some((x) => within(t, x, x + 0.4))) { e.push(tr('décharge sinusale bloquée à la sortie')); ecol = C.block; }
+    if (a && !a.organized) e.push(tr('oreillettes en fibrillation'));
+    if (!tl.atria.length) e.push(tr('aucune activation atriale (arrêt atrial)'));
     v.querySelector('#h-elec').textContent = e.join(' · ') || '—';
     v.querySelector('#h-chip-e i').style.background = ecol;
     const ph = leftPhase(r, t, qmax);
     const vol = sample(s.v_lv, fs, t), plv = sample(s.p_lv, fs, t), pla = sample(s.p_la, fs, t), pao = sample(s.p_ao, fs, t);
-    v.querySelector('#h-mech').textContent = `${PHASES[ph.k][0]}${ph.reg ? ' + régurgitation mitrale' : ''} · VG ${ui.fmt(vol, 0)} mL · PVG ${ui.fmt(plv, 0)} / POG ${ui.fmt(pla, 0)} / PAo ${ui.fmt(pao, 0)} mmHg`;
+    v.querySelector('#h-mech').textContent = T`${PHASES[ph.k][0]}${ph.reg ? tr(' + régurgitation mitrale') : ''} · VG ${ui.fmt(vol, 0)} mL · PVG ${ui.fmt(plv, 0)} / POG ${ui.fmt(pla, 0)} / PAo ${ui.fmt(pao, 0)} mmHg`;
     v.querySelector('#h-chip-m i').style.background = PHASES[ph.k][1];
     v.querySelector('#h-tl').textContent = ui.fmt(t, 2);
     v.querySelector('#h-t').value = t;

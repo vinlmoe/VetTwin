@@ -6,9 +6,10 @@ import { COLORS, timeChart, spectrogram, computeSpectrogram, dayLabel } from './
 import { mountHeart } from './heart.js';
 import { mountEcho } from './echo.js';
 import { renderAnesthesia } from './anesthesia.js';
+import { t, T, tx, DEC, EN, setLang } from './i18n.js';
 
 const $ = (sel) => document.querySelector(sel);
-const fmt = (v, d) => (v === undefined || v === null || Number.isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ','));
+const fmt = (v, d) => (v === undefined || v === null || Number.isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', DEC));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const S = {
@@ -29,37 +30,38 @@ const S = {
 // Échelle unique de l'ECG (mV) : amplitudes comparables d'un patient à l'autre (onde T ample,
 // QRS large d'un battement ventriculaire…), sans mise à l'échelle automatique.
 const ECG_MIN = -1.5, ECG_MAX = 2.5;
-const HEMO = [['hr', 'FC', '/min', 0], ['sap', 'PAS', 'mmHg', 0], ['dap', 'PAD', 'mmHg', 0], ['map', 'PAM', 'mmHg', 0],
-  ['co', 'Débit cardiaque', 'L/min', 2], ['ef', 'FE', '%', 0, 100], ['reg_fraction', 'Fraction régurgitée', '%', 0, 100],
-  ['la_mean', 'POG moyenne', 'mmHg', 1], ['pap_mean', 'PAP moyenne', 'mmHg', 1], ['cvp', 'PVC', 'mmHg', 1]];
-const GASES = [['ph', 'pH artériel', '', 3], ['pco2', 'PaCO₂', 'mmHg', 1], ['pao2', 'PaO₂', 'mmHg', 0], ['hco3', 'HCO₃⁻', 'mmol/L', 1],
-  ['be', 'Excès de base', 'mmol/L', 1], ['sao2', 'SaO₂', '%', 1], ['lactate', 'Lactate', 'mmol/L', 2], ['ph_v', 'pH veineux mêlé', '', 3],
+const HEMO = [['hr', t('FC'), '/min', 0], ['sap', t('PAS'), 'mmHg', 0], ['dap', t('PAD'), 'mmHg', 0], ['map', t('PAM'), 'mmHg', 0],
+  ['co', t('Débit cardiaque'), 'L/min', 2], ['ef', t('FE'), '%', 0, 100], ['reg_fraction', t('Fraction régurgitée'), '%', 0, 100],
+  ['la_mean', t('POG moyenne'), 'mmHg', 1], ['pap_mean', t('PAP moyenne'), 'mmHg', 1], ['cvp', t('PVC'), 'mmHg', 1]];
+const GASES = [['ph', t('pH artériel'), '', 3], ['pco2', 'PaCO₂', 'mmHg', 1], ['pao2', 'PaO₂', 'mmHg', 0], ['hco3', 'HCO₃⁻', 'mmol/L', 1],
+  ['be', t('Excès de base'), 'mmol/L', 1], ['sao2', 'SaO₂', '%', 1], ['lactate', 'Lactate', 'mmol/L', 2], ['ph_v', t('pH veineux mêlé'), '', 3],
   ['pco2_v', 'PvCO₂', 'mmHg', 1], ['po2_v', 'PvO₂', 'mmHg', 0]];
-const CHEM = [['na', 'Na⁺', 'mmol/L', 0], ['k', 'K⁺', 'mmol/L', 1], ['cl', 'Cl⁻', 'mmol/L', 0], ['anion_gap', 'Trou anionique', 'mmol/L', 1],
-  ['glucose', 'Glucose', 'mmol/L', 1], ['creat', 'Créatinine', 'µmol/L', 0], ['urea', 'Urée', 'mmol/L', 1], ['phos', 'Phosphate', 'mmol/L', 2],
-  ['alb', 'Albumine', 'g/L', 1], ['hct', 'Hématocrite', '%', 0]];
+const CHEM = [['na', 'Na⁺', 'mmol/L', 0], ['k', 'K⁺', 'mmol/L', 1], ['cl', 'Cl⁻', 'mmol/L', 0], ['anion_gap', t('Trou anionique'), 'mmol/L', 1],
+  ['glucose', 'Glucose', 'mmol/L', 1], ['creat', t('Créatinine'), 'µmol/L', 0], ['urea', t('Urée'), 'mmol/L', 1], ['phos', 'Phosphate', 'mmol/L', 2],
+  ['alb', t('Albumine'), 'g/L', 1], ['hct', t('Hématocrite'), '%', 0]];
 // périphérie (bloc periph) : thermorégulation, pupille, digestif et sécrétions, SNC
-const PERIPH = [['temp_c', 'Température centrale', '°C', 1], ['shiver', 'Frisson (VO₂ ajoutée)', '×', 2],
-  ['panting', 'Halètement', '×', 2], ['pupil_mm', 'Diamètre pupillaire', 'mm', 1],
-  ['plr_pct', 'Réflexe photomoteur', '%', 0], ['gi_motility', 'Motilité digestive', '%', 0, 100],
-  ['les_mmhg', 'Sphincter œsophagien', 'mmHg', 0], ['salivation', 'Salivation', '%', 0, 100],
-  ['sedation_score', 'Score de sédation', '/21', 1]];
-const INDICATORS = [...HEMO, ['sv', "Volume d'éjection", 'mL', 1], ['lv_edp', 'PTDVG', 'mmHg', 1], ['edv', 'VTDVG', 'mL', 1],
-  ...GASES.slice(0, 7), ['rr', 'FR', '/min', 0], ['po2_v', 'PvO₂', 'mmHg', 0], ...CHEM, ['gfr', 'DFG', 'mL/min', 1],
-  ['do2_kg', 'DO₂', 'mL/min/kg', 1], ['er', "Extraction d'O₂", '%', 0, 100], ['s_tone', 'Tonus sympathique', '', 2], ['v_tone', 'Tonus vagal', '', 2],
+const PERIPH = [['temp_c', t('Température centrale'), '°C', 1], ['shiver', t('Frisson (VO₂ ajoutée)'), '×', 2],
+  ['panting', t('Halètement'), '×', 2], ['pupil_mm', t('Diamètre pupillaire'), 'mm', 1],
+  ['plr_pct', t('Réflexe photomoteur'), '%', 0], ['gi_motility', t('Motilité digestive'), '%', 0, 100],
+  ['les_mmhg', t('Sphincter œsophagien'), 'mmHg', 0], ['salivation', 'Salivation', '%', 0, 100],
+  ['sedation_score', t('Score de sédation'), '/21', 1]];
+const INDICATORS = [...HEMO, ['sv', t("Volume d'éjection"), 'mL', 1], ['lv_edp', t('PTDVG'), 'mmHg', 1], ['edv', t('VTDVG'), 'mL', 1],
+  ...GASES.slice(0, 7), ['rr', t('FR'), '/min', 0], ['po2_v', 'PvO₂', 'mmHg', 0], ...CHEM, ['gfr', t('DFG'), 'mL/min', 1],
+  ['do2_kg', 'DO₂', 'mL/min/kg', 1], ['er', t("Extraction d'O₂"), '%', 0, 100], ['s_tone', t('Tonus sympathique'), '', 2], ['v_tone', t('Tonus vagal'), '', 2],
   ...PERIPH];
 
 // ------------------------------------------------------------------ démarrage
 async function main() {
+  localizePage();
   try {
     S.ctl = await Controller.create();
   } catch (e) {
-    $('#case-label').textContent = 'Le moteur WebAssembly n\'a pas pu être chargé : ' + e.message;
+    $('#case-label').textContent = t("Le moteur WebAssembly n'a pas pu être chargé : ") + tx(e.message);
     return;
   }
   const cat = S.ctl.catalog;
   $('#api').textContent = 'API ' + S.ctl.apiVersion;
-  $('#disease').innerHTML = '<option value="">Aucune (sain)</option>' + cat.diseases.map((d) => `<option value="${d.id}">${esc(d.name)} [${d.evidence}]</option>`).join('');
+  $('#disease').innerHTML = `<option value="">${t('Aucune (sain)')}</option>` + cat.diseases.map((d) => `<option value="${d.id}">${esc(tx(d.name))} [${d.evidence}]</option>`).join('');
   // changer de maladie, de stade ou de poids évalue aussitôt (plus besoin de cliquer « Évaluer »)
   const submit = () => { if (isDirty()) $('#case-form').requestSubmit(); };
   $('#disease').onchange = () => { fillStages(); markDirty(); submit(); };
@@ -82,6 +84,27 @@ async function main() {
   applyHash();
   evaluate();
   if (S.treat.autoSim) { S.treat.autoSim = false; resimulate(); }
+}
+
+/**
+ * Traduit la page statique (index.html) : nœuds de texte, title et aria-label des éléments marqués
+ * data-i18n. Le français de la page sert de clé ; en français, seul le bouton de langue est câblé.
+ */
+function localizePage() {
+  const sw = $('#lang-switch');
+  if (sw) sw.onclick = () => { if (S.res) syncHash(); setLang(EN ? 'fr' : 'en'); };
+  if (!EN) return;
+  document.documentElement.lang = 'en';
+  document.title = t(document.title);
+  if (sw) { sw.textContent = 'Français'; sw.lang = 'fr'; }
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    for (const n of el.childNodes) {
+      if (n.nodeType !== Node.TEXT_NODE) continue;
+      const m = /^(\s*)(.*?)(\s*)$/s.exec(n.nodeValue);
+      if (m[2]) n.nodeValue = m[1] + t(m[2]) + m[3];
+    }
+    for (const a of ['title', 'aria-label']) if (el.hasAttribute(a)) el.setAttribute(a, t(el.getAttribute(a)));
+  }
 }
 
 const TABS = ['patient', 'respiration', 'model', 'auscultation', 'heart', 'echo', 'treatment', 'anesthesia'];
@@ -110,24 +133,24 @@ function onKey(e) {
 
 /** Exécute un calcul synchrone après avoir affiché « Calcul… » sur le bouton. */
 function busy(btn, f) {
-  const old = btn.textContent;
-  btn.textContent = 'Calcul…'; btn.disabled = true; document.body.classList.add('busy');
+  const old = btn.textContent, calc = t('Calcul…');
+  btn.textContent = calc; btn.disabled = true; document.body.classList.add('busy');
   requestAnimationFrame(() => setTimeout(() => {
-    try { f(); } finally { btn.disabled = false; document.body.classList.remove('busy'); if (btn.textContent === 'Calcul…') btn.textContent = old; markDirty(); }
+    try { f(); } finally { btn.disabled = false; document.body.classList.remove('busy'); if (btn.textContent === calc) btn.textContent = old; markDirty(); }
   }, 0));
 }
 
 /** Adresse décrivant le cas affiché (mêmes paramètres que applyHash). */
 function caseHash() {
-  const q = new URLSearchParams(), T = S.treat;
+  const q = new URLSearchParams(), TR = S.treat;
   q.set('bw', S.inputs.bw);
   if (S.inputs.disease) { q.set('disease', S.inputs.disease); if (S.inputs.stage) q.set('stage', S.inputs.stage); }
   q.set('tab', S.tab);
-  if (T.regimens.length) {
-    q.set('plan', T.regimens.map((r) => [r.drug, r.mgPerKg, r.route, r.intervalH, r.count, r.startH].join(':')).join(','));
-    q.set('days', T.days);
-    if (T.cursor) q.set('t', +T.cursor.toFixed(2));
-    if (T.r || T.pending) q.set('sim', '1');
+  if (TR.regimens.length) {
+    q.set('plan', TR.regimens.map((r) => [r.drug, r.mgPerKg, r.route, r.intervalH, r.count, r.startH].join(':')).join(','));
+    q.set('days', TR.days);
+    if (TR.cursor) q.set('t', +TR.cursor.toFixed(2));
+    if (TR.r || TR.pending) q.set('sim', '1');
   }
   if (S.ausc.window !== 8) q.set('window', S.ausc.window);
   if (S.heart.speed !== 0.25) q.set('speed', S.heart.speed);
@@ -140,10 +163,18 @@ function syncHash() {
   if (location.hash !== h) history.replaceState(null, '', h);
 }
 
+/** Lien du cas affiché ; en anglais, l'adresse porte la langue (lang=en) pour que le destinataire la retrouve. */
+function caseLink() {
+  if (!EN) return location.href;
+  const u = new URL(location.href);
+  u.searchParams.set('lang', 'en');
+  return u.toString();
+}
+
 async function copyLink() {
   syncHash();
-  const b = $('#copy-link'), old = 'Copier le lien du cas';
-  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Lien copié ✓'; } catch (e) { prompt('Lien du cas :', location.href); }
+  const b = $('#copy-link'), old = t('Copier le lien du cas'), link = caseLink();
+  try { await navigator.clipboard.writeText(link); b.textContent = t('Lien copié ✓'); } catch (e) { prompt(t('Lien du cas :'), link); }
   setTimeout(() => { b.textContent = old; }, 1800);
 }
 
@@ -175,7 +206,7 @@ function applyHash() {
 function fillStages() {
   const d = S.ctl.catalog.diseases.find((x) => x.id === $('#disease').value);
   $('#stage-wrap').hidden = !d;
-  $('#stage').innerHTML = d ? d.stages.map((s) => `<option value="${s.name}">${s.name} (s ${s.lo}–${s.hi})</option>`).join('') : '';
+  $('#stage').innerHTML = d ? d.stages.map((s) => `<option value="${s.name}">${tx(s.name)} (s ${s.lo}–${s.hi})</option>`).join('') : '';
 }
 
 /** Formulaire modifié depuis la dernière évaluation : l'affichage ne correspond plus au formulaire. */
@@ -186,8 +217,8 @@ function isDirty() {
 function markDirty() {
   const d = S.res && isDirty();
   $('#evaluate').classList.toggle('dirty', !!d);
-  $('#evaluate').textContent = d ? 'Évaluer ce nouveau patient' : 'Évaluer';
-  if (S.res) $('#case-label').innerHTML = esc(caseLabel()) + (d ? ' <span class="stale">· formulaire modifié, non évalué</span>' : '');
+  $('#evaluate').textContent = d ? t('Évaluer ce nouveau patient') : t('Évaluer');
+  if (S.res) $('#case-label').innerHTML = esc(caseLabel()) + (d ? ` <span class="stale">${t('· formulaire modifié, non évalué')}</span>` : '');
 }
 
 function evaluate() {
@@ -202,14 +233,14 @@ function evaluate() {
   render();
 }
 
-function showError(e) { $('#error').hidden = false; $('#error').textContent = 'Erreur : ' + e.message; }
+function showError(e) { $('#error').hidden = false; $('#error').textContent = t('Erreur : ') + tx(e.message); }
 
 function caseLabel() {
   const k = S.res && S.res.kase;
   const d = S.ctl.catalog.diseases.find((x) => x.id === S.inputs.disease);
-  let s = d && k ? `${d.name}, stade ${k.stage} (s = ${fmt(k.severity, 2)})` : 'Chien sain';
+  let s = d && k ? T`${tx(d.name)}, stade ${tx(k.stage)} (s = ${fmt(k.severity, 2)})` : t('Chien sain');
   s += `, ${S.inputs.bw} kg`;
-  if (S.inputs.plan && S.inputs.atH !== null) s += ` · sous traitement, examiné à ${dayLabel(S.inputs.atH)} (t = ${fmt(S.inputs.atH, 1)} h)`;
+  if (S.inputs.plan && S.inputs.atH !== null) s += T` · sous traitement, examiné à ${dayLabel(S.inputs.atH)} (t = ${fmt(S.inputs.atH, 1)} h)`;
   return s;
 }
 
@@ -226,8 +257,8 @@ function render() {
   const tb = $('#treatment-banner');
   tb.hidden = !(S.inputs.plan && S.inputs.atH !== null);
   if (!tb.hidden) {
-    tb.innerHTML = `Traitement en cours : patient examiné à ${dayLabel(S.inputs.atH)}.
-      <div class="row" style="margin-top:6px"><button id="tb-edit">Modifier</button><button id="tb-stop">Arrêter</button></div>`;
+    tb.innerHTML = `${T`Traitement en cours : patient examiné à ${dayLabel(S.inputs.atH)}.`}
+      <div class="row" style="margin-top:6px"><button id="tb-edit">${t('Modifier')}</button><button id="tb-stop">${t('Arrêter')}</button></div>`;
     $('#tb-edit').onclick = () => { S.tab = 'treatment'; render(); };
     $('#tb-stop').onclick = () => { S.inputs.plan = null; S.inputs.atH = null; S.inputs.death = null; evaluate(); };
   }
@@ -239,22 +270,25 @@ function render() {
 
 // ------------------------------------------------------------------ Issue (décompensation, décès)
 const MECH_FR = {
-  acidemia_depression: 'dépression myocardique et vasoplégie par acidémie',
-  hypoxic_depression: 'dépression myocardique par hypoxie tissulaire',
-  coronary_ischemia: 'ischémie myocardique (pression de perfusion coronaire basse)',
-  hypokalemic_weakness: 'faiblesse des muscles respiratoires (hypokaliémie)',
-  atrial_standstill: "arrêt atrial hyperkaliémique (pas d'onde P ni de contraction atriale)",
-  conduction_block: 'trouble de conduction (FC ventriculaire inférieure à la FC sinusale)',
-  anaerobic_metabolism: "métabolisme anaérobie (extraction d'O₂ élevée, lactate)",
-  pulmonary_edema: 'œdème pulmonaire (POG élevée)',
-  renal_hypoperfusion: 'hypoperfusion rénale (PAM basse)',
-  baroreflex_exhausted: 'baroréflexe épuisé (tonus sympathique maximal)',
+  acidemia_depression: t('dépression myocardique et vasoplégie par acidémie'),
+  hypoxic_depression: t('dépression myocardique par hypoxie tissulaire'),
+  coronary_ischemia: t('ischémie myocardique (pression de perfusion coronaire basse)'),
+  hypokalemic_weakness: t('faiblesse des muscles respiratoires (hypokaliémie)'),
+  atrial_standstill: t("arrêt atrial hyperkaliémique (pas d'onde P ni de contraction atriale)"),
+  conduction_block: t('trouble de conduction (FC ventriculaire inférieure à la FC sinusale)'),
+  anaerobic_metabolism: t("métabolisme anaérobie (extraction d'O₂ élevée, lactate)"),
+  pulmonary_edema: t('œdème pulmonaire (POG élevée)'),
+  renal_hypoperfusion: t('hypoperfusion rénale (PAM basse)'),
+  baroreflex_exhausted: t('baroréflexe épuisé (tonus sympathique maximal)'),
 };
+// Libellés laissés en français : ils sont transmis au moteur (label_fr) et traduits à l'affichage
+// (deathLabel ici, tx(o.label_fr) dans le bandeau) ; leurs traductions sont dans i18n-en-app.js.
 const DEATH_FR = {
   cardiac_arrest: 'arrêt cardiaque', circulatory_collapse: 'effondrement circulatoire', irreversible_shock: 'choc irréversible',
   oxygen_debt: "dette d'oxygène (consommation > apport)", no_steady_state: 'aucun état stationnaire viable',
   vicious_circle: 'spirale de décompensation non résolue',
 };
+const deathLabel = (cause) => t(DEATH_FR[cause] || 'décès');
 const isDead = () => S.res && S.res.st.outcome && S.res.st.outcome.state === 'dead';
 
 function renderOutcome(o) {
@@ -263,16 +297,16 @@ function renderOutcome(o) {
   if (!o || o.state === 'stable') { b.hidden = true; return; }
   b.hidden = false;
   b.classList.add(o.state);
-  const D = '<div class="note">Mécanismes physiologiques du modèle ; seuils et pentes : placeholders (evidence D), ordres de grandeur pédagogiques.</div>';
+  const D = `<div class="note">${t('Mécanismes physiologiques du modèle ; seuils et pentes : placeholders (evidence D), ordres de grandeur pédagogiques.')}</div>`;
   if (o.state === 'dead') {
-    b.innerHTML = `<b>Décès du patient virtuel : ${esc(o.label_fr)}${o.absorbing_from_h !== undefined ? ` (survenu à ${dayLabel(o.absorbing_from_h)})` : ''}</b>`
-      + `<div>Aucun état physiologique viable n'existe pour ce patient. ${'map' in S.res.st ? 'Les valeurs affichées sont celles de la dernière passe viable avant l\'effondrement.' : ''}</div>` + D;
+    b.innerHTML = `<b>${t('Décès du patient virtuel : ')}${esc(tx(o.label_fr))}${o.absorbing_from_h !== undefined ? T` (survenu à ${dayLabel(o.absorbing_from_h)})` : ''}</b>`
+      + `<div>${t("Aucun état physiologique viable n'existe pour ce patient.")} ${'map' in S.res.st ? t("Les valeurs affichées sont celles de la dernière passe viable avant l'effondrement.") : ''}</div>` + D;
   } else {
-    b.innerHTML = `<b>Patient décompensé</b>` + o.mechanisms.map((m) => `<div>• ${esc(m.label_fr)} : ${num(m.value)} (seuil ${num(m.threshold)})${m.factor < 1 ? `, facteur ${fmt(m.factor, 2)}` : ''}</div>`).join('') + D;
+    b.innerHTML = `<b>${t('Patient décompensé')}</b>` + o.mechanisms.map((m) => `<div>${T`• ${esc(tx(m.label_fr))} : ${num(m.value)} (seuil ${num(m.threshold)})`}${m.factor < 1 ? T`, facteur ${fmt(m.factor, 2)}` : ''}</div>`).join('') + D;
   }
 }
 
-const deadView = (what) => `<div class="card dead-view">Patient décédé : pas de ${what}.</div>`;
+const deadView = (what) => `<div class="card dead-view">${T`Patient décédé : pas de ${what}.`}</div>`;
 
 const card = (title, inner = '', extra = '') => `<div class="card" ${extra}><h3>${title}</h3>${inner}</div>`;
 const canvas = (id, h) => `<canvas id="${id}" style="height:${h}px"></canvas>`;
@@ -286,16 +320,16 @@ function valuesTable(rows, st) {
 function renderPatient(v) {
   const st = S.res.st, sg = st.signals;
   if (!sg) {
-    v.innerHTML = deadView('ECG ni de pression pulsée')
-      + ('map' in st ? `<div class="grid3">${card('Hémodynamique (dernière passe viable)', valuesTable(HEMO, st))}${card('Gaz du sang', valuesTable(GASES, st))}${card('Biochimie', valuesTable(CHEM, st))}</div>` : '');
+    v.innerHTML = deadView(t('ECG ni de pression pulsée'))
+      + ('map' in st ? `<div class="grid3">${card(t('Hémodynamique (dernière passe viable)'), valuesTable(HEMO, st))}${card(t('Gaz du sang'), valuesTable(GASES, st))}${card(t('Biochimie'), valuesTable(CHEM, st))}</div>` : '');
     return;
   }
   const pr = sg.pressures;
-  v.innerHTML = vitals(st) + card(`ECG, dérivation II (${Math.round(sg.ecg.length / sg.ecg_fs)} s, ${fmt(st.hr, 0)} /min ; échelle fixe −1,5 à +2,5 mV)`, canvas('c-ecg', 150))
-    + card(`Pressions (mmHg) : aorte, VG, OG, sur le même temps que l'ECG (simulées battement par battement)`, canvas('c-pr', 170) + legend([['Aorte', COLORS.ao], ['VG', COLORS.lv], ['OG', COLORS.la]]) + `<div class="note">PCG : ${sg.pcg_features.grade ? `souffle ${sg.pcg_features.murmur}, grade ${sg.pcg_features.grade}/6` : 'pas de souffle'}</div>`)
-    + `<div class="grid3">${card('Hémodynamique', valuesTable(HEMO, st))}${card('Gaz du sang', valuesTable(GASES, st))}${card('Biochimie', valuesTable(CHEM, st))}</div>`
-    + card('Périphérie (thermorégulation, pupille, digestif, SNC)', valuesTable(PERIPH, st))
-    + card('Signes émergents', st.emergent_signs.length ? st.emergent_signs.map((s) => `<div class="sign">• ${esc(s.label_fr)}<div class="note">&nbsp;&nbsp;${esc(s.source)}</div></div>`).join('') : '<div class="note">Aucun signe dérivé au-delà des seuils sourcés.</div>');
+  v.innerHTML = vitals(st) + card(T`ECG, dérivation II (${Math.round(sg.ecg.length / sg.ecg_fs)} s, ${fmt(st.hr, 0)} /min ; échelle fixe −1,5 à +2,5 mV)`, canvas('c-ecg', 150))
+    + card(t("Pressions (mmHg) : aorte, VG, OG, sur le même temps que l'ECG (simulées battement par battement)"), canvas('c-pr', 170) + legend([[t('Aorte'), COLORS.ao], [t('VG'), COLORS.lv], [t('OG'), COLORS.la]]) + `<div class="note">${t('PCG : ')}${sg.pcg_features.grade ? T`souffle ${tx(sg.pcg_features.murmur)}, grade ${sg.pcg_features.grade}/6` : t('pas de souffle')}</div>`)
+    + `<div class="grid3">${card(t('Hémodynamique'), valuesTable(HEMO, st))}${card(t('Gaz du sang'), valuesTable(GASES, st))}${card(t('Biochimie'), valuesTable(CHEM, st))}</div>`
+    + card(t('Périphérie (thermorégulation, pupille, digestif, SNC)'), valuesTable(PERIPH, st))
+    + card(t('Signes émergents'), st.emergent_signs.length ? st.emergent_signs.map((s) => `<div class="sign">• ${esc(tx(s.label_fr))}<div class="note">&nbsp;&nbsp;${esc(tx(s.source))}</div></div>`).join('') : `<div class="note">${t('Aucun signe dérivé au-delà des seuils sourcés.')}</div>`);
   const dur = sg.ecg.length / sg.ecg_fs;
   timeChart($('#c-ecg'), { series: [{ y: sg.ecg, dt: 1 / sg.ecg_fs, color: COLORS.ecg }], x0: 0, x1: dur, paper: true, yMin: ECG_MIN, yMax: ECG_MAX });
   // pressions alignées sur l'ECG : même axe de temps [0, durée) ; repli sur deux battements
@@ -312,27 +346,27 @@ function renderPatient(v) {
 function vitals(st) {
   const rr = st.rr ?? (st.signals && st.signals.respiration && st.signals.respiration.rr_per_min);
   const tile = (k, v, u) => `<div class="vital"><span class="k">${k}</span><span class="v">${v}<small>${u}</small></span></div>`;
-  return `<div class="vitals">${tile('FC', fmt(st.hr, 0), '/min')}${tile('PAS / PAD', `${fmt(st.sap, 0)}/${fmt(st.dap, 0)}`, 'mmHg')}`
-    + `${tile('PAM', fmt(st.map, 0), 'mmHg')}${tile('FR', fmt(rr, 0), '/min')}${tile('SaO₂', fmt(st.sao2, 1), '%')}`
-    + `${tile('Débit cardiaque', fmt(st.co, 2), 'L/min')}${tile('Lactate', fmt(st.lactate, 2), 'mmol/L')}</div>`;
+  return `<div class="vitals">${tile(t('FC'), fmt(st.hr, 0), '/min')}${tile(t('PAS / PAD'), `${fmt(st.sap, 0)}/${fmt(st.dap, 0)}`, 'mmHg')}`
+    + `${tile(t('PAM'), fmt(st.map, 0), 'mmHg')}${tile(t('FR'), fmt(rr, 0), '/min')}${tile('SaO₂', fmt(st.sao2, 1), '%')}`
+    + `${tile(t('Débit cardiaque'), fmt(st.co, 2), 'L/min')}${tile('Lactate', fmt(st.lactate, 2), 'mmol/L')}</div>`;
 }
 
 // ------------------------------------------------------------------ Respiration
 function renderRespiration(v) {
-  if (!S.res.st.signals) { v.innerHTML = deadView('respiration'); return; }
+  if (!S.res.st.signals) { v.innerHTML = deadView(t('respiration')); return; }
   const rs = S.res.st.signals.respiration, dt = 1 / rs.fs, dur = rs.volume_mL.length * dt;
   const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  v.innerHTML = `<div class="summary">FR ${fmt(rs.rr_per_min, 0)} /min · volume courant alvéolaire ${fmt(rs.vt_alv_mL, 0)} mL (VA/FR ; l'espace mort n'est pas modélisé) · inspiration sur 40 % du cycle</div>`
-    + card(`Volume pulmonaire au-dessus de la fin d'expiration (mL), ${Math.round(dur)} s`, canvas('r-vol', 110))
-    + card('Débit respiratoire (mL/s) : > 0 inspiration, < 0 expiration', canvas('r-flow', 110))
-    + card('Fréquence cardiaque instantanée (/min) : arythmie sinusale respiratoire', canvas('r-hr', 110))
-    + card('Pressions artérielles instantanées (mmHg) : systolique, moyenne, diastolique', canvas('r-ap', 160) + legend([['PAS', COLORS.ao], ['PAM', COLORS.pa], ['PAD', COLORS.lv]])
-      + `<div class="note">PAS et PAD = PAM instantanée du modèle autonome ± écart du battement simulé (PAS ${fmt(avg(rs.sap), 0)}, PAD ${fmt(avg(rs.dap), 0)} mmHg en moyenne) : pression pulsée supposée constante.</div>`);
-  const T = (id, series) => timeChart($(id), { series, x0: 0, x1: dur });
-  T('#r-vol', [{ y: rs.volume_mL, dt, color: COLORS.accent }]);
-  T('#r-flow', [{ y: rs.flow_mL_s, dt, color: '#5b8c2a' }]);
-  T('#r-hr', [{ y: rs.hr, dt, color: COLORS.ecg }]);
-  T('#r-ap', [{ y: rs.sap, dt, color: COLORS.ao }, { y: rs.map, dt, color: COLORS.pa }, { y: rs.dap, dt, color: COLORS.lv }]);
+  v.innerHTML = `<div class="summary">${T`FR ${fmt(rs.rr_per_min, 0)} /min · volume courant alvéolaire ${fmt(rs.vt_alv_mL, 0)} mL (VA/FR ; l'espace mort n'est pas modélisé) · inspiration sur 40 % du cycle`}</div>`
+    + card(T`Volume pulmonaire au-dessus de la fin d'expiration (mL), ${Math.round(dur)} s`, canvas('r-vol', 110))
+    + card(t('Débit respiratoire (mL/s) : > 0 inspiration, < 0 expiration'), canvas('r-flow', 110))
+    + card(t('Fréquence cardiaque instantanée (/min) : arythmie sinusale respiratoire'), canvas('r-hr', 110))
+    + card(t('Pressions artérielles instantanées (mmHg) : systolique, moyenne, diastolique'), canvas('r-ap', 160) + legend([[t('PAS'), COLORS.ao], [t('PAM'), COLORS.pa], [t('PAD'), COLORS.lv]])
+      + `<div class="note">${T`PAS et PAD = PAM instantanée du modèle autonome ± écart du battement simulé (PAS ${fmt(avg(rs.sap), 0)}, PAD ${fmt(avg(rs.dap), 0)} mmHg en moyenne) : pression pulsée supposée constante.`}</div>`);
+  const TR = (id, series) => timeChart($(id), { series, x0: 0, x1: dur });
+  TR('#r-vol', [{ y: rs.volume_mL, dt, color: COLORS.accent }]);
+  TR('#r-flow', [{ y: rs.flow_mL_s, dt, color: '#5b8c2a' }]);
+  TR('#r-hr', [{ y: rs.hr, dt, color: COLORS.ecg }]);
+  TR('#r-ap', [{ y: rs.sap, dt, color: COLORS.ao }, { y: rs.map, dt, color: COLORS.pa }, { y: rs.dap, dt, color: COLORS.lv }]);
 }
 
 // ------------------------------------------------------------------ Schéma du modèle
@@ -340,16 +374,16 @@ const NODES = [['patient', 0, 0, 'b'], ['volume', 1, 0, 'b'], ['autonomic', 2, 0
   ['systemic_circulation', 0, 1, 'b'], ['right_heart', 1, 1, 'b'], ['valves', 2, 1, 'b'], ['left_heart', 3, 1, 'b'], ['pulmonary_circulation', 4, 1, 'b'],
   ['kidney', 0, 2, 'b'], ['metabolism', 1, 2, 'b'], ['oxygen_transport', 2, 2, 'b'], ['acid_base', 3, 2, 'b'], ['ventilation', 4, 2, 'b'],
   ['liver', 0, 3, 'b'], ['ecg', 1, 3, 'b'], ['pcg', 2, 3, 'o'], ['gases', 3, 3, 'o'], ['respiration', 4, 3, 'o']];
-const EDGES = [['patient', 'volume', '85 mL/kg × bvf'], ['volume', 'systemic_circulation', 'volume veineux'],
-  ['autonomic', 'systemic_circulation', 'PAM ⇄ r_sys, recrutement', 1], ['autonomic', 'right_heart', 'inotropie'], ['autonomic', 'left_heart', 'inotropie, FC'],
-  ['systemic_circulation', 'right_heart', 'retour veineux'], ['right_heart', 'valves', 'tricuspide, pulmonaire', 1], ['valves', 'left_heart', 'mitrale, aortique', 1],
-  ['right_heart', 'pulmonary_circulation', 'débit pulmonaire', 0, -0.22], ['pulmonary_circulation', 'left_heart', 'remplissage (POG)'],
-  ['left_heart', 'systemic_circulation', 'éjection aortique', 0, 0.16], ['systemic_circulation', 'kidney', 'PAM, DC → perfusion'], ['autonomic', 'kidney', 'SNS, RAAS → DFG (cardio-rénal)', 0, 0.18], ['oxygen_transport', 'systemic_circulation', 'anémie → viscosité, RVS', 0, -0.18],
-  ['systemic_circulation', 'metabolism', 'DC → DO₂'], ['oxygen_transport', 'metabolism', 'CaO₂'], ['metabolism', 'acid_base', 'lactate', 0, 0.25],
+const EDGES = [['patient', 'volume', '85 mL/kg × bvf'], ['volume', 'systemic_circulation', t('volume veineux')],
+  ['autonomic', 'systemic_circulation', t('PAM ⇄ r_sys, recrutement'), 1], ['autonomic', 'right_heart', t('inotropie')], ['autonomic', 'left_heart', t('inotropie, FC')],
+  ['systemic_circulation', 'right_heart', t('retour veineux')], ['right_heart', 'valves', t('tricuspide, pulmonaire'), 1], ['valves', 'left_heart', t('mitrale, aortique'), 1],
+  ['right_heart', 'pulmonary_circulation', t('débit pulmonaire'), 0, -0.22], ['pulmonary_circulation', 'left_heart', t('remplissage (POG)')],
+  ['left_heart', 'systemic_circulation', t('éjection aortique'), 0, 0.16], ['systemic_circulation', 'kidney', t('PAM, DC → perfusion')], ['autonomic', 'kidney', t('SNS, RAAS → DFG (cardio-rénal)'), 0, 0.18], ['oxygen_transport', 'systemic_circulation', t('anémie → viscosité, RVS'), 0, -0.18],
+  ['systemic_circulation', 'metabolism', t('DC → DO₂')], ['oxygen_transport', 'metabolism', 'CaO₂'], ['metabolism', 'acid_base', 'lactate', 0, 0.25],
   ['acid_base', 'ventilation', 'pH ⇄ PaCO₂', 1], ['ventilation', 'oxygen_transport', 'PaO₂', 0, -0.25], ['acid_base', 'oxygen_transport', 'pH (Bohr)'],
-  ['pulmonary_circulation', 'ventilation', 'POG → œdème (A-a)'], ['ventilation', 'autonomic', 'respiration → RSA', 0, 0.12], ['autonomic', 'ecg', 'instants R', 0, -0.08],
-  ['acid_base', 'ecg', 'K⁺', 0, 0.1], ['valves', 'pcg', 'débits valvulaires', 0, 0.05], ['acid_base', 'gases', 'pH, HCO₃⁻, BE'],
-  ['oxygen_transport', 'gases', 'SaO₂, PvO₂'], ['ventilation', 'respiration', 'FR, volume courant']];
+  ['pulmonary_circulation', 'ventilation', t('POG → œdème (A-a)')], ['ventilation', 'autonomic', t('respiration → RSA'), 0, 0.12], ['autonomic', 'ecg', t('instants R'), 0, -0.08],
+  ['acid_base', 'ecg', 'K⁺', 0, 0.1], ['valves', 'pcg', t('débits valvulaires'), 0, 0.05], ['acid_base', 'gases', 'pH, HCO₃⁻, BE'],
+  ['oxygen_transport', 'gases', 'SaO₂, PvO₂'], ['ventilation', 'respiration', t('FR, volume courant')]];
 
 function renderModel(v) {
   const cat = S.ctl.catalog, r = S.res;
@@ -358,9 +392,10 @@ function renderModel(v) {
   const dBlocks = new Set(disease ? disease.effects.flatMap((e) => e.blocks) : []);
   const gBlocks = new Set(drugs.flatMap((d) => d.effects.flatMap((e) => e.blocks)));
   const count = {}; for (const c of r.changes) for (const b of c.blocks) count[b] = (count[b] || 0) + 1;
-  const label = (id) => ({ disease: disease ? `Maladie : ${disease.name.match(/\(([^)]+)\)/)?.[1] || disease.name}` : 'Maladie (module JSON)',
-    drugs: drugs.length ? 'Médicaments : ' + drugs.map((d) => d.name).join(', ') : 'Médicaments (PK/PD)', pcg: 'PCG / auscultation',
-    gases: 'Gaz du sang, biochimie', respiration: 'Courbes respiratoires' }[id] || (cat.blocks.find((b) => b.id === id) || {}).label_fr || id);
+  const dn = disease ? tx(disease.name) : '';
+  const label = (id) => ({ disease: disease ? T`Maladie : ${dn.match(/\(([^)]+)\)/)?.[1] || dn}` : t('Maladie (module JSON)'),
+    drugs: drugs.length ? t('Médicaments : ') + drugs.map((d) => tx(d.name)).join(', ') : t('Médicaments (PK/PD)'), pcg: t('PCG / auscultation'),
+    gases: t('Gaz du sang, biochimie'), respiration: t('Courbes respiratoires') }[id] || tx((cat.blocks.find((b) => b.id === id) || {}).label_fr) || id);
   const W = 1000, H = 560, nw = W / 5 - 40, nh = H / 4 - 46;
   const C = (n) => [(n[1] + 0.5) * W / 5, (n[2] + 0.5) * H / 4];
   const byId = Object.fromEntries(NODES.map((n) => [n[0], n]));
@@ -373,15 +408,15 @@ function renderModel(v) {
     return { d: `<path d="M${s[0]},${s[1]} Q${c[0]},${c[1]} ${e[0]},${e[1]}" fill="none" stroke="${color}" stroke-width="1.6" ${dash ? 'stroke-dasharray="7 6"' : ''} marker-end="url(#ah-${k})" ${bidir ? `marker-start="url(#ah-${k})"` : ''}/>`, curve: [s, c, e] };
   };
   const curves = [], toLabel = [];
-  for (const [f, t, lab, bidir, bend = 0] of EDGES) {
-    const p = path(C(byId[f]), C(byId[t]), bend, '#8a99a6', 'g', false, bidir);
+  for (const [f, to, lab, bidir, bend = 0] of EDGES) {
+    const p = path(C(byId[f]), C(byId[to]), bend, '#8a99a6', 'g', false, bidir);
     svg += p.d; curves.push(p.curve); toLabel.push([p.curve, lab, curves.length - 1]);
   }
   for (const b of dBlocks) if (byId[b]) { const p = path(C(byId.disease), C(byId[b]), 0.08, COLORS.ao, 'r', true); svg += p.d; curves.push(p.curve); }
   for (const b of gBlocks) if (byId[b]) { const p = path(C(byId.drugs), C(byId[b]), -0.08, COLORS.lv, 'b', true); svg += p.d; curves.push(p.curve); }
   const boxes = NODES.map((n) => { const [x, y] = C(n); return [x - nw / 2 - 2, y - nh / 2 - 2, x + nw / 2 + 2, y + nh / 2 + 2]; });
   const mctx = document.createElement('canvas').getContext('2d'); mctx.font = '10px system-ui, sans-serif';
-  const labels = placeEdgeLabels(toLabel, curves, boxes, (t) => mctx.measureText(t).width, W, H)
+  const labels = placeEdgeLabels(toLabel, curves, boxes, (txt) => mctx.measureText(txt).width, W, H)
     .map(([x, y, lab]) => `<text x="${x}" y="${y + 3.5}" font-size="10" fill="${COLORS.muted}" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="4">${esc(lab)}</text>`).join('');
   svg += labels;
   for (const n of NODES) {
@@ -393,7 +428,7 @@ function renderModel(v) {
     const sel = S.model.selected === id;
     const words = label(id).split(' '); const lines = []; let cur = '';
     for (const w of words) { if ((cur + ' ' + w).trim().length > 24) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
-    lines.push(cur); if (k && n[3] === 'b') lines.push(`${k} paramètre${k > 1 ? 's' : ''} modifié${k > 1 ? 's' : ''}`);
+    lines.push(cur); if (k && n[3] === 'b') lines.push(k > 1 ? T`${k} paramètres modifiés` : T`${k} paramètre modifié`);
     const clickable = cat.blocks.some((b) => b.id === id);
     svg += `<g data-node="${id}" style="cursor:${clickable ? 'pointer' : 'default'}"${clickable ? ` tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(label(id))}"` : ''}><rect x="${x - nw / 2}" y="${y - nh / 2}" width="${nw}" height="${nh}" rx="10" fill="${fill}" stroke="${sel ? COLORS.ink : stroke}" stroke-width="${sel ? 3 : 1.5}"/>`
       + lines.map((l, i) => `<text x="${x}" y="${y + (i - (lines.length - 1) / 2) * 14 + 4}" font-size="12" text-anchor="middle" fill="${COLORS.ink}" ${k && i === lines.length - 1 ? 'font-weight="600"' : ''}>${esc(l)}</text>`).join('') + '</g>';
@@ -404,12 +439,12 @@ function renderModel(v) {
   if (blk) {
     const ch = Object.fromEntries(r.changes.map((c) => [c.param, c]));
     const coup = EDGES.filter((e) => e[0] === blk.id || e[1] === blk.id).map((e) => `${e[3] ? '⇄' : e[0] === blk.id ? '→' : '←'} ${label(e[0] === blk.id ? e[1] : e[0])} (${e[2]})`).join(' · ');
-    detail = card(esc(blk.label_fr), `<div class="note">Couplages : ${esc(coup)}</div>` + blk.params.map((p) => ch[p] ? `<div><b>• ${p} : ${num(ch[p].healthy)} → ${num(ch[p].patient)}</b> <span class="note">(${esc(ch[p].sources.join(', ') || 'effet indirect')})</span></div>` : `<div class="note">• ${p}</div>`).join(''));
+    detail = card(esc(tx(blk.label_fr)), `<div class="note">${t('Couplages : ')}${esc(coup)}</div>` + blk.params.map((p) => ch[p] ? `<div><b>• ${p}${t(' : ')}${num(ch[p].healthy)} → ${num(ch[p].patient)}</b> <span class="note">(${esc(ch[p].sources.map(tx).join(', ') || t('effet indirect'))})</span></div>` : `<div class="note">• ${p}</div>`).join(''));
   }
-  const table = card('Paramètres modifiés par rapport au chien sain de même poids', r.changes.length
-    ? `<div class="scroll-x"><table class="values params"><tr><th>Paramètre</th><th>Bloc</th><th class="v">Sain → patient</th><th>Source</th></tr>${r.changes.map((c) => `<tr><td>${c.param}</td><td>${esc(c.blocks.map((b) => (cat.blocks.find((x) => x.id === b) || {}).label_fr).join(', '))}</td><td class="v">${num(c.healthy)} → ${num(c.patient)}</td><td class="src">${esc(c.sources.join(', '))}</td></tr>`).join('')}</table></div>`
-    : '<div class="note">Aucun : patient sain.</div>');
-  v.innerHTML = `<div class="legend"><span><i style="background:${COLORS.ao}"></i>modifié par la maladie</span><span><i style="background:${COLORS.lv}"></i>modifié par un médicament</span><span>Cliquer un bloc pour ses paramètres.</span></div>` + svg + detail + table;
+  const table = card(t('Paramètres modifiés par rapport au chien sain de même poids'), r.changes.length
+    ? `<div class="scroll-x"><table class="values params"><tr><th>${t('Paramètre')}</th><th>${t('Bloc')}</th><th class="v">${t('Sain → patient')}</th><th>Source</th></tr>${r.changes.map((c) => `<tr><td>${c.param}</td><td>${esc(c.blocks.map((b) => tx((cat.blocks.find((x) => x.id === b) || {}).label_fr)).join(', '))}</td><td class="v">${num(c.healthy)} → ${num(c.patient)}</td><td class="src">${esc(c.sources.map(tx).join(', '))}</td></tr>`).join('')}</table></div>`
+    : `<div class="note">${t('Aucun : patient sain.')}</div>`);
+  v.innerHTML = `<div class="legend"><span><i style="background:${COLORS.ao}"></i>${t('modifié par la maladie')}</span><span><i style="background:${COLORS.lv}"></i>${t('modifié par un médicament')}</span><span>${t('Cliquer un bloc pour ses paramètres.')}</span></div>` + svg + detail + table;
   const pick = (id) => { if (cat.blocks.some((b) => b.id === id)) { S.model.selected = S.model.selected === id ? null : id; render(); const g = v.querySelector(`g[data-node="${id}"]`); if (g) g.focus(); } };
   for (const g of v.querySelectorAll('g[data-node]')) {
     g.onclick = () => pick(g.dataset.node);
@@ -471,7 +506,7 @@ function num(x) { const a = Math.abs(x); return fmt(x, a === 0 ? 0 : a >= 100 ? 
 // ------------------------------------------------------------------ Auscultation
 function renderAuscultation(v) {
   const A = S.ausc;
-  if (isDead()) { v.innerHTML = deadView('bruit cardiaque : silence à l\'auscultation'); return; }
+  if (isDead()) { v.innerHTML = deadView(t("bruit cardiaque : silence à l'auscultation")); return; }
   if (!A.r) {
     try {
       A.r = S.ctl.auscultate(S.inputs, A.hr, A.site, 8, A.natural); A.spec = computeSpectrogram(A.r.samples, A.r.fs); A.cursor = null; A.start = 0; A.window = Math.min(A.window, A.r.duration_s);
@@ -484,21 +519,21 @@ function renderAuscultation(v) {
   const r = A.r, dur = r.duration_s;
   const chip = (lab, on, act) => `<button class="${on ? 'on' : ''}" data-act="${act}">${lab}</button>`;
   v.innerHTML = `<div class="toolbar"><div class="row" style="gap:18px">
-      <div class="group"><span class="lab">FC</span>${chip('Patient', A.hr === null, 'hr:')}${chip('Repos 72', A.hr === 72, 'hr:72')}${chip('90', A.hr === 90, 'hr:90')}</div>
+      <div class="group"><span class="lab">${t('FC')}</span>${chip('Patient', A.hr === null, 'hr:')}${chip(t('Repos 72'), A.hr === 72, 'hr:72')}${chip('90', A.hr === 90, 'hr:90')}</div>
       <div class="group"><span class="lab">Site</span>${chip('Base', A.site === 'base', 'site:base')}${chip('Apex', A.site === 'apex', 'site:apex')}</div>
-      <div class="group" title="Texture naturelle : timbre des bruits cardiaques, respiration, contact du stéthoscope. Synthèse seule : signal de référence calé, sans texture."><span class="lab">Son</span>${chip('Naturel', A.natural, 'nat:1')}${chip('Synthèse seule', !A.natural, 'nat:0')}</div></div>
-    <div class="row" style="gap:18px"><button class="primary" id="play" title="Espace">${A.playing ? '■ Arrêter' : A.played ? '↻ Rejouer' : '▶ Écouter'}</button>
-      <label class="inline"><input type="checkbox" id="loop" ${A.loop ? 'checked' : ''}> en boucle</label>
-      <label class="inline"><input type="checkbox" id="zoomonly" ${A.zoomOnly ? 'checked' : ''}> fenêtre affichée seulement</label>
+      <div class="group" title="${t('Texture naturelle : timbre des bruits cardiaques, respiration, contact du stéthoscope. Synthèse seule : signal de référence calé, sans texture.')}"><span class="lab">${t('Son')}</span>${chip(t('Naturel'), A.natural, 'nat:1')}${chip(t('Synthèse seule'), !A.natural, 'nat:0')}</div></div>
+    <div class="row" style="gap:18px"><button class="primary" id="play" title="${t('Espace')}">${A.playing ? t('■ Arrêter') : A.played ? t('↻ Rejouer') : t('▶ Écouter')}</button>
+      <label class="inline"><input type="checkbox" id="loop" ${A.loop ? 'checked' : ''}> ${t('en boucle')}</label>
+      <label class="inline"><input type="checkbox" id="zoomonly" ${A.zoomOnly ? 'checked' : ''}> ${t('fenêtre affichée seulement')}</label>
       <label class="inline">Volume <input id="vol" type="range" min="1" max="8" step="0.5" value="${A.gain}" style="width:120px"> <b id="voll">×${fmt(A.gain, 1)}</b></label></div>
-    <div class="summary">FC ${fmt(r.hr, 0)} /min · ${r.beats.length} battements · ${r.grade ? `souffle ${r.murmur}, grade ${r.grade}/6 (indicatif)` : 'pas de souffle'}${r.s3 ? ' · B3' : ''} · site ${r.site}</div>
-    <div class="sliders"><label><span>Fenêtre : <b id="wl">${fmt(A.window, 1)}</b> s</span><input id="win" type="range" min="0.5" max="${dur}" step="0.1" value="${A.window}"></label>
-      <label><span>Début : <b id="sl">${fmt(A.start, 2)}</b> s</span><input id="start" type="range" min="0" max="${Math.max(0.001, dur - A.window)}" step="0.01" value="${A.start}"></label></div></div>`
-    + card(`Phonocardiogramme (${r.fs} Hz)`, canvas('a-pcg', 120))
-    + card('Spectrogramme 0–500 Hz (dB)', canvas('a-spec', 110))
-    + card('ECG, dérivation II (mêmes battements que le son)', canvas('a-ecg', 110))
-    + card('Pressions (mmHg) : aorte, VG, OG', canvas('a-pr', 150) + legend([['Aorte', COLORS.ao], ['VG', COLORS.lv], ['OG', COLORS.la]]))
-    + `<div class="note">Son synthétisé (module auscultation, calé sur la bibliothèque TiHo)${r.natural ? ' avec texture naturelle : timbre des bruits cardiaques, murmure respiratoire synchronisé sur la respiration du modèle, dérive du contact et rares frottements de poil (réglage d\'écoute, niveaux du fond conservés)' : ', synthèse de référence seule'} ; pressions : battement simulé posé à chaque battement, forme non recalculée battement par battement. Le préréglage 72/min est un réglage d\'usage. Usage pédagogique uniquement.</div>`;
+    <div class="summary">${t('FC')} ${fmt(r.hr, 0)} /min · ${T`${r.beats.length} battements`} · ${r.grade ? T`souffle ${tx(r.murmur)}, grade ${r.grade}/6 (indicatif)` : t('pas de souffle')}${r.s3 ? t(' · B3') : ''} · site ${r.site}</div>
+    <div class="sliders"><label><span>${t('Fenêtre : ')}<b id="wl">${fmt(A.window, 1)}</b> s</span><input id="win" type="range" min="0.5" max="${dur}" step="0.1" value="${A.window}"></label>
+      <label><span>${t('Début : ')}<b id="sl">${fmt(A.start, 2)}</b> s</span><input id="start" type="range" min="0" max="${Math.max(0.001, dur - A.window)}" step="0.01" value="${A.start}"></label></div></div>`
+    + card(T`Phonocardiogramme (${r.fs} Hz)`, canvas('a-pcg', 120))
+    + card(t('Spectrogramme 0–500 Hz (dB)'), canvas('a-spec', 110))
+    + card(t('ECG, dérivation II (mêmes battements que le son)'), canvas('a-ecg', 110))
+    + card(t('Pressions (mmHg) : aorte, VG, OG'), canvas('a-pr', 150) + legend([[t('Aorte'), COLORS.ao], [t('VG'), COLORS.lv], [t('OG'), COLORS.la]]))
+    + `<div class="note">${t('Son synthétisé (module auscultation, calé sur la bibliothèque TiHo)')}${r.natural ? t(" avec texture naturelle : timbre des bruits cardiaques, murmure respiratoire synchronisé sur la respiration du modèle, dérive du contact et rares frottements de poil (réglage d'écoute, niveaux du fond conservés)") : t(', synthèse de référence seule')}${t(" ; pressions : battement simulé posé à chaque battement, forme non recalculée battement par battement. Le préréglage 72/min est un réglage d'usage. Usage pédagogique uniquement.")}</div>`;
   for (const b of v.querySelectorAll('button[data-act]')) b.onclick = () => {
     const [k, val] = b.dataset.act.split(':');
     if (k === 'hr') A.hr = val ? Number(val) : null; else if (k === 'nat') A.natural = val === '1'; else A.site = val;
@@ -578,7 +613,7 @@ function stopAusc(rerender = true) {
 // ------------------------------------------------------------------ Cœur animé
 function renderHeart(v) {
   const H = S.heart;
-  if (isDead()) { v.innerHTML = deadView('contraction ni d\'activité électrique'); return; }
+  if (isDead()) { v.innerHTML = deadView(t("contraction ni d'activité électrique")); return; }
   if (!H.r) {
     try { H.r = S.ctl.heart(S.inputs); } catch (e) { showError(e); return; }
   }
@@ -588,7 +623,7 @@ function renderHeart(v) {
 // ------------------------------------------------------------------ Échocardiographie
 function renderEcho(v) {
   const E = S.echo;
-  if (isDead()) { v.innerHTML = deadView('contraction'); return; }
+  if (isDead()) { v.innerHTML = deadView(t('contraction')); return; }
   if (!E.r) {
     try { E.r = S.ctl.echo(S.inputs); } catch (e) { showError(e); return; }
   }
@@ -597,67 +632,67 @@ function renderEcho(v) {
 
 // ------------------------------------------------------------------ Traitement (PK/PD)
 function renderTreatment(v) {
-  const T = S.treat, cat = S.ctl.catalog;
-  const dname = (id) => cat.drugs.find((d) => d.id === id).name;
+  const TR = S.treat, cat = S.ctl.catalog;
+  const dname = (id) => tx(cat.drugs.find((d) => d.id === id).name);
   // le formulaire d'ajout garde ses valeurs d'un rendu à l'autre (la resimulation re-rend la vue)
-  const f = T.form ??= { drug: cat.drugs[0].id, mgPerKg: 1, route: 'po', intervalH: 12, count: 6, startH: 0 };
+  const f = TR.form ??= { drug: cat.drugs[0].id, mgPerKg: 1, route: 'po', intervalH: 12, count: 6, startH: 0 };
   const sel = (a, b) => (a === b ? 'selected' : '');
-  const routeSel = (attr, val) => `<select ${attr}><option value="po" ${sel(val, 'po')}>per os</option><option value="iv" ${sel(val, 'iv')}>IV bolus</option></select>`;
-  let html = '<div class="warn">Exploration pédagogique de la PK/PD : les doses sont libres et n\'ont valeur ni de recommandation ni de posologie. PK de l\'atropine, du bêtabloquant et de l\'opioïde, et PD de tous les médicaments : placeholders (evidence D). Ne jamais utiliser pour décider d\'une dose ou d\'un traitement réel.</div>';
-  html += card("Schéma d'administration", `<form id="t-form" class="row">
-      <select id="t-drug" aria-label="Médicament">${cat.drugs.map((d) => `<option value="${d.id}" ${sel(d.id, f.drug)}>${esc(d.name)} [${d.evidence}]</option>`).join('')}</select>
+  const routeSel = (attr, val) => `<select ${attr}><option value="po" ${sel(val, 'po')}>${t('per os')}</option><option value="iv" ${sel(val, 'iv')}>${t('IV bolus')}</option></select>`;
+  let html = `<div class="warn">${t("Exploration pédagogique de la PK/PD : les doses sont libres et n'ont valeur ni de recommandation ni de posologie. PK de l'atropine, du bêtabloquant et de l'opioïde, et PD de tous les médicaments : placeholders (evidence D). Ne jamais utiliser pour décider d'une dose ou d'un traitement réel.")}</div>`;
+  html += card(t("Schéma d'administration"), `<form id="t-form" class="row">
+      <select id="t-drug" aria-label="${t('Médicament')}">${cat.drugs.map((d) => `<option value="${d.id}" ${sel(d.id, f.drug)}>${esc(tx(d.name))} [${d.evidence}]</option>`).join('')}</select>
       <label>mg/kg<input id="t-dose" type="number" step="any" min="0" value="${f.mgPerKg}" required></label>
-      <label>voie${routeSel('id="t-route"', f.route)}</label>
-      <label>toutes les (h)<input id="t-int" type="number" step="any" min="0.1" value="${f.intervalH}" required></label>
-      <label>nb de prises<input id="t-n" type="number" min="1" max="200" value="${f.count}" required></label>
-      <label>début (h)<input id="t-start" type="number" step="any" min="0" value="${f.startH}"></label>
-      <button class="primary" type="submit" id="t-add" title="Entrée">Ajouter</button></form>`
-    + T.regimens.map((r, i) => {
+      <label>${t('voie')}${routeSel('id="t-route"', f.route)}</label>
+      <label>${t('toutes les (h)')}<input id="t-int" type="number" step="any" min="0.1" value="${f.intervalH}" required></label>
+      <label>${t('nb de prises')}<input id="t-n" type="number" min="1" max="200" value="${f.count}" required></label>
+      <label>${t('début (h)')}<input id="t-start" type="number" step="any" min="0" value="${f.startH}"></label>
+      <button class="primary" type="submit" id="t-add" title="${t('Entrée')}">${t('Ajouter')}</button></form>`
+    + TR.regimens.map((r, i) => {
       const om = Object.values(r.overrides || {}).filter((x) => x === 0).length;
       // schéma modifiable sur place : chaque champ relance la simulation
       let s = `<div class="row regimen"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${COLORS.drugs[i % 5]}"></i>
-        <b>${esc(dname(r.drug))}</b> <button type="button" data-step="${i}:-1" title="−10 %" aria-label="dose −10 %">−</button><input data-mg="${i}" type="number" step="any" min="0" style="width:72px" value="${r.mgPerKg}" aria-label="mg/kg"><button type="button" data-step="${i}:1" title="+10 %" aria-label="dose +10 %">+</button> mg/kg
-        ${routeSel(`data-f="${i}:route" aria-label="voie"`, r.route)}
-        toutes les <input data-f="${i}:intervalH" type="number" step="any" min="0.1" style="width:64px" value="${r.intervalH}" aria-label="intervalle (h)"> h
-        × <input data-f="${i}:count" type="number" min="1" max="200" style="width:60px" value="${r.count}" aria-label="nombre de prises">
-        dès <input data-f="${i}:startH" type="number" step="any" min="0" style="width:60px" value="${r.startH}" aria-label="début (h)"> h
-        <span class="note">(${dayLabel(r.startH)} → ${dayLabel(r.startH + (r.count - 1) * r.intervalH)}${om ? ` ; ${om} omise(s)` : ''})</span>
-        <button type="button" data-op="${i}">${T.open === i ? 'Masquer les prises' : 'Prises individuelles'}</button><button type="button" data-rm="${i}" title="Retirer ce schéma">✕</button></div>`;
-      if (T.open === i) {
-        s += '<div class="note">Dose de chaque prise (mg/kg) ; 0 = prise omise</div><div class="row">'
+        <b>${esc(dname(r.drug))}</b> <button type="button" data-step="${i}:-1" title="${t('−10 %')}" aria-label="${t('dose −10 %')}">−</button><input data-mg="${i}" type="number" step="any" min="0" style="width:72px" value="${r.mgPerKg}" aria-label="mg/kg"><button type="button" data-step="${i}:1" title="${t('+10 %')}" aria-label="${t('dose +10 %')}">+</button> mg/kg
+        ${routeSel(`data-f="${i}:route" aria-label="${t('voie')}"`, r.route)}
+        ${t('toutes les')} <input data-f="${i}:intervalH" type="number" step="any" min="0.1" style="width:64px" value="${r.intervalH}" aria-label="${t('intervalle (h)')}"> h
+        × <input data-f="${i}:count" type="number" min="1" max="200" style="width:60px" value="${r.count}" aria-label="${t('nombre de prises')}">
+        ${t('dès')} <input data-f="${i}:startH" type="number" step="any" min="0" style="width:60px" value="${r.startH}" aria-label="${t('début (h)')}"> h
+        <span class="note">(${dayLabel(r.startH)} → ${dayLabel(r.startH + (r.count - 1) * r.intervalH)}${om ? T` ; ${om} omise(s)` : ''})</span>
+        <button type="button" data-op="${i}">${TR.open === i ? t('Masquer les prises') : t('Prises individuelles')}</button><button type="button" data-rm="${i}" title="${t('Retirer ce schéma')}">✕</button></div>`;
+      if (TR.open === i) {
+        s += `<div class="note">${t('Dose de chaque prise (mg/kg) ; 0 = prise omise')}</div><div class="row">`
           + Array.from({ length: r.count }, (_, k) => `<label>${dayLabel(r.startH + k * r.intervalH)}<input data-dose="${i}:${k}" type="number" step="any" min="0" style="width:84px" value="${r.overrides && r.overrides[k] !== undefined ? r.overrides[k] : r.mgPerKg}"></label>`).join('') + '</div>';
       }
       return s;
     }).join('')
-    + `<div class="row">Durée simulée : <b id="t-dl">${T.days}</b> j <input id="t-days" type="range" min="1" max="14" step="1" value="${T.days}" style="width:240px" aria-label="Durée simulée (jours)">
-       <span class="note">${T.regimens.length ? 'simulation mise à jour à chaque changement' : 'ajouter un schéma pour simuler'}</span></div>`
-    + (T.pending ? `<div class="sim-status" role="status"><span class="spinner"></span>Simulation en cours (${T.days} j${S.inputs.disease === 'mmvd' ? ', plusieurs secondes en MMVD' : ''})… L'interface reste utilisable ; un nouveau changement relance le calcul.<button type="button" id="t-abort">Interrompre</button></div>` : ''));
-  const r = T.r;
+    + `<div class="row">${t('Durée simulée : ')}<b id="t-dl">${TR.days}</b> ${t('j')} <input id="t-days" type="range" min="1" max="14" step="1" value="${TR.days}" style="width:240px" aria-label="${t('Durée simulée (jours)')}">
+       <span class="note">${TR.regimens.length ? t('simulation mise à jour à chaque changement') : t('ajouter un schéma pour simuler')}</span></div>`
+    + (TR.pending ? `<div class="sim-status" role="status"><span class="spinner"></span>${T`Simulation en cours (${TR.days} j${S.inputs.disease === 'mmvd' ? t(', plusieurs secondes en MMVD') : ''})… L'interface reste utilisable ; un nouveau changement relance le calcul.`}<button type="button" id="t-abort">${t('Interrompre')}</button></div>` : ''));
+  const r = TR.r;
   if (r) {
-    html += `<div class="treat-results${T.pending ? ' stale-res' : ''}">`;
-    const h = r.plan.horizonH, i = nearest(r.t, T.cursor);
-    html += card(`Instant d'examen : ${dayLabel(T.cursor)} (t = ${fmt(T.cursor, 1)} h)`, `<div class="row">
-        ${T.ref ? `<button id="t-trough">◀ creux</button><button id="t-peak">pic ▶</button>
-        <select id="t-ref">${Object.keys(r.conc_mg_L).map((d) => `<option value="${d}" ${d === T.ref ? 'selected' : ''}>repère : ${esc(dname(d))}</option>`).join('')}</select>` : ''}
-        <button class="primary" id="t-exam" ${T.pending ? 'disabled title="simulation en cours"' : ''}>${examFollows() ? 'Voir l\'examen complet' : 'Examen complet à cet instant'}</button></div>
-        <input id="t-cur" type="range" min="0" max="${h}" step="0.05" value="${T.cursor}" aria-label="Instant d'examen (h)">
+    html += `<div class="treat-results${TR.pending ? ' stale-res' : ''}">`;
+    const h = r.plan.horizonH, i = nearest(r.t, TR.cursor);
+    html += card(T`Instant d'examen : ${dayLabel(TR.cursor)} (t = ${fmt(TR.cursor, 1)} h)`, `<div class="row">
+        ${TR.ref ? `<button id="t-trough">${t('◀ creux')}</button><button id="t-peak">${t('pic ▶')}</button>
+        <select id="t-ref">${Object.keys(r.conc_mg_L).map((d) => `<option value="${d}" ${d === TR.ref ? 'selected' : ''}>${T`repère : ${esc(dname(d))}`}</option>`).join('')}</select>` : ''}
+        <button class="primary" id="t-exam" ${TR.pending ? `disabled title="${t('simulation en cours')}"` : ''}>${examFollows() ? t("Voir l'examen complet") : t('Examen complet à cet instant')}</button></div>
+        <input id="t-cur" type="range" min="0" max="${h}" step="0.05" value="${TR.cursor}" aria-label="${t("Instant d'examen (h)")}">
         <div id="t-vitals">${cursorVitals(r)}</div>
-        <div class="note">Cliquer ou glisser sur une courbe déplace l'instant ; ◀ creux / pic ▶ sautent d'un extremum au suivant.${examFollows() ? ' <b>L\'examen complet (ECG, auscultation, autres onglets) suit l\'instant choisi.</b>' : ''}</div>
-        <div class="note">${Object.keys(r.conc_mg_L).map((d) => `${esc(dname(d))} : ${fmt(r.conc_mg_L[d][i], 4)} mg/L, E = ${fmt(r.effect[d][i], 2)}`).join(' &nbsp; ')}</div>
+        <div class="note">${t("Cliquer ou glisser sur une courbe déplace l'instant ; ◀ creux / pic ▶ sautent d'un extremum au suivant.")}${examFollows() ? ` <b>${t("L'examen complet (ECG, auscultation, autres onglets) suit l'instant choisi.")}</b>` : ''}</div>
+        <div class="note">${Object.keys(r.conc_mg_L).map((d) => `${esc(dname(d))}${t(' : ')}${fmt(r.conc_mg_L[d][i], 4)} mg/L, E = ${fmt(r.effect[d][i], 2)}`).join(' &nbsp; ')}</div>
         ${outcomeNote(r)}`);
-    html += card('Un chien suivi dans le temps (variabilité naturelle)', mcPanel(r));
-    for (const d of Object.keys(r.conc_mg_L)) html += card(`Concentration plasmatique : ${esc(dname(d))} (mg/L) ; pointillés : CE50 = ${cat.drugs.find((x) => x.id === d).ec50_mg_L} mg/L`, canvas('tc-' + d, 120));
-    html += card('Effet pharmacodynamique E(t) (0 à 1)', canvas('t-eff', 100));
+    html += card(t('Un chien suivi dans le temps (variabilité naturelle)'), mcPanel(r));
+    for (const d of Object.keys(r.conc_mg_L)) html += card(T`Concentration plasmatique : ${esc(dname(d))} (mg/L) ; pointillés : CE50 = ${cat.drugs.find((x) => x.id === d).ec50_mg_L} mg/L`, canvas('tc-' + d, 120));
+    html += card(t('Effet pharmacodynamique E(t) (0 à 1)'), canvas('t-eff', 100));
     if (r.D.some((x) => x !== 0)) {
-      html += card('Diurétique : déficit de volume sanguin D (mL)', canvas('t-D', 90))
-        + card('Diurétique : diurèse induite cumulée avec récupération U (mL/kg)', canvas('t-U', 90)
-          + '<div class="note">Débit urinaire induit u(t) = 0,25 · E(C) mL/kg/min (supplément dû au médicament ; la diurèse de base n\'est pas modélisée). U(t) = ∫ 60 u(s) e^(−(t−s)/24 h) ds : volume induit cumulé avec oubli exponentiel (τ = 24 h) ; ce n\'est pas le volume d\'urine émis mais les pertes non encore récupérées, qui fixent les électrolytes (K⁺ − 0,04 U, Cl⁻ − 0,5 U, Na⁺ − 0,3 U). D : part prélevée sur la volémie (30 % de u), nette du retour (τ = 4 h). Paramètres PD : placeholders (D).</div>');
+      html += card(t('Diurétique : déficit de volume sanguin D (mL)'), canvas('t-D', 90))
+        + card(t('Diurétique : diurèse induite cumulée avec récupération U (mL/kg)'), canvas('t-U', 90)
+          + `<div class="note">${t("Débit urinaire induit u(t) = 0,25 · E(C) mL/kg/min (supplément dû au médicament ; la diurèse de base n'est pas modélisée). U(t) = ∫ 60 u(s) e^(−(t−s)/24 h) ds : volume induit cumulé avec oubli exponentiel (τ = 24 h) ; ce n'est pas le volume d'urine émis mais les pertes non encore récupérées, qui fixent les électrolytes (K⁺ − 0,04 U, Cl⁻ − 0,5 U, Na⁺ − 0,3 U). D : part prélevée sur la volémie (30 % de u), nette du retour (τ = 4 h). Paramètres PD : placeholders (D).")}</div>`);
     }
-    html += card('Indicateurs à suivre (cliquer pour ajouter ou retirer)', `<div class="chips">${INDICATORS.filter(([k]) => k in r.states).map(([k, l]) => `<button data-ind="${k}" class="${T.shown.includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>`);
-    for (const k of T.shown) {
+    html += card(t('Indicateurs à suivre (cliquer pour ajouter ou retirer)'), `<div class="chips">${INDICATORS.filter(([k]) => k in r.states).map(([k, l]) => `<button data-ind="${k}" class="${TR.shown.includes(k) ? 'on' : ''}">${l}</button>`).join('')}</div>`);
+    for (const k of TR.shown) {
       const ind = INDICATORS.find((x) => x[0] === k); if (!ind || !r.states[k]) continue;
-      const j = nearest(r.state_t, T.cursor);
-      html += card(`${ind[1]}${ind[2] ? ` (${ind[2]})` : ''} : ${fmt(r.states[k][j] * (ind[4] || 1), Math.max(ind[3], 2))} à ${dayLabel(r.state_t[j])}${mcBandNote(k)}`, canvas('ti-' + k, 90));
+      const j = nearest(r.state_t, TR.cursor);
+      html += card(`${ind[1]}${ind[2] ? ` (${ind[2]})` : ''}${T` : ${fmt(r.states[k][j] * (ind[4] || 1), Math.max(ind[3], 2))} à ${dayLabel(r.state_t[j])}`}${mcBandNote(k)}`, canvas('ti-' + k, 90));
     }
     html += '</div>';
   }
@@ -665,27 +700,27 @@ function renderTreatment(v) {
   v.innerHTML = html;
   restoreFocus(v, focus);
   // événements
-  const setRegimen = (i, reg) => { T.regimens = T.regimens.map((x, j) => (j === i ? reg : x)); resimulate(); };
+  const setRegimen = (i, reg) => { TR.regimens = TR.regimens.map((x, j) => (j === i ? reg : x)); resimulate(); };
   const setDose = (i, val) => {
     if (!(val >= 0)) return;
-    const old = T.regimens[i];
+    const old = TR.regimens[i];
     // les prises individuelles qui suivaient la dose nominale la suivent ; les autres restent modifiées
     const overrides = Object.fromEntries(Object.entries(old.overrides || {}).filter(([, x]) => x !== val));
     setRegimen(i, { ...old, mgPerKg: val, overrides });
   };
   const readForm = () => ({ drug: $('#t-drug').value, mgPerKg: +$('#t-dose').value, route: $('#t-route').value, intervalH: +$('#t-int').value, count: Math.round(+$('#t-n').value), startH: +$('#t-start').value || 0 });
-  $('#t-form').oninput = $('#t-form').onchange = () => { T.form = readForm(); };
+  $('#t-form').oninput = $('#t-form').onchange = () => { TR.form = readForm(); };
   // Entrée ou « Ajouter » : le schéma est ajouté et simulé aussitôt
   $('#t-form').onsubmit = (e) => {
     e.preventDefault();
     const reg = { ...readForm(), overrides: {} };
     if (!(reg.mgPerKg >= 0 && reg.intervalH > 0 && reg.count >= 1 && reg.count <= 200)) return;
-    T.form = readForm();
-    T.regimens = [...T.regimens, reg];
+    TR.form = readForm();
+    TR.regimens = [...TR.regimens, reg];
     resimulate();
   };
   for (const inp of v.querySelectorAll('[data-f]')) inp.onchange = () => {
-    const [i, k] = inp.dataset.f.split(':'), reg = { ...T.regimens[+i] };
+    const [i, k] = inp.dataset.f.split(':'), reg = { ...TR.regimens[+i] };
     if (k === 'route') reg.route = inp.value;
     else {
       const x = k === 'count' ? Math.round(+inp.value) : +inp.value;
@@ -695,35 +730,35 @@ function renderTreatment(v) {
     }
     setRegimen(+i, reg);
   };
-  for (const b of v.querySelectorAll('[data-op]')) b.onclick = () => { T.open = T.open === +b.dataset.op ? null : +b.dataset.op; render(); };
-  for (const b of v.querySelectorAll('[data-rm]')) b.onclick = () => { T.regimens = T.regimens.filter((_, j) => j !== +b.dataset.rm); T.open = null; resimulate(); };
+  for (const b of v.querySelectorAll('[data-op]')) b.onclick = () => { TR.open = TR.open === +b.dataset.op ? null : +b.dataset.op; render(); };
+  for (const b of v.querySelectorAll('[data-rm]')) b.onclick = () => { TR.regimens = TR.regimens.filter((_, j) => j !== +b.dataset.rm); TR.open = null; resimulate(); };
   for (const inp of v.querySelectorAll('[data-mg]')) inp.onchange = () => setDose(+inp.dataset.mg, parseFloat(inp.value));
   for (const b of v.querySelectorAll('[data-step]')) b.onclick = () => {
-    const [i, dir] = b.dataset.step.split(':').map(Number), x = T.regimens[i].mgPerKg;
+    const [i, dir] = b.dataset.step.split(':').map(Number), x = TR.regimens[i].mgPerKg;
     setDose(i, x > 0 ? +(x * (dir > 0 ? 1.1 : 1 / 1.1)).toPrecision(3) : 0);
   };
   for (const inp of v.querySelectorAll('[data-dose]')) inp.onchange = () => {
     const [i, k] = inp.dataset.dose.split(':').map(Number), val = parseFloat(inp.value);
     if (!(val >= 0)) return;
-    const reg = { ...T.regimens[i], overrides: { ...(T.regimens[i].overrides || {}) } };
+    const reg = { ...TR.regimens[i], overrides: { ...(TR.regimens[i].overrides || {}) } };
     if (val === reg.mgPerKg) delete reg.overrides[k]; else reg.overrides[k] = val;
     setRegimen(i, reg);
   };
-  $('#t-days').oninput = (e) => { T.days = +e.target.value; $('#t-dl').textContent = T.days; };
+  $('#t-days').oninput = (e) => { TR.days = +e.target.value; $('#t-dl').textContent = TR.days; };
   $('#t-days').onchange = () => resimulate();
   if ($('#t-abort')) $('#t-abort').onclick = () => { S.bg.cancel(); };
   if (!r) return;
-  const setCursor = (t) => { T.cursor = Math.max(0, Math.min(r.plan.horizonH, t)); cursorDone(); };
-  $('#t-cur').oninput = (e) => { T.cursor = +e.target.value; drawTreatment(); };
+  const setCursor = (h) => { TR.cursor = Math.max(0, Math.min(r.plan.horizonH, h)); cursorDone(); };
+  $('#t-cur').oninput = (e) => { TR.cursor = +e.target.value; drawTreatment(); };
   $('#t-cur').onchange = cursorDone;
   if ($('#t-trough')) {
-    $('#t-trough').onclick = () => setCursor(extremum(r.t, r.conc_mg_L[T.ref], T.cursor, false, false));
-    $('#t-peak').onclick = () => setCursor(extremum(r.t, r.conc_mg_L[T.ref], T.cursor, true, true));
-    $('#t-ref').onchange = (e) => { T.ref = e.target.value; };
+    $('#t-trough').onclick = () => setCursor(extremum(r.t, r.conc_mg_L[TR.ref], TR.cursor, false, false));
+    $('#t-peak').onclick = () => setCursor(extremum(r.t, r.conc_mg_L[TR.ref], TR.cursor, true, true));
+    $('#t-ref').onchange = (e) => { TR.ref = e.target.value; };
   }
   $('#t-exam').onclick = () => { S.tab = 'patient'; examine(r); };
   bindMc(v);
-  for (const b of v.querySelectorAll('[data-ind]')) b.onclick = () => { const k = b.dataset.ind; T.shown = T.shown.includes(k) ? T.shown.filter((x) => x !== k) : [...T.shown, k]; render(); };
+  for (const b of v.querySelectorAll('[data-ind]')) b.onclick = () => { const k = b.dataset.ind; TR.shown = TR.shown.includes(k) ? TR.shown.filter((x) => x !== k) : [...TR.shown, k]; render(); };
   // cliquer ou glisser sur une courbe : instant d'examen (tracé du curseur seul pendant le glissé)
   for (const c of v.querySelectorAll('canvas')) {
     const at = (e) => { const rect = c.getBoundingClientRect(), left = 44; return Math.max(0, Math.min(r.plan.horizonH, ((e.clientX - rect.left - left) / (rect.width - left)) * r.plan.horizonH)); };
@@ -731,8 +766,8 @@ function renderTreatment(v) {
     c.onpointerdown = (e) => {
       if (e.button !== 0) return;
       c.setPointerCapture(e.pointerId);
-      T.cursor = at(e); $('#t-cur').value = T.cursor; drawTreatment();
-      c.onpointermove = (m) => { T.cursor = at(m); $('#t-cur').value = T.cursor; drawTreatment(); };
+      TR.cursor = at(e); $('#t-cur').value = TR.cursor; drawTreatment();
+      c.onpointermove = (m) => { TR.cursor = at(m); $('#t-cur').value = TR.cursor; drawTreatment(); };
       c.onpointerup = c.onpointercancel = () => { c.onpointermove = null; c.onpointerup = c.onpointercancel = null; cursorDone(); };
     };
   }
@@ -760,9 +795,9 @@ function cursorDone() {
 /** Constantes du modèle à l'instant du curseur, lues sur la grille d'états (sans examen). */
 function cursorVitals(r) {
   const j = nearest(r.state_t, S.treat.cursor), o = r.outcomes[j];
-  if (o && o.state === 'dead') return '<div class="note">Patient décédé à cet instant.</div>';
+  if (o && o.state === 'dead') return `<div class="note">${t('Patient décédé à cet instant.')}</div>`;
   const st = Object.fromEntries(Object.entries(r.states).map(([k, a]) => [k, a[j]]));
-  return vitals(st).replace('class="vitals"', 'class="vitals compact"') + `<div class="note">Constantes à ${dayLabel(r.state_t[j])} (point de grille le plus proche), sans signaux ; l'examen complet ajoute ECG, pressions et auscultation.</div>`;
+  return vitals(st).replace('class="vitals"', 'class="vitals compact"') + `<div class="note">${T`Constantes à ${dayLabel(r.state_t[j])} (point de grille le plus proche), sans signaux ; l'examen complet ajoute ECG, pressions et auscultation.`}</div>`;
 }
 
 /**
@@ -781,24 +816,24 @@ function resimulate() {
  * calcul annule celui-ci au profit du plus récent.
  */
 async function resimulateNow() {
-  const T = S.treat;
-  if (!T.regimens.length) { S.bg.cancel(); T.pending = false; T.r = null; render(); return; }
-  T.pending = true;
+  const TR = S.treat;
+  if (!TR.regimens.length) { S.bg.cancel(); TR.pending = false; TR.r = null; render(); return; }
+  TR.pending = true;
   render();
   try {
     // instantané des entrées : le calcul porte sur le patient et le schéma de cet instant
-    const r = await S.bg.run('treatment', { ...S.inputs }, { regimens: T.regimens, horizonH: T.days * 24 });
-    T.pending = false;
-    T.r = r;
-    T.cursor = Math.min(T.cursor, T.days * 24);
-    if (!T.ref || !(T.ref in T.r.conc_mg_L)) T.ref = Object.keys(T.r.conc_mg_L)[0];
+    const r = await S.bg.run('treatment', { ...S.inputs }, { regimens: TR.regimens, horizonH: TR.days * 24 });
+    TR.pending = false;
+    TR.r = r;
+    TR.cursor = Math.min(TR.cursor, TR.days * 24);
+    if (!TR.ref || !(TR.ref in TR.r.conc_mg_L)) TR.ref = Object.keys(TR.r.conc_mg_L)[0];
   } catch (e) {
-    if (e instanceof Superseded) { if (!S.bg.busy) { T.pending = false; render(); } return; }
-    T.pending = false; showError(e); render(); return;
+    if (e instanceof Superseded) { if (!S.bg.busy) { TR.pending = false; render(); } return; }
+    TR.pending = false; showError(e); render(); return;
   }
   $('#error').hidden = true;
   if (S.inputs.plan && S.inputs.atH !== null) {
-    const r = T.r, dead = r.death_t_h !== null && r.death_t_h !== undefined;
+    const r = TR.r, dead = r.death_t_h !== null && r.death_t_h !== undefined;
     const cause = dead ? r.outcomes.find((x) => x.state === 'dead').cause : null;
     S.inputs.plan = r.plan; S.inputs.atH = Math.min(S.inputs.atH, r.plan.horizonH);
     S.inputs.death = dead ? { t_h: r.death_t_h, cause, label_fr: DEATH_FR[cause] || 'décès' } : null;
@@ -820,12 +855,12 @@ function restoreFocus(v, key) {
 
 /** Issue à l'instant du curseur et instant du décès éventuel. */
 function outcomeNote(r) {
-  const T = S.treat, o = r.outcomes[nearest(r.state_t, T.cursor)];
+  const TR = S.treat, o = r.outcomes[nearest(r.state_t, TR.cursor)];
   let s = '';
-  if (r.death_t_h !== null && r.death_t_h !== undefined) s += `<div class="banner">Décès du patient virtuel à ${dayLabel(r.death_t_h)} (t = ${fmt(r.death_t_h, 2)} h, grille d'états) : ${esc(DEATH_FR[r.outcomes.find((x) => x.state === 'dead').cause] || 'décès')}.</div>`;
-  if (o && o.state === 'decompensated') s += `<div class="warn">À cet instant : décompensé (${o.mechanisms.map((m) => esc(MECH_FR[m] || m)).join(' ; ')}).</div>`;
-  if (o && o.state === 'dead') s += '<div class="warn">À cet instant : patient décédé.</div>';
-  return s + '<div class="note">Bandes : orange = décompensé, rouge = décès (placeholders D).</div>';
+  if (r.death_t_h !== null && r.death_t_h !== undefined) s += `<div class="banner">${T`Décès du patient virtuel à ${dayLabel(r.death_t_h)} (t = ${fmt(r.death_t_h, 2)} h, grille d'états) : ${esc(deathLabel(r.outcomes.find((x) => x.state === 'dead').cause))}.`}</div>`;
+  if (o && o.state === 'decompensated') s += `<div class="warn">${T`À cet instant : décompensé (${o.mechanisms.map((m) => esc(MECH_FR[m] || m)).join(t(' ; '))}).`}</div>`;
+  if (o && o.state === 'dead') s += `<div class="warn">${t('À cet instant : patient décédé.')}</div>`;
+  return s + `<div class="note">${t('Bandes : orange = décompensé, rouge = décès (placeholders D).')}</div>`;
 }
 
 /** Intervalles de la grille d'états où le patient est décompensé ou décédé. */
@@ -841,7 +876,7 @@ function outcomeBands(r) {
 }
 
 function drawTreatment() {
-  const T = S.treat, r = T.r;
+  const TR = S.treat, r = TR.r;
   if (!r) return;
   const h = r.plan.horizonH;
   const tv = document.getElementById('t-vitals');
@@ -849,7 +884,7 @@ function drawTreatment() {
   const marks = r.plan.regimens.flatMap((reg, i) => planDoses({ regimens: [reg] }).map((d) => ({ t: d.t_h, color: COLORS.drugs[i % 5] })));
   const col = (d) => COLORS.drugs[Math.max(0, r.plan.regimens.findIndex((x) => x.drug === d)) % 5];
   // fonds en cache : déplacer le curseur ne retrace que le curseur (les canvas sont recréés à chaque rendu)
-  const base = { x0: 0, x1: h, cursor: T.cursor, marks, ticks: 'treatment', bands: outcomeBands(r), cacheKey: 'treatment' };
+  const base = { x0: 0, x1: h, cursor: TR.cursor, marks, ticks: 'treatment', bands: outcomeBands(r), cacheKey: 'treatment' };
   for (const d of Object.keys(r.conc_mg_L)) {
     const c = document.getElementById('tc-' + d);
     if (c) timeChart(c, { ...base, series: [{ y: r.conc_mg_L[d], t: r.t, color: col(d) }], refLines: [S.ctl.catalog.drugs.find((x) => x.id === d).ec50_mg_L] });
@@ -859,7 +894,7 @@ function drawTreatment() {
     timeChart($('#t-D'), { ...base, series: [{ y: r.D, t: r.t, color: COLORS.accent }] });
     timeChart($('#t-U'), { ...base, series: [{ y: r.U, t: r.t, color: '#5b8c2a' }] });
   }
-  for (const k of T.shown) {
+  for (const k of TR.shown) {
     const c = document.getElementById('ti-' + k), ind = INDICATORS.find((x) => x[0] === k);
     if (!c || !r.states[k]) continue;
     const f = ind[4] || 1, mc = mcFresh() ? S.mc.res : null, b = mc && mc.n > 1 && mc.bands[k];
@@ -886,7 +921,7 @@ function drawTreatment() {
 // PK/PD et bruit de mesure (modules/variation.json, placeholders D). Calcul dans un Web Worker.
 
 // drug : tiré une fois par chien ; les trois autres retirent à chaque instant (options, coupées par défaut)
-const MC_SRC = [['drug', 'PK/PD propre au chien (tirée une fois)'], ['natural', '+ fluctuation au fil des heures'], ['disease', '+ jours bons/mauvais'], ['measurement', '+ bruit de mesure']];
+const MC_SRC = [['drug', t('PK/PD propre au chien (tirée une fois)')], ['natural', t('+ fluctuation au fil des heures')], ['disease', t('+ jours bons/mauvais')], ['measurement', t('+ bruit de mesure')]];
 
 /** Signature du cas simulé : les résultats Monte-Carlo ne valent que pour elle. */
 function mcSignature() {
@@ -897,24 +932,24 @@ function mcFresh() { return S.mc.res && S.mc.sig === mcSignature(); }
 
 function mcPanel(r) {
   const M = S.mc;
-  const opt = (x) => `<option value="${x}" ${M.n === x ? 'selected' : ''}>${x === 1 ? '1 (ce chien)' : x + ' réalisations'}</option>`;
+  const opt = (x) => `<option value="${x}" ${M.n === x ? 'selected' : ''}>${x === 1 ? t('1 (ce chien)') : T`${x} réalisations`}</option>`;
   let s = `<div class="row">
-      <label><input type="checkbox" id="mc-ind" ${M.individual ? 'checked' : ''}> chien tiré (lois normales sur ln des paramètres) n° <b>${M.dog}</b></label>
-      <label>suivi <select id="mc-n">${[1, 10, 20].map(opt).join('')}</select></label>
+      <label><input type="checkbox" id="mc-ind" ${M.individual ? 'checked' : ''}> ${T`chien tiré (lois normales sur ln des paramètres) n° <b>${M.dog}</b>`}</label>
+      <label>${t('suivi')} <select id="mc-n">${[1, 10, 20].map(opt).join('')}</select></label>
       ${MC_SRC.map(([k, l]) => `<label><input type="checkbox" data-mcsrc="${k}" ${M.src[k] ? 'checked' : ''}> ${l}</label>`).join('')}
-      ${S.inputs.disease ? `<label>progression (sévérité/jour)<input id="mc-prog" type="number" step="0.001" min="-0.1" max="0.1" style="width:80px" value="${M.progression}"></label>` : ''}
-      ${M.running ? `<button id="mc-stop">Arrêter</button> <progress max="${M.n}" value="${M.progress}"></progress> <span id="mc-pt">${M.progress}/${M.n}</span>`
-        : `<button class="primary" id="mc-run">${M.res ? 'Relancer' : 'Générer ce chien'}</button> <button id="mc-next">Autre chien</button>${M.res ? ' <button id="mc-clear">Effacer</button>' : ''}`}
+      ${S.inputs.disease ? `<label>${t('progression (sévérité/jour)')}<input id="mc-prog" type="number" step="0.001" min="-0.1" max="0.1" style="width:80px" value="${M.progression}"></label>` : ''}
+      ${M.running ? `<button id="mc-stop">${t('Arrêter')}</button> <progress max="${M.n}" value="${M.progress}"></progress> <span id="mc-pt">${M.progress}/${M.n}</span>`
+        : `<button class="primary" id="mc-run">${M.res ? t('Relancer') : t('Générer ce chien')}</button> <button id="mc-next">${t('Autre chien')}</button>${M.res ? ` <button id="mc-clear">${t('Effacer')}</button>` : ''}`}
     </div>`;
   if (M.error) s += `<div class="warn">${esc(M.error)}</div>`;
-  if (M.res && !mcFresh() && !M.running) s += '<div class="warn">Résultats d\'un autre réglage : relancer pour mettre à jour.</div>';
+  if (M.res && !mcFresh() && !M.running) s += `<div class="warn">${t("Résultats d'un autre réglage : relancer pour mettre à jour.")}</div>`;
   if (M.res && mcFresh()) {
     const dead = M.res.alive.map((a) => 1 - a), last = dead[dead.length - 1];
     s += M.res.n === 1
-      ? `<div class="note">Courbe bleue : le chien n° ${M.dog}, paramètres tirés une fois (lois normales sur ln), suivi dans le temps${['natural', 'disease', 'measurement'].some((k) => M.src[k]) ? ' avec les fluctuations cochées' : ' sans nouveau tirage : la courbe ne bouge que par la maladie et le médicament'} ; trait gris : chien moyen.${last > 0 ? ` Ce chien décède à ${dayLabel(M.res.t[M.res.alive.findIndex((a) => a < 1)])}.` : ''}</div>`
-      : `<div class="note">${M.res.n} réalisations du chien n° ${M.dog}. Bande claire = 5ᵉ–95ᵉ percentile, bande foncée = 25ᵉ–75ᵉ, tirets = médiane, traits fins = 3 réalisations ; trait noir = chien moyen sans aléa.${last > 0 ? ` Décès dans ${fmt(100 * last, 0)} % des réalisations à ${dayLabel(M.res.t[M.res.t.length - 1])}.` : ''}</div>`;
+      ? `<div class="note">${T`Courbe bleue : le chien n° ${M.dog}, paramètres tirés une fois (lois normales sur ln), suivi dans le temps${['natural', 'disease', 'measurement'].some((k) => M.src[k]) ? t(' avec les fluctuations cochées') : t(' sans nouveau tirage : la courbe ne bouge que par la maladie et le médicament')} ; trait gris : chien moyen.`}${last > 0 ? T` Ce chien décède à ${dayLabel(M.res.t[M.res.alive.findIndex((a) => a < 1)])}.` : ''}</div>`
+      : `<div class="note">${T`${M.res.n} réalisations du chien n° ${M.dog}. Bande claire = 5ᵉ–95ᵉ percentile, bande foncée = 25ᵉ–75ᵉ, tirets = médiane, traits fins = 3 réalisations ; trait noir = chien moyen sans aléa.`}${last > 0 ? T` Décès dans ${fmt(100 * last, 0)} % des réalisations à ${dayLabel(M.res.t[M.res.t.length - 1])}.` : ''}</div>`;
   }
-  s += `<div class="note">Amplitudes de variabilité (fluctuation des paramètres, de la sévérité, PK/PD, imprécision analytique) : placeholders à caler (evidence D). Calcul ${S.inputs.disease === 'mmvd' ? 'long en MMVD (≈ 0,2 s par point)' : 'de quelques secondes'} ; grille de ${mcTimes(r.plan.horizonH).length} instants.</div>`;
+  s += `<div class="note">${T`Amplitudes de variabilité (fluctuation des paramètres, de la sévérité, PK/PD, imprécision analytique) : placeholders à caler (evidence D). Calcul ${S.inputs.disease === 'mmvd' ? t('long en MMVD (≈ 0,2 s par point)') : t('de quelques secondes')} ; grille de ${mcTimes(r.plan.horizonH).length} instants.`}</div>`;
   return s;
 }
 
@@ -923,12 +958,12 @@ function mcBandNote(k) {
   if (S.mc.res.n === 1) {
     const r1 = S.mc.res, j1 = nearest(r1.t, S.treat.cursor), ind1 = INDICATORS.find((x) => x[0] === k);
     const x = r1.examples[0][k][j1];
-    return Number.isFinite(x) ? ` ; chien n° ${S.mc.dog} : ${fmt(x * (ind1[4] || 1), Math.max(ind1[3], 2))}` : '';
+    return Number.isFinite(x) ? T` ; chien n° ${S.mc.dog} : ${fmt(x * (ind1[4] || 1), Math.max(ind1[3], 2))}` : '';
   }
   const b = S.mc.res.bands[k], j = nearest(S.mc.res.t, S.treat.cursor), ind = INDICATORS.find((x) => x[0] === k), f = ind[4] || 1;
   if (!Number.isFinite(b.p05[j])) return '';
   const d = Math.max(ind[3], 2);
-  return ` ; Monte-Carlo : ${fmt(b.p50[j] * f, d)} [${fmt(b.p05[j] * f, d)} – ${fmt(b.p95[j] * f, d)}]`;
+  return T` ; Monte-Carlo : ${fmt(b.p50[j] * f, d)} [${fmt(b.p05[j] * f, d)} – ${fmt(b.p95[j] * f, d)}]`;
 }
 
 /** Grille d'instants : ~48 points pour un chien, ~24 pour plusieurs réalisations (coût du moteur). */
@@ -950,23 +985,23 @@ function bindMc(v) {
 }
 
 function runMc() {
-  const M = S.mc, T = S.treat, i = S.inputs;
+  const M = S.mc, TR = S.treat, i = S.inputs;
   if (M.worker) M.worker.terminate();
   const keys = [...new Set([...INDICATORS.map((x) => x[0])])];
-  const times = mcTimes(T.days * 24);
+  const times = mcTimes(TR.days * 24);
   const sig = mcSignature();
   M.running = true; M.progress = 0; M.error = null;
   const w = new Worker('./mc-worker.js', { type: 'module' });
   M.worker = w;
   w.onmessage = (ev) => {
     const d = ev.data;
-    if (d.error) { M.error = 'Monte-Carlo : ' + d.error; M.running = false; w.terminate(); M.worker = null; render(); return; }
+    if (d.error) { M.error = t('Monte-Carlo : ') + tx(d.error); M.running = false; w.terminate(); M.worker = null; render(); return; }
     if (d.progress !== undefined) { M.progress = d.progress; const p = document.querySelector('#view progress'), pt = $('#mc-pt'); if (p) { p.value = d.progress; if (pt) pt.textContent = `${d.progress}/${M.n}`; } else render(); return; }
     if (d.done) { M.res = mcSummary(d.t, d.trajectories, keys); M.sig = sig; M.running = false; w.terminate(); M.worker = null; render(); }
   };
   w.postMessage({
     bw: i.bw, seed: M.dog, individual: M.individual, disease: i.disease, stage: i.stage,
-    doses: planDoses({ regimens: T.regimens }), times, n: M.n, keys,
+    doses: planDoses({ regimens: TR.regimens }), times, n: M.n, keys,
     scale: Object.fromEntries(MC_SRC.map(([k]) => [k, M.src[k] ? 1 : 0])),
     progression: i.disease ? { [i.disease]: M.progression } : {}, chunk: i.disease === 'mmvd' ? 1 : 4,
   });

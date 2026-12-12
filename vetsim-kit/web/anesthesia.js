@@ -3,27 +3,28 @@
 // lui transmet les actions. Usage pédagogique uniquement.
 import { COLORS, timeChart, setup } from './charts.js';
 import { decodeWav as decodeWavFile } from './engine.js';
+import { t, T, tx, DEC, EN } from './i18n.js';
 
-const fmt = (v, d = 0) => (v === undefined || v === null || Number.isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ','));
+const fmt = (v, d = 0) => (v === undefined || v === null || Number.isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', DEC));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clock = (t) => { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`; };
 
-const PLANE_FR = { awake: 'vigile', sedated: 'sédation', light: 'plan léger', surgical: 'plan chirurgical', deep: 'plan profond', excessive: 'surdosage' };
+const PLANE_FR = { awake: t('vigile'), sedated: t('sédation'), light: t('plan léger'), surgical: t('plan chirurgical'), deep: t('plan profond'), excessive: t('surdosage') };
 const ALARM_FR = {
-  hypotension: 'Hypotension (PAM < 60)', hypertension: 'Hypertension', bradycardia: 'Bradycardie', tachycardia: 'Tachycardie',
-  desaturation: 'Désaturation (SpO₂ < 90 %)', apnea: 'Apnée', hypercapnia: 'Hypercapnie (PaCO₂ > 60)', hypothermia: 'Hypothermie (< 36 °C)',
-  movement: 'Mouvement', cardiac_arrest: 'Arrêt cardiorespiratoire', tissue_hypoxia: 'Hypoxie tissulaire (dette d\u2019O₂)',
+  hypotension: t('Hypotension (PAM < 60)'), hypertension: t('Hypertension'), bradycardia: t('Bradycardie'), tachycardia: t('Tachycardie'),
+  desaturation: t('Désaturation (SpO₂ < 90 %)'), apnea: t('Apnée'), hypercapnia: t('Hypercapnie (PaCO₂ > 60)'), hypothermia: t('Hypothermie (< 36 °C)'),
+  movement: t('Mouvement'), cardiac_arrest: t('Arrêt cardiorespiratoire'), tissue_hypoxia: t('Hypoxie tissulaire (dette d\u2019O₂)'),
 };
 const DEATH_FR = {
-  cardiac_arrest: 'arrêt cardiaque', circulatory_collapse: 'effondrement circulatoire', irreversible_shock: 'choc irréversible',
-  oxygen_debt: "dette d'oxygène", hypoxic_arrest: 'arrêt cardiaque hypoxique', no_steady_state: 'aucun état viable', vicious_circle: 'spirale de décompensation',
+  cardiac_arrest: t('arrêt cardiaque'), circulatory_collapse: t('effondrement circulatoire'), irreversible_shock: t('choc irréversible'),
+  oxygen_debt: t("dette d'oxygène"), hypoxic_arrest: t('arrêt cardiaque hypoxique'), no_steady_state: t('aucun état viable'), vicious_circle: t('spirale de décompensation'),
 };
 const CLASS_FR = {
-  alpha2_agonist: 'α2-agoniste', phenothiazine: 'phénothiazine', benzodiazepine: 'benzodiazépine', opioid: 'opioïde',
-  hypnotic: 'hypnotique', dissociative: 'dissociatif', local_anesthetic: 'anesthésique local', antagonist: 'antagoniste',
+  alpha2_agonist: t('α2-agoniste'), phenothiazine: t('phénothiazine'), benzodiazepine: t('benzodiazépine'), opioid: t('opioïde'),
+  hypnotic: t('hypnotique'), dissociative: t('dissociatif'), local_anesthetic: t('anesthésique local'), antagonist: t('antagoniste'),
 };
-const MS_FR = [['loc', 'Perte de conscience'], ['intubation', 'Intubation'], ['vaporizer_off', 'Arrêt du vaporisateur'],
-  ['swallowing', 'Retour de la déglutition'], ['extubation', 'Extubation'], ['head_lift', 'Relevé de la tête'], ['sternal', 'Décubitus sternal']];
+const MS_FR = [['loc', t('Perte de conscience')], ['intubation', t('Intubation')], ['vaporizer_off', t('Arrêt du vaporisateur')],
+  ['swallowing', t('Retour de la déglutition')], ['extubation', t('Extubation')], ['head_lift', t('Relevé de la tête')], ['sternal', t('Décubitus sternal')]];
 
 const A = {
   list: null, session: null, key: null, hist: [], snap: null, waves: null, running: false, speed: 10, timer: null, last: null,
@@ -42,7 +43,7 @@ export function renderAnesthesia(v, ctx) {
   const { ctl, inputs } = ctx;
   if (!A.list) {
     try { A.list = ctl.call('message', JSON.stringify({ op: 'anesthesia_list' })); } catch (e) {
-      v.innerHTML = `<div class="card"><p>Modules d'anesthésie indisponibles : ${esc(e.message)}</p></div>`; return;
+      v.innerHTML = `<div class="card"><p>${T`Modules d'anesthésie indisponibles : ${esc(tx(e.message))}`}</p></div>`; return;
     }
     A.form.agent = A.list.agents[0] && A.list.agents[0].id;
     A.form.vap = A.list.inhalants[0] ? A.list.inhalants[0].id : null;
@@ -89,15 +90,15 @@ function start(ctl, inputs, key) {
 /** Libellé d'une action pour la barre d'état. */
 function describe(ev) {
   const d = {
-    bolus: () => `${ev.agent} ${String(ev.mg_per_kg).replace('.', ',')} mg/kg ${ev.route.toUpperCase()}${ev.route === 'iv' ? ` (injection ${ev.duration_s ?? 30} s)` : ''}`,
-    cri: () => (ev.mg_per_kg_h ? `perfusion de ${ev.agent} ${ev.mg_per_kg_h} mg/kg/h` : `arrêt de la perfusion de ${ev.agent}`),
-    vaporizer: () => (ev.pct ? `vaporisateur ${ev.agent} ${ev.pct} %` : `vaporisateur ${ev.agent} fermé`),
-    fresh_gas: () => `gaz frais ${ev.l_min} L/min`, circuit: () => `circuit ${ev.kind === 'circle' ? 'filtre (réinhalation)' : 'sans réinhalation'}`, intubate: () => 'intubation', extubate: () => 'extubation',
-    ventilation: () => (ev.mode === 'controlled' ? `ventilation contrôlée ${ev.rr}/min, ${ev.vt_ml_kg} mL/kg` : 'ventilation spontanée'),
-    oxygen: () => (ev.on ? 'oxygène au masque' : "arrêt de l'oxygène"), stimulus: () => 'stimulus test (30 s)',
-    procedure_step: () => 'temps opératoire', end_surgery: () => 'fin de chirurgie', local_block: () => `bloc ${ev.agent} (${ev.territory})`,
-    fluids: () => `cristalloïde ${ev.ml_kg_h} mL/kg/h`, fluid_bolus: () => `bolus de ${ev.ml_kg} mL/kg`, hemorrhage: () => `hémorragie ${ev.ml_kg} mL/kg`,
-    warming: () => (ev.on ? 'réchauffement actif' : 'arrêt du réchauffement'),
+    bolus: () => `${ev.agent} ${String(ev.mg_per_kg).replace('.', DEC)} mg/kg ${ev.route.toUpperCase()}${ev.route === 'iv' ? T` (injection ${ev.duration_s ?? 30} s)` : ''}`,
+    cri: () => (ev.mg_per_kg_h ? T`perfusion de ${ev.agent} ${ev.mg_per_kg_h} mg/kg/h` : T`arrêt de la perfusion de ${ev.agent}`),
+    vaporizer: () => (ev.pct ? T`vaporisateur ${ev.agent} ${ev.pct} %` : T`vaporisateur ${ev.agent} fermé`),
+    fresh_gas: () => T`gaz frais ${ev.l_min} L/min`, circuit: () => (ev.kind === 'circle' ? t('circuit filtre (réinhalation)') : t('circuit sans réinhalation')), intubate: () => t('intubation'), extubate: () => t('extubation'),
+    ventilation: () => (ev.mode === 'controlled' ? T`ventilation contrôlée ${ev.rr}/min, ${ev.vt_ml_kg} mL/kg` : t('ventilation spontanée')),
+    oxygen: () => (ev.on ? t('oxygène au masque') : t("arrêt de l'oxygène")), stimulus: () => t('stimulus test (30 s)'),
+    procedure_step: () => t('temps opératoire'), end_surgery: () => t('fin de chirurgie'), local_block: () => T`bloc ${ev.agent} (${ev.territory})`,
+    fluids: () => T`cristalloïde ${ev.ml_kg_h} mL/kg/h`, fluid_bolus: () => T`bolus de ${ev.ml_kg} mL/kg`, hemorrhage: () => T`hémorragie ${ev.ml_kg} mL/kg`,
+    warming: () => (ev.on ? t('réchauffement actif') : t('arrêt du réchauffement')),
   }[ev.type];
   return d ? d() : ev.type;
 }
@@ -122,8 +123,8 @@ function event(ctl, ev) {
     ctl.call('message', JSON.stringify({ op: 'anesthesia_event', options: { session: A.session, event: ev } }));
     note(describe(ev), true, { event: ev });
   } catch (e) {
-    A.err = e.message.replace(/^.*entrée invalide : /, '');
-    note(`${describe(ev)} : refusé (${A.err})`, false, { event: ev, error: A.err });
+    A.err = tx(e.message.replace(/^.*entrée invalide : /, ''));
+    note(T`${describe(ev)} : refusé (${A.err})`, false, { event: ev, error: A.err });
   }
 }
 
@@ -131,11 +132,11 @@ function event(ctl, ev) {
 function observe(prev, s) {
   const at = (text, ok = true) => { A.journal.push({ t_s: s.t_s, wall: new Date().toISOString(), kind: 'model', text, ok }); };
   const a0 = prev ? prev.alarms : [];
-  for (const a of s.alarms) if (!a0.includes(a)) at(`alarme : ${ALARM_FR[a] || a}`, false);
-  for (const a of a0) if (!s.alarms.includes(a)) at(`fin d'alarme : ${ALARM_FR[a] || a}`);
-  if (prev && prev.depth.plane !== s.depth.plane) at(`plan : ${PLANE_FR[prev.depth.plane]} → ${PLANE_FR[s.depth.plane]}`);
-  if (s.agitation && !(prev && prev.agitation)) at('réveil agité : douleur probable', false);
-  if (s.dead && !(prev && prev.dead)) at(`décès : ${DEATH_FR[s.dead] || s.dead}`, false);
+  for (const a of s.alarms) if (!a0.includes(a)) at(T`alarme : ${ALARM_FR[a] || a}`, false);
+  for (const a of a0) if (!s.alarms.includes(a)) at(T`fin d'alarme : ${ALARM_FR[a] || a}`);
+  if (prev && prev.depth.plane !== s.depth.plane) at(T`plan : ${PLANE_FR[prev.depth.plane]} → ${PLANE_FR[s.depth.plane]}`);
+  if (s.agitation && !(prev && prev.agitation)) at(t('réveil agité : douleur probable'), false);
+  if (s.dead && !(prev && prev.dead)) at(T`décès : ${DEATH_FR[s.dead] || s.dead}`, false);
 }
 
 /**
@@ -183,7 +184,7 @@ function advance(ctl, wallS, v, budget = false) {
     if (r.ecg) { A.waves = { ecg: r.ecg, fs: r.ecg_fs, pr: r.pressures, at: performance.now() }; A.lastWave = performance.now(); feedMonitor(r); }
     pumpTick(ctl, A.snap.t_s - t0);
     if (A.snap.dead) stop();
-  } catch (e) { A.err = e.message; stop(); }
+  } catch (e) { A.err = tx(e.message); stop(); }
   paint(v);
 }
 
@@ -194,7 +195,7 @@ function layout(ctl, inputs, key) {
   const L = A.list, f = A.form;
   const started = A.session && A.key === key;
   const proc = L.procedures.find((p) => p.id === A.procedure);
-  const agentLabel = (a) => `${a.name} (${a.classes.map((c) => CLASS_FR[c] || c).join(', ')}) [${a.evidence}]`;
+  const agentLabel = (a) => `${tx(a.name)} (${a.classes.map((c) => CLASS_FR[c] || c).join(', ')}) [${a.evidence}]`;
   const ag = L.agents.find((a) => a.id === f.agent) || {};
   const routes = ['iv', ...(ag.routes && ag.routes.im ? ['im'] : []), ...(ag.routes && ag.routes.sc ? ['sc'] : [])];
   if (!routes.includes(f.route)) f.route = 'iv';
@@ -203,63 +204,63 @@ function layout(ctl, inputs, key) {
   return `
   <div class="card anesth-head">
     <div class="row">
-      <label>Scénario chirurgical <select id="an-proc"><option value="">Aucun</option>${opt(L.procedures, A.procedure, (p) => p.name)}</select></label>
-      <button id="an-start" class="${started ? '' : 'primary'}">${started ? 'Recommencer' : 'Démarrer la session'}</button>
-      <button id="an-play" ${started && !(A.snap && A.snap.dead) ? '' : 'disabled'}>${A.running ? 'Pause' : 'Lecture'}</button>
+      <label>${t('Scénario chirurgical')} <select id="an-proc"><option value="">${t('Aucun')}</option>${opt(L.procedures, A.procedure, (p) => tx(p.name))}</select></label>
+      <button id="an-start" class="${started ? '' : 'primary'}">${started ? t('Recommencer') : t('Démarrer la session')}</button>
+      <button id="an-play" ${started && !(A.snap && A.snap.dead) ? '' : 'disabled'}>${A.running ? t('Pause') : t('Lecture')}</button>
       <span class="seg">${[1, 10, 60].map((x) => `<button data-speed="${x}" class="${A.speed === x ? 'on' : ''}">×${x}</button>`).join('')}</span>
       <button id="an-step" ${started && !A.running ? '' : 'disabled'}>+1 min</button>
       <span class="clock" id="an-clock">${started ? clock(A.snap.t_s) : '—'}</span>
     </div>
-    <p class="sub">Patient de la barre latérale (poids, maladie). Toutes les valeurs du modèle sont pédagogiques ; beaucoup sont des placeholders (niveau D). Ne jamais utiliser pour une anesthésie réelle.</p>
+    <p class="sub">${t('Patient de la barre latérale (poids, maladie). Toutes les valeurs du modèle sont pédagogiques ; beaucoup sont des placeholders (niveau D). Ne jamais utiliser pour une anesthésie réelle.')}</p>
     ${A.err ? `<p class="warn">${esc(A.err)}</p>` : ''}
   </div>
   ${started ? `<div class="anesth-status" id="an-status"></div>` : ''}
   ${started ? `
   <div class="anesth-grid">
     <div class="monitor card" id="an-monitor">
-      <div class="mon-top"><div id="an-mon-head"></div><div class="mon-btns"><button id="an-steth" class="mon-sound" title="Auscultation cardiaque en temps réel, synchronisée sur l'ECG">${A.steth ? '🩺 Stéthoscope' : '🩺 Stéthoscope coupé'}</button><select id="an-steth-site" class="mon-sound" title="Site d'auscultation"><option value="apex"${A.stethSite === 'apex' ? ' selected' : ''}>apex gauche</option><option value="base"${A.stethSite === 'base' ? ' selected' : ''}>base</option></select><button id="an-sound" class="mon-sound">${A.sound ? '🔊 Bips' : '🔇 Bips coupés'}</button></div></div>
+      <div class="mon-top"><div id="an-mon-head"></div><div class="mon-btns"><button id="an-steth" class="mon-sound" title="${t("Auscultation cardiaque en temps réel, synchronisée sur l'ECG")}">${A.steth ? t('🩺 Stéthoscope') : t('🩺 Stéthoscope coupé')}</button><select id="an-steth-site" class="mon-sound" title="${t("Site d'auscultation")}"><option value="apex"${A.stethSite === 'apex' ? ' selected' : ''}>${t('apex gauche')}</option><option value="base"${A.stethSite === 'base' ? ' selected' : ''}>${t('base')}</option></select><button id="an-sound" class="mon-sound">${A.sound ? t('🔊 Bips') : t('🔇 Bips coupés')}</button></div></div>
       <div class="mon-waves"><canvas id="an-ecg"></canvas><canvas id="an-art"></canvas><canvas id="an-cap"></canvas></div>
       <div class="mon-vals" id="an-mon-vals"></div>
     </div>
     <div class="card">
-      <h3>Signes cliniques</h3>
+      <h3>${t('Signes cliniques')}</h3>
       <div id="an-signs"></div>
     </div>
   </div>
   ${stations(true)}
   <div class="card">
-    <h3>Tendances</h3>
-    <div class="trend"><span>FC (vert), PAM (rouge)</span><canvas id="an-t1"></canvas></div>
-    <div class="trend"><span>SpO₂ (bleu), EtCO₂ (violet)</span><canvas id="an-t2"></canvas></div>
-    <div class="trend"><span>Profondeur Δ en équivalents MAC (bleu), nociception nette ×2 (rouge), stimulus ×2 (orange)</span><canvas id="an-t3"></canvas></div>
+    <h3>${t('Tendances')}</h3>
+    <div class="trend"><span>${t('FC (vert), PAM (rouge)')}</span><canvas id="an-t1"></canvas></div>
+    <div class="trend"><span>${t('SpO₂ (bleu), EtCO₂ (violet)')}</span><canvas id="an-t2"></canvas></div>
+    <div class="trend"><span>${t('Profondeur Δ en équivalents MAC (bleu), nociception nette ×2 (rouge), stimulus ×2 (orange)')}</span><canvas id="an-t3"></canvas></div>
   </div>
   <div class="anesth-actions">
     <div class="card">
-      <h3>Chirurgie et douleur</h3>
-      ${proc ? `<div class="steps">${proc.steps.map((s, i) => `<button data-step="${i}" title="intensité ${fmt(s.intensity, 1)}, ${fmt(s.duration_s / 60, 0)} min">${esc(s.label)}</button>`).join('')}
-        <button id="an-end" class="danger">Fin de chirurgie</button></div>` : '<p class="sub">Choisir un scénario avant de démarrer pour disposer des temps opératoires.</p>'}
-      <div class="row"><button id="an-pinch">Stimulus test (pince, 30 s)</button></div>
-      ${A.form.block ? `<div class="row"><label>Bloc <select id="an-block">${opt(L.agents.filter((a) => a.routes.local), f.block, (a) => a.name)}</select></label>
-        <label>Territoire <select id="an-terr">${territories.map((t) => `<option ${t === f.territory ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        <button id="an-block-go">Réaliser</button></div>` : ''}
+      <h3>${t('Chirurgie et douleur')}</h3>
+      ${proc ? `<div class="steps">${proc.steps.map((s, i) => `<button data-step="${i}" title="${T`intensité ${fmt(s.intensity, 1)}, ${fmt(s.duration_s / 60, 0)} min`}">${esc(tx(s.label))}</button>`).join('')}
+        <button id="an-end" class="danger">${t('Fin de chirurgie')}</button></div>` : `<p class="sub">${t('Choisir un scénario avant de démarrer pour disposer des temps opératoires.')}</p>`}
+      <div class="row"><button id="an-pinch">${t('Stimulus test (pince, 30 s)')}</button></div>
+      ${A.form.block ? `<div class="row"><label>${t('Bloc')} <select id="an-block">${opt(L.agents.filter((a) => a.routes.local), f.block, (a) => tx(a.name))}</select></label>
+        <label>${t('Territoire')} <select id="an-terr">${territories.map((t) => `<option ${t === f.territory ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <button id="an-block-go">${t('Réaliser')}</button></div>` : ''}
     </div>
     <div class="card">
-      <h3>Fluides, thermique</h3>
-      <div class="row"><label>Cristalloïde (mL/kg/h) <input id="an-fl" type="number" min="0" value="${f.fluids}"></label><button id="an-fl-go">Régler</button></div>
-      <div class="row"><label>Bolus (mL/kg) <input id="an-bo" type="number" min="0" value="${f.bolus}"></label><button id="an-bo-go">Administrer</button></div>
-      <div class="row"><label>Hémorragie (mL/kg) <input id="an-bl" type="number" min="0" value="${f.bleed}"></label><button id="an-bl-go">Simuler</button></div>
-      <div class="row"><button id="an-warm">Réchauffement actif</button><button id="an-warm-off">Arrêt</button></div>
+      <h3>${t('Fluides, thermique')}</h3>
+      <div class="row"><label>${t('Cristalloïde (mL/kg/h)')} <input id="an-fl" type="number" min="0" value="${f.fluids}"></label><button id="an-fl-go">${t('Régler')}</button></div>
+      <div class="row"><label>${t('Bolus (mL/kg)')} <input id="an-bo" type="number" min="0" value="${f.bolus}"></label><button id="an-bo-go">${t('Administrer')}</button></div>
+      <div class="row"><label>${t('Hémorragie (mL/kg)')} <input id="an-bl" type="number" min="0" value="${f.bleed}"></label><button id="an-bl-go">${t('Simuler')}</button></div>
+      <div class="row"><button id="an-warm">${t('Réchauffement actif')}</button><button id="an-warm-off">${t('Arrêt')}</button></div>
     </div>
   </div>
   <div class="card">
-    <h3>Feuille d'anesthésie</h3>
-    <div class="row"><button id="an-rec">Actualiser</button>
-      <label>Étudiant (facultatif) <input id="an-student" type="text" value="${esc(A.student)}" placeholder="nom ou identifiant"></label>
-      <button id="an-exp-csv" title="Chronologie pour tableur : constantes toutes les 10 s, actions de l'étudiant et réactions du modèle">Exporter le suivi (CSV)</button>
-      <button id="an-exp-json" title="Session complète : patient, matériel, journal horodaté, instantanés du modèle, feuille d'anesthésie">Exporter la session (JSON)</button></div>
-    <p class="sub">L'export retrace tout ce qu'a fait l'étudiant (actions refusées comprises) et la réponse du modèle. Le fichier est produit dans le navigateur ; rien n'est envoyé.</p>
+    <h3>${t("Feuille d'anesthésie")}</h3>
+    <div class="row"><button id="an-rec">${t('Actualiser')}</button>
+      <label>${t('Étudiant (facultatif)')} <input id="an-student" type="text" value="${esc(A.student)}" placeholder="${t('nom ou identifiant')}"></label>
+      <button id="an-exp-csv" title="${t("Chronologie pour tableur : constantes toutes les 10 s, actions de l'étudiant et réactions du modèle")}">${t('Exporter le suivi (CSV)')}</button>
+      <button id="an-exp-json" title="${t("Session complète : patient, matériel, journal horodaté, instantanés du modèle, feuille d'anesthésie")}">${t('Exporter la session (JSON)')}</button></div>
+    <p class="sub">${t("L'export retrace tout ce qu'a fait l'étudiant (actions refusées comprises) et la réponse du modèle. Le fichier est produit dans le navigateur ; rien n'est envoyé.")}</p>
     <div id="an-record"></div>
-  </div>` : `<p class="sub prep-hint">Préparez seringues, pousse-seringues et machine, puis démarrez la session.</p>${stations(false)}`}`;
+  </div>` : `<p class="sub prep-hint">${t('Préparez seringues, pousse-seringues et machine, puis démarrez la session.')}</p>${stations(false)}`}`;
 }
 
 function num(id) { const x = parseFloat(document.getElementById(id).value); return Number.isFinite(x) ? x : null; }
@@ -270,17 +271,17 @@ function wire(v, ctl, inputs, key, ctx) {
   const ev = (e) => { event(ctl, e); advance(ctl, 0.0001, v); rerender(); };
   const sel = document.getElementById('an-proc'); if (sel) sel.onchange = () => { A.procedure = sel.value; };
   on('an-start', () => {
-    try { start(ctl, inputs, key); A.err = null; A.last = log('session', 'session démarrée'); } catch (e) { A.err = e.message; }
+    try { start(ctl, inputs, key); A.err = null; A.last = log('session', t('session démarrée')); } catch (e) { A.err = tx(e.message); }
     rerender(); play(ctl, v); rerender();
   });
-  on('an-play', () => { if (A.running) { stop(); log('session', 'pause'); } else { play(ctl, v); log('session', `lecture ×${A.speed}`); } rerender(); });
-  for (const b of v.querySelectorAll('[data-speed]')) b.onclick = () => { A.speed = +b.dataset.speed; A.costPerStep = null; if (A.session) log('session', `vitesse ×${A.speed}`); rerender(); };
-  on('an-step', () => { log('session', 'avance de 1 min'); const s0 = A.speed; A.speed = 60; advance(ctl, 1, v); A.speed = s0; rerender(); });
+  on('an-play', () => { if (A.running) { stop(); log('session', t('pause')); } else { play(ctl, v); log('session', T`lecture ×${A.speed}`); } rerender(); });
+  for (const b of v.querySelectorAll('[data-speed]')) b.onclick = () => { A.speed = +b.dataset.speed; A.costPerStep = null; if (A.session) log('session', T`vitesse ×${A.speed}`); rerender(); };
+  on('an-step', () => { log('session', t('avance de 1 min')); const s0 = A.speed; A.speed = 60; advance(ctl, 1, v); A.speed = s0; rerender(); });
   on('an-sound', () => {
     A.sound = !A.sound;
     if (A.sound && !A.audio) { try { A.audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { A.sound = false; } }
     if (A.audio && A.audio.state === 'suspended') A.audio.resume();
-    const b = document.getElementById('an-sound'); if (b) b.textContent = A.sound ? '🔊 Bips' : '🔇 Bips coupés';
+    const b = document.getElementById('an-sound'); if (b) b.textContent = A.sound ? t('🔊 Bips') : t('🔇 Bips coupés');
   });
   // stéthoscope : le son du cœur arrive avec le prochain segment du moniteur (on le redemande)
   const refreshWaves = () => { if (A.mon) A.mon.pending = []; if (A.session && !(A.snap && A.snap.dead)) advance(ctl, 0.0001, v); };
@@ -288,12 +289,12 @@ function wire(v, ctl, inputs, key, ctx) {
     A.steth = !A.steth;
     if (A.steth && !A.audio) { try { A.audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { A.steth = false; } }
     if (A.audio && A.audio.state === 'suspended') A.audio.resume();
-    const b = document.getElementById('an-steth'); if (b) b.textContent = A.steth ? '🩺 Stéthoscope' : '🩺 Stéthoscope coupé';
-    if (A.session) log('session', A.steth ? `stéthoscope posé (${A.stethSite === 'apex' ? 'apex gauche' : 'base'})` : 'stéthoscope retiré');
+    const b = document.getElementById('an-steth'); if (b) b.textContent = A.steth ? t('🩺 Stéthoscope') : t('🩺 Stéthoscope coupé');
+    if (A.session) log('session', A.steth ? T`stéthoscope posé (${A.stethSite === 'apex' ? t('apex gauche') : t('base')})` : t('stéthoscope retiré'));
     if (A.steth) refreshWaves();
   });
   const site = document.getElementById('an-steth-site');
-  if (site) site.onchange = () => { A.stethSite = site.value; if (A.steth && A.session) log('session', `stéthoscope déplacé (${A.stethSite === 'apex' ? 'apex gauche' : 'base'})`); if (A.steth) refreshWaves(); };
+  if (site) site.onchange = () => { A.stethSite = site.value; if (A.steth && A.session) log('session', T`stéthoscope déplacé (${A.stethSite === 'apex' ? t('apex gauche') : t('base')})`); if (A.steth) refreshWaves(); };
   wireStations(v, ctl, ev, rerender);
   if (!A.session || A.key !== key) return;
   const f = A.form;
@@ -311,7 +312,7 @@ function wire(v, ctl, inputs, key, ctx) {
   on('an-bl-go', () => ev({ type: 'hemorrhage', ml_kg: num('an-bl') || 0 }));
   on('an-warm', () => ev({ type: 'warming', on: true }));
   on('an-warm-off', () => ev({ type: 'warming', on: false }));
-  on('an-rec', () => { try { A.rec = ctl.call('message', JSON.stringify({ op: 'anesthesia_record', options: { session: A.session } })); } catch (e) { A.err = e.message; } paintRecord(); });
+  on('an-rec', () => { try { A.rec = ctl.call('message', JSON.stringify({ op: 'anesthesia_record', options: { session: A.session } })); } catch (e) { A.err = tx(e.message); } paintRecord(); });
   const st = document.getElementById('an-student'); if (st) st.oninput = () => { A.student = st.value; };
   on('an-exp-csv', () => download('csv', exportCsv(sessionExport(ctl)), 'text/csv;charset=utf-8'));
   on('an-exp-json', () => download('json', JSON.stringify(sessionExport(ctl), null, 1), 'application/json'));
@@ -345,7 +346,7 @@ function sessionExport(ctl) {
   const last = A.snap || {};
   return {
     format: 'vettwins-anesthesia-session', version: 1,
-    notice: 'Simulation pédagogique (VetTwins). Aucune valeur ne doit servir à une anesthésie réelle.',
+    notice: t('Simulation pédagogique (VetTwins). Aucune valeur ne doit servir à une anesthésie réelle.'),
     exported_at: new Date().toISOString(), started_at: A.startedAt,
     student: A.student.trim() || null,
     patient: A.patient,
@@ -361,25 +362,29 @@ function sessionExport(ctl) {
   };
 }
 
-/** CSV pour tableur français : séparateur « ; », virgule décimale, BOM UTF-8. */
+/**
+ * CSV pour tableur, BOM UTF-8. En français : séparateur « ; » et virgule décimale ; en anglais :
+ * séparateur « , » et point décimal.
+ */
 function exportCsv(x) {
-  const q = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-  const f = (v, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? '' : Number(v).toFixed(d).replace('.', ','));
-  const yn = (b) => (b ? 'oui' : 'non');
+  const SEP = EN ? ',' : ';', special = EN ? /[,"\n]/ : /[;"\n]/;
+  const q = (v) => { const c = v === null || v === undefined ? '' : String(v); return special.test(c) ? `"${c.replace(/"/g, '""')}"` : c; };
+  const f = (v, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? '' : Number(v).toFixed(d).replace('.', DEC));
+  const yn = (b) => (b ? t('oui') : t('non'));
   const head = [
-    ['Format', x.format + ' v' + x.version], ['Avertissement', x.notice], ['Étudiant', x.student || ''],
-    ['Début (heure réelle)', x.started_at], ['Export (heure réelle)', x.exported_at],
-    ['Patient', `${f(x.patient.bw, 1)} kg, ${x.patient.disease ? `${x.patient.disease}${x.patient.stage ? ' stade ' + x.patient.stage : ''}` : 'sain'}`],
-    ['Scénario', x.procedure || 'aucun'], ['Durée simulée', clock(x.duration_s)],
-    ['Issue', x.outcome.dead ? `décès : ${DEATH_FR[x.outcome.dead] || x.outcome.dead}` : `vivant, ${PLANE_FR[x.outcome.plane] || ''}`],
+    [t('Format'), x.format + ' v' + x.version], [t('Avertissement'), x.notice], [t('Étudiant'), x.student || ''],
+    [t('Début (heure réelle)'), x.started_at], [t('Export (heure réelle)'), x.exported_at],
+    [t('Patient'), `${f(x.patient.bw, 1)} kg, ${x.patient.disease ? `${x.patient.disease}${x.patient.stage ? T` stade ${x.patient.stage}` : ''}` : t('sain')}`],
+    [t('Scénario'), x.procedure || t('aucun')], [t('Durée simulée'), clock(x.duration_s)],
+    [t('Issue'), x.outcome.dead ? T`décès : ${DEATH_FR[x.outcome.dead] || x.outcome.dead}` : T`vivant, ${PLANE_FR[x.outcome.plane] || ''}`],
     ...(x.milestones ? MS_FR.filter(([k]) => x.milestones[k] !== null).map(([k, l]) => [l, clock(x.milestones[k])]) : []),
-    ['Seringues préparées avant le départ', x.setup.syringes.map((s) => `${s.agent} ${s.mg_per_ml} mg/mL × ${s.ml} mL`).join(', ') || 'aucune'],
-    ['Pousse-seringues préparés avant le départ', x.setup.pumps.map((s) => `${s.agent} ${s.mg_per_ml} mg/mL × ${s.ml} mL à ${s.ml_per_h} mL/h`).join(', ') || 'aucun'],
+    [t('Seringues préparées avant le départ'), x.setup.syringes.map((s) => `${s.agent} ${s.mg_per_ml} mg/mL × ${s.ml} mL`).join(', ') || t('aucune')],
+    [t('Pousse-seringues préparés avant le départ'), x.setup.pumps.map((s) => T`${s.agent} ${s.mg_per_ml} mg/mL × ${s.ml} mL à ${s.ml_per_h} mL/h`).join(', ') || t('aucun')],
   ];
   const cols = ['Temps', 't (s)', "Actions de l'étudiant", 'Conduite de la simulation', 'Réactions du modèle', 'FC (/min)', 'PAS (mmHg)', 'PAD (mmHg)', 'PAM (mmHg)', 'SpO2 (%)', 'EtCO2 (mmHg)', 'FR (/min)',
     'T (°C)', 'FiO2 (%)', 'Agent inhalé', 'Fi (%)', 'Fe (%)', 'Delta (éq. MAC)', 'Plan', 'Conscience (%)', 'Stimulus', 'Nociception nette', 'Antinociception (%)', 'Douleur (0-10)',
-    'Débit cardiaque (L/min)', 'pH', 'PaCO2 (mmHg)', 'PaO2 (mmHg)', 'Lactate (mmol/L)', 'Intubé', 'Ventilation contrôlée', 'Apnée', 'Mouvement', 'Alarmes actives', 'Concentrations (Cp/Ce mg/L)'];
-  const lines = [...head.map((r) => r.map(q).join(';')), '', cols.map(q).join(';')];
+    'Débit cardiaque (L/min)', 'pH', 'PaCO2 (mmHg)', 'PaO2 (mmHg)', 'Lactate (mmol/L)', 'Intubé', 'Ventilation contrôlée', 'Apnée', 'Mouvement', 'Alarmes actives', 'Concentrations (Cp/Ce mg/L)'].map(t);
+  const lines = [...head.map((r) => r.map(q).join(SEP)), '', cols.map(q).join(SEP)];
   for (const { s, entries } of timeline()) {
     const vi = s.vitals || {}, d = s.depth, n = s.nociception;
     const gas = s.inhalants.find((i) => i.vaporizer > 0) || s.inhalants.reduce((a, b) => (b.fe > (a ? a.fe : 0.001) ? b : a), null);
@@ -387,7 +392,7 @@ function exportCsv(x) {
     lines.push([clock(s.t_s), f(s.t_s), txt('action'), txt('session'), txt('model'), f(vi.hr), f(vi.sap), f(vi.dap), f(vi.map), f(vi.spo2), f(s.etco2), f(s.rr),
       f(s.temp_c, 1), f(100 * s.fio2), gas ? gas.id : '', gas ? f(gas.fi, 2) : '', gas ? f(gas.fe, 2) : '', f(d.delta, 2), PLANE_FR[d.plane], f(100 * d.awareness), f(n.stimulus, 2), f(n.nu, 2), f(100 * n.antinociception), f(n.pain_score, 1),
       f(vi.co, 2), f(vi.ph, 2), f(vi.paco2), f(vi.pao2), f(vi.lactate, 1), yn(s.intubated), yn(s.controlled), yn(s.apnea), yn(s.reflexes.movement), s.alarms.map((a) => ALARM_FR[a] || a).join(' | '),
-      s.agents.filter((a) => a.cp > 0 || a.ce > 0).map((a) => `${a.id} ${f(a.cp, 4)}/${f(a.ce, 4)}`).join(' | ')].map(q).join(';'));
+      s.agents.filter((a) => a.cp > 0 || a.ce > 0).map((a) => `${a.id} ${f(a.cp, 4)}/${f(a.ce, 4)}`).join(' | ')].map(q).join(SEP));
   }
   return '\ufeff' + lines.join('\r\n') + '\r\n';
 }
@@ -398,7 +403,7 @@ function download(ext, text, type) {
   const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = `vettwins-anesthesie${who ? '_' + who : ''}_${stamp}.${ext}`;
+  a.download = `${t('vettwins-anesthesie')}${who ? '_' + who : ''}_${stamp}.${ext}`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -414,43 +419,43 @@ function paint(v) {
   const gas = s.inhalants.find((i) => i.vaporizer > 0) || s.inhalants.reduce((a, b) => (b.fe > (a ? a.fe : -1) ? b : a), null);
   const big = (lab, val, unit, cls) => `<div class="mv ${cls}"><span>${lab}</span><b>${val}</b><i>${unit}</i></div>`;
   const head = document.getElementById('an-mon-head');
-  if (head) head.innerHTML = `${s.dead ? `<div class="mon-dead">Décès : ${esc(DEATH_FR[s.dead] || s.dead)}</div>` : ''}
+  if (head) head.innerHTML = `${s.dead ? `<div class="mon-dead">${T`Décès : ${esc(DEATH_FR[s.dead] || s.dead)}`}</div>` : ''}
     <div class="mon-alarms">${s.alarms.map((a) => `<span>${esc(ALARM_FR[a] || a)}</span>`).join('')}</div>${stethLine()}`;
   m.innerHTML = `
-      ${big('FC', fmt(vi.hr), '/min', 'g')}
-      ${big('PA', `${fmt(vi.sap)}/${fmt(vi.dap)}`, `(${fmt(vi.map)}) mmHg`, 'r')}
+      ${big(t('FC'), fmt(vi.hr), '/min', 'g')}
+      ${big(t('PA'), `${fmt(vi.sap)}/${fmt(vi.dap)}`, `(${fmt(vi.map)}) mmHg`, 'r')}
       ${big('SpO₂', fmt(vi.spo2), '%', 'b')}
       ${big('EtCO₂', fmt(s.etco2), 'mmHg', 'y')}
-      ${big('FR', fmt(s.rr), s.controlled ? '/min (VC)' : '/min', 'y')}
-      ${big('T°', fmt(s.temp_c, 1), '°C', 'w')}
+      ${big(t('FR'), fmt(s.rr), s.controlled ? t('/min (VC)') : '/min', 'y')}
+      ${big(t('T°'), fmt(s.temp_c, 1), '°C', 'w')}
       ${gas ? big(`Fi/Fe ${esc(gas.id)}`, `${fmt(gas.fi, 1)}/${fmt(gas.fe, 1)}`, '%', 'w') : ''}
-      ${big('Δ', fmt(s.depth.delta, 2), 'éq. MAC', 'w')}`;
+      ${big('Δ', fmt(s.depth.delta, 2), t('éq. MAC'), 'w')}`;
   const signs = document.getElementById('an-signs');
   if (signs) {
     const r = s.reflexes, d = s.depth, n = s.nociception;
-    const yes = (b) => (b ? 'présent' : 'absent');
+    const yes = (b) => (b ? t('présent') : t('absent'));
     signs.innerHTML = `<table class="vals"><tbody>
-      <tr><td>Plan</td><td><b>${PLANE_FR[d.plane]}</b></td></tr>
-      <tr><td>Conscience</td><td>${fmt(100 * d.awareness)} %</td></tr>
-      <tr><td>Réflexe palpébral</td><td>${yes(r.palpebral)}</td></tr>
-      <tr><td>Position du globe</td><td>${r.eye_ventromedial ? 'ventromédiale' : 'centrale'}${r.mydriasis ? ', mydriase' : ''}</td></tr>
-      <tr><td>Tonus de la mâchoire</td><td>${['absent', 'diminué', 'présent'][r.jaw_tone]}</td></tr>
-      <tr><td>Déglutition</td><td>${yes(r.swallowing)}</td></tr>
-      <tr><td>Mouvement</td><td>${r.movement ? '<b class="warn">oui</b>' : 'non'}</td></tr>
-      <tr><td>Épargne de MAC</td><td>${fmt(100 * d.mac_reduction)} %</td></tr>
-      <tr><td>Nociception nette</td><td>${fmt(n.nu, 2)} (stimulus ${fmt(n.stimulus, 2)}, antinociception ${fmt(100 * n.antinociception)} %)</td></tr>
-      <tr><td>Sensibilisation centrale</td><td>${fmt(100 * n.sensitization)} %</td></tr>
-      <tr><td>Indice de douleur (modèle, 0–10)</td><td>${n.pain_score === null ? 'non évaluable' : fmt(n.pain_score, 1)}</td></tr>
-      ${s.agitation ? '<tr><td colspan="2" class="warn">Réveil agité : douleur probable</td></tr>' : ''}
-      ${vi.conduction_block ? '<tr><td colspan="2" class="warn">Trouble de conduction (bloc AV)</td></tr>' : ''}
+      <tr><td>${t('Plan')}</td><td><b>${PLANE_FR[d.plane]}</b></td></tr>
+      <tr><td>${t('Conscience')}</td><td>${T`${fmt(100 * d.awareness)} %`}</td></tr>
+      <tr><td>${t('Réflexe palpébral')}</td><td>${yes(r.palpebral)}</td></tr>
+      <tr><td>${t('Position du globe')}</td><td>${r.eye_ventromedial ? t('ventromédiale') : t('centrale')}${r.mydriasis ? t(', mydriase') : ''}</td></tr>
+      <tr><td>${t('Tonus de la mâchoire')}</td><td>${[t('absent'), t('diminué'), t('présent')][r.jaw_tone]}</td></tr>
+      <tr><td>${t('Déglutition')}</td><td>${yes(r.swallowing)}</td></tr>
+      <tr><td>${t('Mouvement')}</td><td>${r.movement ? `<b class="warn">${t('oui')}</b>` : t('non')}</td></tr>
+      <tr><td>${t('Épargne de MAC')}</td><td>${T`${fmt(100 * d.mac_reduction)} %`}</td></tr>
+      <tr><td>${t('Nociception nette')}</td><td>${T`${fmt(n.nu, 2)} (stimulus ${fmt(n.stimulus, 2)}, antinociception ${fmt(100 * n.antinociception)} %)`}</td></tr>
+      <tr><td>${t('Sensibilisation centrale')}</td><td>${T`${fmt(100 * n.sensitization)} %`}</td></tr>
+      <tr><td>${t('Indice de douleur (modèle, 0–10)')}</td><td>${n.pain_score === null ? t('non évaluable') : fmt(n.pain_score, 1)}</td></tr>
+      ${s.agitation ? `<tr><td colspan="2" class="warn">${t('Réveil agité : douleur probable')}</td></tr>` : ''}
+      ${vi.conduction_block ? `<tr><td colspan="2" class="warn">${t('Trouble de conduction (bloc AV)')}</td></tr>` : ''}
       <tr><td>pH / PaCO₂ / PaO₂</td><td>${fmt(vi.ph, 2)} / ${fmt(vi.paco2)} / ${fmt(vi.pao2)} mmHg</td></tr>
-      <tr><td>Débit cardiaque</td><td>${fmt(vi.co, 2)} L/min</td></tr>
-      <tr><td>Lactate / glucose</td><td>${fmt(vi.lactate, 1)} / ${fmt(vi.glucose, 1)} mmol/L</td></tr>
-      <tr><td>Hématocrite</td><td>${fmt(vi.hct)} %</td></tr>
+      <tr><td>${t('Débit cardiaque')}</td><td>${fmt(vi.co, 2)} L/min</td></tr>
+      <tr><td>${t('Lactate / glucose')}</td><td>${fmt(vi.lactate, 1)} / ${fmt(vi.glucose, 1)} mmol/L</td></tr>
+      <tr><td>${t('Hématocrite')}</td><td>${T`${fmt(vi.hct)} %`}</td></tr>
     </tbody></table>
-    <details><summary>Concentrations</summary><table class="vals"><tbody>
-      ${s.agents.filter((a) => a.cp > 0 || a.ce > 0).map((a) => `<tr><td>${esc(a.id)}</td><td>Cp ${fmt(a.cp, 4)} / Ce ${fmt(a.ce, 4)} mg/L${a.cri_mg_kg_h ? ` (perfusion ${fmt(a.cri_mg_kg_h, 3)} mg/kg/h)` : ''}</td></tr>`).join('')}
-      ${s.inhalants.filter((i) => i.fe > 0.001).map((i) => `<tr><td>${esc(i.id)}</td><td>Fe ${fmt(i.fe, 2)} %, cerveau ${fmt(i.brain_mac, 2)} MAC</td></tr>`).join('')}
+    <details><summary>${t('Concentrations')}</summary><table class="vals"><tbody>
+      ${s.agents.filter((a) => a.cp > 0 || a.ce > 0).map((a) => `<tr><td>${esc(a.id)}</td><td>Cp ${fmt(a.cp, 4)} / Ce ${fmt(a.ce, 4)} mg/L${a.cri_mg_kg_h ? T` (perfusion ${fmt(a.cri_mg_kg_h, 3)} mg/kg/h)` : ''}</td></tr>`).join('')}
+      ${s.inhalants.filter((i) => i.fe > 0.001).map((i) => `<tr><td>${esc(i.id)}</td><td>${T`Fe ${fmt(i.fe, 2)} %, cerveau ${fmt(i.brain_mac, 2)} MAC`}</td></tr>`).join('')}
     </tbody></table></details>`;
   }
   startMonitor();
@@ -477,15 +482,15 @@ function drawTrends() {
 function paintRecord() {
   const el = document.getElementById('an-record'); if (!el) return;
   const r = A.rec;
-  if (!r) { el.innerHTML = '<p class="sub">Relevé automatique toutes les 5 minutes ; appuyer sur « Actualiser ».</p>'; return; }
-  const ms = MS_FR.filter(([k]) => r.milestones[k] !== null).map(([k, l]) => `<li>${l} : ${clock(r.milestones[k])}</li>`).join('');
+  if (!r) { el.innerHTML = `<p class="sub">${t('Relevé automatique toutes les 5 minutes ; appuyer sur « Actualiser ».')}</p>`; return; }
+  const ms = MS_FR.filter(([k]) => r.milestones[k] !== null).map(([k, l]) => `<li>${T`${l} : ${clock(r.milestones[k])}`}</li>`).join('');
   el.innerHTML = `
-    <table class="vals record"><thead><tr><th>Temps</th><th>FC</th><th>PAS/PAD (PAM)</th><th>SpO₂</th><th>EtCO₂</th><th>FR</th><th>T°</th><th>Fe agent</th><th>Δ</th><th>Plan</th></tr></thead><tbody>
+    <table class="vals record"><thead><tr><th>${t('Temps')}</th><th>${t('FC')}</th><th>${t('PAS/PAD (PAM)')}</th><th>SpO₂</th><th>EtCO₂</th><th>${t('FR')}</th><th>${t('T°')}</th><th>${t('Fe agent')}</th><th>Δ</th><th>${t('Plan')}</th></tr></thead><tbody>
     ${r.record.map((x) => `<tr><td>${clock(x.t_s)}</td><td>${fmt(x.hr)}</td><td>${fmt(x.sap)}/${fmt(x.dap)} (${fmt(x.map)})</td><td>${fmt(x.spo2)}</td><td>${fmt(x.etco2)}</td><td>${fmt(x.rr)}</td><td>${fmt(x.temp_c, 1)}</td><td>${fmt(x.fe_agent, 2)}</td><td>${fmt(x.delta, 2)}</td><td>${PLANE_FR[x.plane]}</td></tr>`).join('')}
     </tbody></table>
     <div class="row" style="align-items:flex-start;gap:24px">
-      <div><h4>Jalons</h4><ul>${ms || '<li>—</li>'}</ul></div>
-      <div><h4>Journal</h4><ul class="log">${r.log.map((x) => `<li>${clock(x.t_s)} ${esc(x.event)}</li>`).join('')}</ul></div>
+      <div><h4>${t('Jalons')}</h4><ul>${ms || '<li>—</li>'}</ul></div>
+      <div><h4>${t('Journal')}</h4><ul class="log">${r.log.map((x) => `<li>${clock(x.t_s)} ${esc(tx(x.event))}</li>`).join('')}</ul></div>
     </div>`;
 }
 
@@ -496,12 +501,12 @@ function paintStatus() {
   el.style.top = (hdr ? hdr.offsetHeight : 0) + 'px';
   const vi = s.vitals || {};
   const slow = A.running && A.effSpeed && A.effSpeed < 0.85 * A.speed;
-  const state = s.dead ? '<b class="warn">décès</b>' : A.running ? `▶ lecture ×${A.speed}${slow ? ` <span class="warn" title="calcul du modèle limité pour garder l'interface réactive">(effectif ×${fmt(A.effSpeed, A.effSpeed < 10 ? 1 : 0)} : patient coûteux à simuler)</span>` : ''}` : '<b class="warn">⏸ en pause : appuyer sur Lecture</b>';
+  const state = s.dead ? `<b class="warn">${t('décès')}</b>` : A.running ? `▶ ${T`lecture ×${A.speed}`}${slow ? ` <span class="warn" title="${t("calcul du modèle limité pour garder l'interface réactive")}">${T`(effectif ×${fmt(A.effSpeed, A.effSpeed < 10 ? 1 : 0)} : patient coûteux à simuler)`}</span>` : ''}` : `<b class="warn">${t('⏸ en pause : appuyer sur Lecture')}</b>`;
   const last = A.last ? `<span class="${A.last.ok ? '' : 'warn'}">${clock(A.last.t_s)} ${esc(A.last.text)}</span>` : '';
   el.innerHTML = `<span class="clock">${clock(s.t_s)}</span> ${state}
-    <span>FC <b>${fmt(vi.hr)}</b></span><span>PA <b>${fmt(vi.sap)}/${fmt(vi.dap)} (${fmt(vi.map)})</b></span>
+    <span>${t('FC')} <b>${fmt(vi.hr)}</b></span><span>${t('PA')} <b>${fmt(vi.sap)}/${fmt(vi.dap)} (${fmt(vi.map)})</b></span>
     <span>SpO₂ <b>${fmt(vi.spo2)}</b></span><span>EtCO₂ <b>${fmt(s.etco2)}</b></span>
-    <span>plan <b>${PLANE_FR[s.depth.plane]}</b></span>${s.alarms.length ? `<span class="warn">${s.alarms.map((a) => ALARM_FR[a] || a).join(', ')}</span>` : ''}
+    <span>${t('plan')} <b>${PLANE_FR[s.depth.plane]}</b></span>${s.alarms.length ? `<span class="warn">${s.alarms.map((a) => ALARM_FR[a] || a).join(', ')}</span>` : ''}
     <span class="last">${last}</span>`;
 }
 
@@ -554,9 +559,9 @@ function appendSeg(M) {
 function stethLine() {
   if (!A.steth) return '';
   const seg = A.mon && A.mon.pending.concat(A.mon.last ? [A.mon.last] : []).find((x) => x.pcgInfo);
-  if (!seg) return '<div class="sub">Stéthoscope : en attente du prochain segment…</div>';
-  const i = seg.pcgInfo, where = i.site === 'apex' ? 'apex gauche' : 'base';
-  return `<div class="sub">Stéthoscope (${where}) : ${i.grade ? `souffle ${esc(i.murmur)}, grade ${i.grade}/6` : 'pas de souffle'}${i.s3 ? ', B3' : ''}</div>`;
+  if (!seg) return `<div class="sub">${t('Stéthoscope : en attente du prochain segment…')}</div>`;
+  const i = seg.pcgInfo, where = i.site === 'apex' ? t('apex gauche') : t('base');
+  return `<div class="sub">${T`Stéthoscope (${where}) : ${i.grade ? T`souffle ${esc(tx(i.murmur))}, grade ${i.grade}/6` : t('pas de souffle')}`}${i.s3 ? t(', B3') : ''}</div>`;
 }
 
 /** WAV PCM 16 bits (base64) → échantillons. */
@@ -671,11 +676,11 @@ const PRES = {
   naloxone: [['naloxone 0,4 mg/mL (humain)', 0.4]],
   acepromazine: [['Calmivet', 5]],
 };
-const presOf = (id) => PRES[id] || [['concentration libre', 1]];
+const presOf = (id) => (PRES[id] || [['concentration libre', 1]]).map(([n, c]) => [t(n), c]);
 const CONC = Object.fromEntries(Object.entries(PRES).map(([k, v]) => [k, v[0][1]]));
-const productOf = (id, c) => { const m = presOf(id).find(([, x]) => x === c); return m ? m[0] : 'concentration libre'; };
+const productOf = (id, c) => { const m = presOf(id).find(([, x]) => x === c); return m ? m[0] : t('concentration libre'); };
 const n2 = (x, d = 2) => fmt(x, Math.abs(x) >= 10 ? 1 : d);
-const agentName = (id) => { const a = A.list.agents.find((x) => x.id === id); return a ? a.name : id; };
+const agentName = (id) => { const a = A.list.agents.find((x) => x.id === id); return a ? tx(a.name) : id; };
 const routesOf = (id) => { const a = A.list.agents.find((x) => x.id === id); return a ? ['iv', ...(a.routes.im ? ['im'] : []), ...(a.routes.sc ? ['sc'] : [])] : ['iv']; };
 
 /** Débit perfusé par agent (mg/kg/h), somme des pousse-seringues en marche. */
@@ -693,7 +698,7 @@ function pumpTick(ctl, dt) {
     p.left = Math.max(0, p.left - (p.rate * dt) / 3600);
     if (p.left <= 0) {
       p.on = false; syncCri(ctl, p.agent);
-      A.last = log('model', `pousse-seringue ${agentName(p.agent)} vide : perfusion arrêtée`, false);
+      A.last = log('model', T`pousse-seringue ${agentName(p.agent)} vide : perfusion arrêtée`, false);
     }
   }
 }
@@ -707,66 +712,66 @@ function stations(started) {
   const syr = A.syr.map((x) => {
     const r = routesOf(x.agent), frac = x.vol ? x.left / x.vol : 0;
     return `<div class="syr ${x.left <= 0 ? 'empty' : ''}">
-      <div class="syr-head"><b>${esc(agentName(x.agent))}</b> ${n2(x.conc, 3)} mg/mL <span class="sub">${esc(productOf(x.agent, x.conc))}</span><button class="mini" data-syr-del="${x.id}" title="jeter">✕</button></div>
+      <div class="syr-head"><b>${esc(agentName(x.agent))}</b> ${n2(x.conc, 3)} mg/mL <span class="sub">${esc(productOf(x.agent, x.conc))}</span><button class="mini" data-syr-del="${x.id}" title="${t('jeter')}">✕</button></div>
       <div class="bar"><i style="width:${(100 * frac).toFixed(0)}%"></i></div>
-      <div class="sub">reste ${n2(x.left, 1)} / ${n2(x.vol, 1)} mL (${n2(x.left * x.conc)} mg)</div>
+      <div class="sub">${T`reste ${n2(x.left, 1)} / ${n2(x.vol, 1)} mL (${n2(x.left * x.conc)} mg)`}</div>
       <div class="row">
-        <label>Volume (mL) <input data-syr-vol="${x.id}" type="number" step="0.1" min="0" value="${x.inj ?? ''}"></label>
-        <label>Voie <select data-syr-route="${x.id}">${r.map((v) => `<option ${v === (x.route || 'iv') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Durée (s) <input data-syr-dur="${x.id}" type="number" min="0" value="${x.dur ?? 30}"></label>
-        <button data-syr-go="${x.id}" ${dis || (x.left <= 0 ? 'disabled' : '')}>Injecter</button>
+        <label>${t('Volume (mL)')} <input data-syr-vol="${x.id}" type="number" step="0.1" min="0" value="${x.inj ?? ''}"></label>
+        <label>${t('Voie')} <select data-syr-route="${x.id}">${r.map((v) => `<option ${v === (x.route || 'iv') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>${t('Durée (s)')} <input data-syr-dur="${x.id}" type="number" min="0" value="${x.dur ?? 30}"></label>
+        <button data-syr-go="${x.id}" ${dis || (x.left <= 0 ? 'disabled' : '')}>${t('Injecter')}</button>
       </div>
       <div class="sub dose" data-syr-dose="${x.id}">${x.inj ? `= ${n2((x.inj * x.conc) / A.bw, 3)} mg/kg` : ''}</div>
     </div>`;
-  }).join('') || '<p class="sub">Aucune seringue préparée.</p>';
+  }).join('') || `<p class="sub">${t('Aucune seringue préparée.')}</p>`;
   const pumps = A.pumps.map((x) => `<div class="pump ${x.on ? 'on' : ''}">
-      <div class="syr-head"><b>${esc(agentName(x.agent))}</b> ${n2(x.conc, 3)} mg/mL<button class="mini" data-pump-del="${x.id}" title="retirer">✕</button></div>
+      <div class="syr-head"><b>${esc(agentName(x.agent))}</b> ${n2(x.conc, 3)} mg/mL<button class="mini" data-pump-del="${x.id}" title="${t('retirer')}">✕</button></div>
       <div class="pump-lcd"><span data-pump-rate="${x.id}">${n2(x.rate, 1)} mL/h</span><span>${n2((x.rate * x.conc) / A.bw, 3)} mg/kg/h · ${n2((1000 * x.rate * x.conc) / A.bw / 60, 2)} µg/kg/min</span></div>
       <div class="bar"><i id="pump-bar-${x.id}" style="width:${(100 * x.left / x.vol).toFixed(0)}%"></i></div>
-      <div class="sub" id="pump-left-${x.id}">reste ${n2(x.left, 1)} / ${n2(x.vol, 1)} mL</div>
-      <div class="row"><label>Débit (mL/h) <input data-pump-newrate="${x.id}" type="number" step="0.1" min="0" value="${x.rate}"></label>
-        <button data-pump-set="${x.id}">Régler</button>
-        <button data-pump-toggle="${x.id}" class="${x.on ? 'on' : ''}" ${dis || (x.left <= 0 ? 'disabled' : '')}>${x.on ? '⏸ Pause' : '▶ Démarrer'}</button></div>
-    </div>`).join('') || '<p class="sub">Aucun pousse-seringue préparé.</p>';
+      <div class="sub" id="pump-left-${x.id}">${T`reste ${n2(x.left, 1)} / ${n2(x.vol, 1)} mL`}</div>
+      <div class="row"><label>${t('Débit (mL/h)')} <input data-pump-newrate="${x.id}" type="number" step="0.1" min="0" value="${x.rate}"></label>
+        <button data-pump-set="${x.id}">${t('Régler')}</button>
+        <button data-pump-toggle="${x.id}" class="${x.on ? 'on' : ''}" ${dis || (x.left <= 0 ? 'disabled' : '')}>${x.on ? t('⏸ Pause') : t('▶ Démarrer')}</button></div>
+    </div>`).join('') || `<p class="sub">${t('Aucun pousse-seringue préparé.')}</p>`;
   const inh = L.inhalants.find((i) => i.id === M.vap);
   const intub = A.snap && started ? A.snap.intubated : false;
   return `<div class="anesth-stations">
     <div class="card station">
-      <h3>💉 Pharmacie : seringues</h3>
+      <h3>${t('💉 Pharmacie : seringues')}</h3>
       <div class="prep">
-        <label>Agent <select id="pr-agent">${opt(L.agents, P.agent, (a) => a.name)}</select></label>
-        <label>Présentation <select id="pr-pres">${presOf(P.agent).map(([n, c]) => `<option value="${c}" ${c === c0 ? 'selected' : ''}>${esc(n)} : ${n2(c, 3)} mg/mL</option>`).join('')}${presOf(P.agent).some(([, c]) => c === c0) ? '' : `<option selected>autre</option>`}</select></label>
+        <label>${t('Agent')} <select id="pr-agent">${opt(L.agents, P.agent, (a) => tx(a.name))}</select></label>
+        <label>${t('Présentation')} <select id="pr-pres">${presOf(P.agent).map(([n, c]) => `<option value="${c}" ${c === c0 ? 'selected' : ''}>${T`${esc(n)} : ${n2(c, 3)} mg/mL`}</option>`).join('')}${presOf(P.agent).some(([, c]) => c === c0) ? '' : `<option selected>${t('autre')}</option>`}</select></label>
         <label>mg/mL <input id="pr-conc" type="number" step="any" min="0" value="${c0}"></label>
-        <label>Volume (mL) <input id="pr-vol" type="number" step="0.1" min="0" value="${P.vol}"></label>
-        <button id="pr-go" class="primary">Préparer</button>
+        <label>${t('Volume (mL)')} <input id="pr-vol" type="number" step="0.1" min="0" value="${P.vol}"></label>
+        <button id="pr-go" class="primary">${t('Préparer')}</button>
       </div>
-      <p class="sub">${n2(c0 * P.vol)} mg, soit ${n2((c0 * P.vol) / A.bw, 3)} mg/kg pour ${fmt(A.bw, 1)} kg.</p>
+      <p class="sub">${T`${n2(c0 * P.vol)} mg, soit ${n2((c0 * P.vol) / A.bw, 3)} mg/kg pour ${fmt(A.bw, 1)} kg.`}</p>
       <div class="syr-list">${syr}</div>
     </div>
     <div class="card station">
-      <h3>⏱ Pousse-seringues (CRI)</h3>
+      <h3>${t('⏱ Pousse-seringues (CRI)')}</h3>
       <div class="prep">
-        <label>Agent <select id="pp-agent">${opt(L.agents, P.pAgent, (a) => a.name)}</select></label>
-        <label>mg/mL (dilution) <input id="pp-conc" type="number" step="any" min="0" value="${pc0}"></label>
-        <label>Volume (mL) <input id="pp-vol" type="number" step="1" min="0" value="${P.pVol}"></label>
-        <label>Débit (mL/h) <input id="pp-rate" type="number" step="0.1" min="0" value="${P.pRate}"></label>
-        <button id="pp-go" class="primary">Préparer</button>
+        <label>${t('Agent')} <select id="pp-agent">${opt(L.agents, P.pAgent, (a) => tx(a.name))}</select></label>
+        <label>${t('mg/mL (dilution)')} <input id="pp-conc" type="number" step="any" min="0" value="${pc0}"></label>
+        <label>${t('Volume (mL)')} <input id="pp-vol" type="number" step="1" min="0" value="${P.pVol}"></label>
+        <label>${t('Débit (mL/h)')} <input id="pp-rate" type="number" step="0.1" min="0" value="${P.pRate}"></label>
+        <button id="pp-go" class="primary">${t('Préparer')}</button>
       </div>
-      <p class="sub">${n2((P.pRate * pc0) / A.bw, 3)} mg/kg/h, soit ${n2((1000 * P.pRate * pc0) / A.bw / 60, 2)} µg/kg/min. Diluer : baisser la concentration.</p>
+      <p class="sub">${T`${n2((P.pRate * pc0) / A.bw, 3)} mg/kg/h, soit ${n2((1000 * P.pRate * pc0) / A.bw / 60, 2)} µg/kg/min. Diluer : baisser la concentration.`}</p>
       <div class="syr-list">${pumps}</div>
     </div>
     <div class="card station machine">
-      <h3>🫁 Machine d'anesthésie</h3>
-      <div class="mach-row"><span>O₂ (gaz frais)</span><button class="mini" data-m="o2:-0.5">−</button><b>${fmt(M.o2, 1)} L/min</b><button class="mini" data-m="o2:0.5">+</button></div>
-      <div class="mach-row"><span>Circuit</span><select id="m-circuit"><option value="circle" ${M.circuit === 'circle' ? 'selected' : ''}>filtre (réinhalation)</option><option value="non_rebreathing" ${M.circuit === 'non_rebreathing' ? 'selected' : ''}>sans réinhalation</option></select></div>
-      ${inh ? `<div class="mach-row"><span>Vaporisateur</span><select id="m-vap">${opt(L.inhalants, M.vap, (i) => `${i.name} (MAC ${fmt(i.mac_pct, 1)} %)`)}</select></div>
-      <div class="mach-row vap"><span></span><button class="mini" data-m="pct:-0.25">−</button><b class="dial">${fmt(M.pct, 2)} %</b><button class="mini" data-m="pct:0.25">+</button><button class="mini" data-m="pct:off">fermer</button><span class="sub">max ${fmt(inh.vaporizer_max_pct, 0)} %</span></div>` : ''}
-      <div class="mach-row"><span>Ventilateur</span><label>FR <input id="m-rr" type="number" min="0" value="${M.rr}"></label><label>VT mL/kg <input id="m-vt" type="number" min="0" value="${M.vt}"></label>
-        <button id="m-vent" class="${M.vent ? 'on' : ''}" ${started && intub ? '' : 'disabled'}>${M.vent ? 'VC en marche' : 'VC arrêtée'}</button></div>
+      <h3>${t("🫁 Machine d'anesthésie")}</h3>
+      <div class="mach-row"><span>${t('O₂ (gaz frais)')}</span><button class="mini" data-m="o2:-0.5">−</button><b>${fmt(M.o2, 1)} L/min</b><button class="mini" data-m="o2:0.5">+</button></div>
+      <div class="mach-row"><span>${t('Circuit')}</span><select id="m-circuit"><option value="circle" ${M.circuit === 'circle' ? 'selected' : ''}>${t('filtre (réinhalation)')}</option><option value="non_rebreathing" ${M.circuit === 'non_rebreathing' ? 'selected' : ''}>${t('sans réinhalation')}</option></select></div>
+      ${inh ? `<div class="mach-row"><span>${t('Vaporisateur')}</span><select id="m-vap">${opt(L.inhalants, M.vap, (i) => T`${tx(i.name)} (MAC ${fmt(i.mac_pct, 1)} %)`)}</select></div>
+      <div class="mach-row vap"><span></span><button class="mini" data-m="pct:-0.25">−</button><b class="dial">${T`${fmt(M.pct, 2)} %`}</b><button class="mini" data-m="pct:0.25">+</button><button class="mini" data-m="pct:off">${t('fermer')}</button><span class="sub">${T`max ${fmt(inh.vaporizer_max_pct, 0)} %`}</span></div>` : ''}
+      <div class="mach-row"><span>${t('Ventilateur')}</span><label>${t('FR')} <input id="m-rr" type="number" min="0" value="${M.rr}"></label><label>${t('VT mL/kg')} <input id="m-vt" type="number" min="0" value="${M.vt}"></label>
+        <button id="m-vent" class="${M.vent ? 'on' : ''}" ${started && intub ? '' : 'disabled'}>${M.vent ? t('VC en marche') : t('VC arrêtée')}</button></div>
       <div class="mach-live" id="an-m-live"></div>
-      <h3>Patient</h3>
-      <div class="row"><button id="m-intub" ${dis}>${intub ? 'Extuber' : 'Intuber et brancher'}</button>
-        <button id="m-mask" ${started && !intub ? '' : 'disabled'}>O₂ au masque</button></div>
+      <h3>${t('Patient')}</h3>
+      <div class="row"><button id="m-intub" ${dis}>${intub ? t('Extuber') : t('Intuber et brancher')}</button>
+        <button id="m-mask" ${started && !intub ? '' : 'disabled'}>${t('O₂ au masque')}</button></div>
       <div class="mach-live" id="an-m-extub"></div>
     </div>
   </div>`;
@@ -784,7 +789,7 @@ function wireStations(v, ctl, ev, rerender) {
     const conc = val('pr-conc'), vol = val('pr-vol');
     if (!(conc > 0 && vol > 0)) return;
     A.syr.push({ id: A.nextId++, agent: P.agent, conc, vol, left: vol, route: routesOf(P.agent).includes('im') && P.agent === 'dexmedetomidine' ? 'im' : 'iv', dur: 30 });
-    note(`seringue préparée : ${agentName(P.agent)} ${n2(conc)} mg/mL, ${n2(vol, 1)} mL`, true, { syringe: { agent: P.agent, mg_per_ml: conc, ml: vol } });
+    note(T`seringue préparée : ${agentName(P.agent)} ${n2(conc)} mg/mL, ${n2(vol, 1)} mL`, true, { syringe: { agent: P.agent, mg_per_ml: conc, ml: vol } });
     rerender();
   }, 'onclick');
   bind('pp-agent', () => { P.pAgent = g('pp-agent').value; P.pConc = ''; rerender(); });
@@ -795,7 +800,7 @@ function wireStations(v, ctl, ev, rerender) {
     const conc = val('pp-conc'), vol = val('pp-vol'), rate = val('pp-rate');
     if (!(conc > 0 && vol > 0 && rate >= 0)) return;
     A.pumps.push({ id: A.nextId++, agent: P.pAgent, conc, vol, left: vol, rate, on: false });
-    note(`pousse-seringue préparé : ${agentName(P.pAgent)} ${n2(conc, 3)} mg/mL, ${n2(rate, 1)} mL/h`, true, { pump: { agent: P.pAgent, mg_per_ml: conc, ml: vol, ml_per_h: rate } });
+    note(T`pousse-seringue préparé : ${agentName(P.pAgent)} ${n2(conc, 3)} mg/mL, ${n2(rate, 1)} mL/h`, true, { pump: { agent: P.pAgent, mg_per_ml: conc, ml: vol, ml_per_h: rate } });
     rerender();
   }, 'onclick');
   const find = (arr, id) => arr.find((x) => x.id === +id);
@@ -807,28 +812,28 @@ function wireStations(v, ctl, ev, rerender) {
   for (const el of v.querySelectorAll('[data-syr-dur]')) el.onchange = () => { find(A.syr, el.dataset.syrDur).dur = parseFloat(el.value); };
   for (const el of v.querySelectorAll('[data-syr-go]')) el.onclick = () => {
     const x = find(A.syr, el.dataset.syrGo), ml = Math.min(x.inj || 0, x.left);
-    if (!(ml > 0)) { A.last = { t_s: A.snap.t_s, text: 'indiquer le volume à injecter (mL)', ok: false }; paintStatus(); return; }
+    if (!(ml > 0)) { A.last = { t_s: A.snap.t_s, text: t('indiquer le volume à injecter (mL)'), ok: false }; paintStatus(); return; }
     const route = x.route || 'iv', e = { type: 'bolus', agent: x.agent, mg_per_kg: (ml * x.conc) / A.bw, route };
     if (route === 'iv' && Number.isFinite(x.dur)) e.duration_s = x.dur;
     event(ctl, e);
-    if (A.last && A.last.ok) { x.left -= ml; A.last.text += ` (${n2(ml, 2)} mL de la seringue)`; A.last.syringe = { mg_per_ml: x.conc, ml, ml_left: x.left }; }
+    if (A.last && A.last.ok) { x.left -= ml; A.last.text += T` (${n2(ml, 2)} mL de la seringue)`; A.last.syringe = { mg_per_ml: x.conc, ml, ml_left: x.left }; }
     advance(ctl, 0.0001, v); rerender();
   };
-  for (const el of v.querySelectorAll('[data-syr-del]')) el.onclick = () => { const x = find(A.syr, el.dataset.syrDel); note(`seringue jetée : ${agentName(x.agent)} (reste ${n2(x.left, 1)} mL)`); A.syr = A.syr.filter((x) => x.id !== +el.dataset.syrDel); rerender(); };
+  for (const el of v.querySelectorAll('[data-syr-del]')) el.onclick = () => { const x = find(A.syr, el.dataset.syrDel); note(T`seringue jetée : ${agentName(x.agent)} (reste ${n2(x.left, 1)} mL)`); A.syr = A.syr.filter((x) => x.id !== +el.dataset.syrDel); rerender(); };
   for (const el of v.querySelectorAll('[data-pump-set]')) el.onclick = () => {
     const x = find(A.pumps, el.dataset.pumpSet), r = parseFloat(v.querySelector(`[data-pump-newrate="${x.id}"]`).value);
     if (!(r >= 0)) return; x.rate = r;
     if (x.on) syncCri(ctl, x.agent);
-    const e = note(`${agentName(x.agent)} : débit ${n2(r, 1)} mL/h`); e.pump = { agent: x.agent, mg_per_ml: x.conc, ml_per_h: r, on: x.on }; rerender();
+    const e = note(T`${agentName(x.agent)} : débit ${n2(r, 1)} mL/h`); e.pump = { agent: x.agent, mg_per_ml: x.conc, ml_per_h: r, on: x.on }; rerender();
   };
   for (const el of v.querySelectorAll('[data-pump-toggle]')) el.onclick = () => {
     const x = find(A.pumps, el.dataset.pumpToggle); x.on = !x.on; syncCri(ctl, x.agent);
-    if (A.last && A.last.ok) A.last.text = `pousse-seringue ${agentName(x.agent)} ${x.on ? `démarré (${n2(x.rate, 1)} mL/h)` : 'en pause'}`;
+    if (A.last && A.last.ok) A.last.text = x.on ? T`pousse-seringue ${agentName(x.agent)} démarré (${n2(x.rate, 1)} mL/h)` : T`pousse-seringue ${agentName(x.agent)} en pause`;
     advance(ctl, 0.0001, v); rerender();
   };
   for (const el of v.querySelectorAll('[data-pump-del]')) el.onclick = () => {
     const x = find(A.pumps, el.dataset.pumpDel); A.pumps = A.pumps.filter((y) => y !== x); if (x.on) syncCri(ctl, x.agent);
-    note(`pousse-seringue retiré : ${agentName(x.agent)}`); rerender();
+    note(T`pousse-seringue retiré : ${agentName(x.agent)}`); rerender();
   };
   const live = (e) => { if (A.session) ev(e); else rerender(); };
   for (const el of v.querySelectorAll('[data-m]')) el.onclick = () => {
@@ -857,7 +862,7 @@ function wireStations(v, ctl, ev, rerender) {
     if (!A.session) return;
     if (A.snap.intubated) {
       event(ctl, { type: 'extubate' }); M.vent = false;
-      if (M.pct > 0 && A.last) A.last.text += ' (vaporisateur encore ouvert : sans effet sur le patient extubé)';
+      if (M.pct > 0 && A.last) A.last.text += t(' (vaporisateur encore ouvert : sans effet sur le patient extubé)');
     } else event(ctl, { type: 'intubate' });
     advance(ctl, 0.0001, v); rerender();
   }, 'onclick');
@@ -870,22 +875,22 @@ function paintStations() {
   for (const x of A.pumps) {
     const b = document.getElementById(`pump-bar-${x.id}`), l = document.getElementById(`pump-left-${x.id}`);
     if (b) b.style.width = `${(100 * x.left / x.vol).toFixed(0)}%`;
-    if (l) l.textContent = `reste ${n2(x.left, 1)} / ${n2(x.vol, 1)} mL (perfusé ${n2(x.vol - x.left, 1)} mL)`;
+    if (l) l.textContent = T`reste ${n2(x.left, 1)} / ${n2(x.vol, 1)} mL (perfusé ${n2(x.vol - x.left, 1)} mL)`;
   }
   const g = s.inhalants.find((i) => i.id === A.machine.vap);
   const live = document.getElementById('an-m-live');
-  if (live) live.innerHTML = `FiO₂ ${fmt(100 * s.fio2)} % · ${g ? `Fi/Fe ${esc(g.id)} ${fmt(g.fi, 2)}/${fmt(g.fe, 2)} % (${fmt(g.brain_mac, 2)} MAC cérébrale)` : ''}
-    · ${s.controlled ? `ventilation contrôlée ${fmt(s.rr)}/min` : `spontanée ${fmt(s.rr)}/min`}${s.apnea ? ' · <b class="warn">apnée</b>' : ''}`;
+  if (live) live.innerHTML = `${T`FiO₂ ${fmt(100 * s.fio2)} %`} · ${g ? T`Fi/Fe ${esc(g.id)} ${fmt(g.fi, 2)}/${fmt(g.fe, 2)} % (${fmt(g.brain_mac, 2)} MAC cérébrale)` : ''}
+    · ${s.controlled ? T`ventilation contrôlée ${fmt(s.rr)}/min` : T`spontanée ${fmt(s.rr)}/min`}${s.apnea ? ` · <b class="warn">${t('apnée')}</b>` : ''}`;
   const ex = document.getElementById('an-m-extub');
   if (ex) {
     const r = s.reflexes, d = s.depth, vapOpen = A.machine.pct > 0;
     const ok = (b) => (b ? '✓' : '✗');
     if (s.intubated) {
       const ready = r.swallowing && !s.controlled && !s.apnea;
-      ex.innerHTML = `<b>Intubé, branché au circuit.</b> Critères d'extubation : ${ok(r.swallowing)} déglutition · ${ok(!s.controlled)} ventilation spontanée · ${ok(!s.apnea)} pas d'apnée · ${ok(!vapOpen)} vaporisateur fermé
-        <br>${ready ? '<b class="ok">Extubation possible.</b>' : 'Extubation prématurée : risque d’hypoxémie et d’obstruction (non modélisée).'} Conscience ${fmt(100 * d.awareness)} %.`;
+      ex.innerHTML = `<b>${t('Intubé, branché au circuit.')}</b> ${t("Critères d'extubation :")} ${ok(r.swallowing)} ${t('déglutition')} · ${ok(!s.controlled)} ${t('ventilation spontanée')} · ${ok(!s.apnea)} ${t("pas d'apnée")} · ${ok(!vapOpen)} ${t('vaporisateur fermé')}
+        <br>${ready ? `<b class="ok">${t('Extubation possible.')}</b>` : t('Extubation prématurée : risque d’hypoxémie et d’obstruction (non modélisée).')} ${T`Conscience ${fmt(100 * d.awareness)} %.`}`;
     } else {
-      ex.innerHTML = `<b>Non intubé</b> (${s.fio2 > 0.3 ? 'O₂ au masque' : 'air ambiant'}). Intubation possible : ${ok(!r.swallowing)} déglutition abolie · tonus de la mâchoire ${['absent', 'diminué', 'présent'][r.jaw_tone]}.`;
+      ex.innerHTML = `<b>${t('Non intubé')}</b> (${s.fio2 > 0.3 ? t('O₂ au masque') : t('air ambiant')}). ${t('Intubation possible :')} ${ok(!r.swallowing)} ${t('déglutition abolie')} · ${T`tonus de la mâchoire ${[t('absent'), t('diminué'), t('présent')][r.jaw_tone]}.`}`;
     }
   }
 }

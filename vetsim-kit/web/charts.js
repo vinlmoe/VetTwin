@@ -1,5 +1,6 @@
 // Tracés sur canvas pour VetTwins (sans dépendance). Toutes les fonctions prennent un
 // <canvas> et dessinent à sa taille CSS (net sur les écrans haute densité).
+import { T, DEC } from './i18n.js';
 
 export const COLORS = {
   ink: '#1b2a35', muted: '#5b6b77', grid: '#e6eaee', paper: '#fbf7f2', paperGrid: '#f0d9cf',
@@ -20,12 +21,12 @@ export function setup(canvas) {
   return { ctx, w, h };
 }
 
-const fmt = (v, d = 2) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(d)).replace('.', ',');
+const fmt = (v, d = 2) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(d)).replace('.', DEC);
 
 /** Libellé d'instant de traitement : « J2 14 h ». */
 export function dayLabel(h) {
   const d = Math.floor(h / 24), r = h - 24 * d, hh = Math.floor(r), mm = Math.round((r - hh) * 60);
-  return `J${d} ${hh} h` + (mm > 0 && mm < 60 ? ` ${String(mm).padStart(2, '0')}` : '');
+  return T`J${d} ${hh} h` + (mm > 0 && mm < 60 ? ` ${String(mm).padStart(2, '0')}` : '');
 }
 
 /**
@@ -121,7 +122,7 @@ function drawTimeChart(canvas, opts) {
   for (let t = Math.ceil(x0 / ticks) * ticks; t <= x1 + 1e-9; t += ticks) {
     const x = X(t);
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    const lab = opts.ticks === 'treatment' ? (ticks >= 24 ? `J${Math.round(t / 24)}` : dayLabel(t)) : opts.ticks === 'min' ? `${Math.round(t)} min` : `${fmt(t, ticks < 0.5 ? 2 : 1)} s`;
+    const lab = opts.ticks === 'treatment' ? (ticks >= 24 ? T`J${Math.round(t / 24)}` : dayLabel(t)) : opts.ticks === 'min' ? `${Math.round(t)} min` : `${fmt(t, ticks < 0.5 ? 2 : 1)} s`;
     if (x + 40 < w) ctx.fillText(lab, x + 2, h - 3);
   }
   // graduations verticales « rondes » (1, 2, 5 × 10ⁿ) dans [lo, hi], avec lignes de grille
@@ -191,7 +192,7 @@ function niceTicks(lo, hi, n) {
   const values = [];
   for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) values.push(Math.abs(v) < step * 1e-9 ? 0 : v);
   const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  return { values, format: (v) => v.toFixed(d).replace('.', ',').replace('-', '−') };
+  return { values, format: (v) => v.toFixed(d).replace('.', DEC).replace('-', '−') };
 }
 
 function secondTicks(span) { return span <= 1 ? 0.1 : span <= 3 ? 0.25 : span <= 6 ? 0.5 : 1; }

@@ -47,3 +47,18 @@ Les paramètres après `#` décrivent un cas, ce qui permet de distribuer un lie
 Exemple : `index.html#disease=mmvd&stage=C&tab=treatment&plan=furosemide:2:po:12:14,pimobendan:0.25:po:12:14&days=7&sim=1`
 
 Vérifié (17/11/2026) : Chrome sans interface, 882/882 valeurs identiques au bit près au binaire natif (`selftest.html`) ; captures des cinq onglets relues.
+
+## Langues
+
+L'interface existe en français et en anglais. Le français est la langue source : les chaînes du code
+restent en français et servent de clés (`i18n.js`). L'anglais vient des dictionnaires `i18n-en-*.js`
+(interface générale, anesthésie, échographie, graphiques et cœur animé, textes des modules et du moteur).
+
+- Choix de la langue : `?lang=en` ou `?lang=fr` dans l'adresse, sinon le dernier choix (bouton en bas de
+  la barre latérale), sinon la langue du navigateur. Le lien copié garde la langue.
+- Dans le code : `t('chaîne')`, ``T`gabarit ${valeur}` `` (clé : `gabarit {}`), `tx(texte)` pour un texte
+  fourni par le moteur ou les modules, `DEC` pour le séparateur décimal.
+- Une chaîne sans traduction s'affiche en français ; en anglais, `window.__i18nMissing` (console du
+  navigateur) liste celles qui ont été rencontrées.
+- Restent en français : les textes de provenance des modules (non affichés) et les erreurs de
+  chargement des modules, qu'un étudiant ne peut pas déclencher.
