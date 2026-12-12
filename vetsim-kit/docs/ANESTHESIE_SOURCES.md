@@ -134,3 +134,12 @@ Usage dans le modèle (anesthesia_model 1.9.0) : le blocage de la réponse auton
 - Méthadone seule, IV, isoflurane, six chiens : −35 % à 2,5 h et −15 % à 5 h pour 0,5 mg/kg ; −48 % et −30 % pour 1 mg/kg (Credie 2010, doi:10.1111/j.1467-2995.2010.00528.x, résumé). Modèle pour 0,5 mg/kg : −31 % et −18 %. Inchangé.
 - Acépromazine 0,02 + méthadone 0,5 mg/kg IM, douze chiennes, ovariohystérectomie : MAC de l'isoflurane 1,20 ± 0,11 % sans prémédication, −68,3 % avec (stimulation environ 50 min après la prémédication ; Monteiro 2016, Vet Anaesth Analg 43:27, doi:10.1111/vaa.12265, résumé). Modèle : −60 % avant la correction de l'acépromazine, −65 % après. Cette association n'a servi à aucun calage.
 - Conséquence : l'épargne du modèle n'est pas surestimée. Dans le rejeu de Höglund 2016 (acépromazine 0,03 IM + méthadone 0,2 SC), l'épargne vaut 0,51 à l'incision et l'indice de profondeur 3,7 à 2,1 % d'isoflurane expiré : anesthésie profonde selon le critère de la MAC, ce que la PAS de 78 mmHg des chiennes avant l'incision ne contredit pas.
+
+## Recalage des halogénés (12/12/2026)
+
+- Cibles : Bernard 1990 (sévoflurane, chiens instrumentés, résumé), en % du vigile à 1,2 puis 2 MAC : PAM −22 / −38 ; FC +60 / +54 ; DC 0 / −17.
+- Avant : isoflurane PAM −20 / −48, FC +27 / +17, DC +26 / +4. Le débit cardiaque montait parce que la vasodilatation artérielle n'était compensée par aucune baisse du retour veineux.
+- Modification : veinodilatation `bvf × max(0,5 ; 1 − v·M)` ajoutée aux deux agents ; c (vasodilatation), b (baroréflexe) et v recalés ensemble : c = 0,25, b = 0,40, v = 0,06. Après : isoflurane PAM −19 / −43, FC +27 / +24, DC +2 / −20 ; sévoflurane PAM −18 / −41, FC +26 / +23, DC +3 / −17.
+- Variante écartée : c = 0,28, b = 0,20, v = 0,09 donne FC +42 / +67 et survit à 2,5 MAC, mais porte la fréquence à 117/min dans le rejeu de Höglund 2016 (90 ± 22 mesurée, prémédication acépromazine + méthadone).
+- Rejeu de Höglund 2016 après recalage, gains de la nociception inchangés : PAS 81 / 91 / 106 / 106 mmHg (publié 78 / 89 / 106 / 99), FC 95 / 98 / 100 / 99 (publié 90 / 92 / 90 / 95).
+- La valeur de la veinodilatation n'est mesurée dans aucune source lue : mécanisme admis, valeur calée.

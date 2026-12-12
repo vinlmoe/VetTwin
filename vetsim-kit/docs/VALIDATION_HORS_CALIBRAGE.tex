@@ -734,6 +734,30 @@ Tests :
 
 Sonde de calage reproductible : \vp{cargo run --release -p vetsim-core --example renal_probe} (scénarios Koh, Adin, charge de K, MRC, Lantis, Wong, Giorgi ; surcharges \vp{clé=valeur}).
 
+\section{Rejeu du 12/12/2026}
+
+Les valeurs « après » du tableau de synthèse dataient du 20--21/11/2026. Trois modifications ultérieures les ont déplacées sans qu'elles soient rejouées : la MAC-éveil propre à chaque halogéné et l'atélectasie fonction de l'oxygène alvéolaire (24/11/2026), puis l'ajout d'une veinodilatation aux halogénés avec recalage sur Bernard 1990 (12/12/2026). Le banc \texttt{validation\_hors\_calibrage} a été rejoué sur le moteur du 12/12/2026.
+
+\begin{center}
+\begin{tabular}{@{}p{6.4cm}lll@{}}
+\toprule
+Grandeur & 20--21/11 & 12/12 & Publié\\
+\midrule
+PaO$_2$ sous O$_2$ (mmHg) & 523--550 & 524--550 & 523--579\\
+Asphyxie sous O$_2$ : SaO$_2$ < 90\,\% ; arrêt (min) & 4,8 ; 10,3 & 6,0 ; 12,5 & arrêt $11{,}4 \pm 2{,}4$\\
+Sternal après isoflurane 1 MAC, 2 h (min) & 16 & 9,0 & 14,7--18,0\\
+Extubation après isoflurane 1,54 MAC, 2 h (min) & 39 & 22,4 & relevé à 26\\
+Sternal après sévoflurane 1,45 MAC, 2 h (min) & 12,1 & 11,7 & 9,5 (7,25--11,75)\\
+Hypothermie à 60, 120, 180 min (\degre C) & 2,0 ; 2,6 ; 2,8 & 2,0 ; 2,6 ; 2,8 & 2,0 ; 2,6 ; 2,9\\
+Épargne, dexmédétomidine 2~µg/kg/h (\%) & 50 & 50 & 43,4\\
+Isoflurane 2 MAC spontané : PAM ; FC ; DC (\%) & $-54$ ; $+12$ ; $-9$ & $-38$ ; $+21$ ; $-13$ & $-38$ ; $+54$ ; $-17$\\
+Hémorragie sous isoflurane 1,3 MAC : décès à & 40\,\% & 30\,\% & --\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Le décubitus sternal à 1 MAC arrive maintenant trop tôt, et le sévoflurane trop tard : les deux erreurs sont de sens opposé, donc la pente \texttt{awareness\_hill} n'a pas été retouchée. La fréquence cardiaque sous halogéné reste inférieure à celle de Bernard 1990 ; le recalage complet la portait à 117/min dans le rejeu de Höglund 2016 (90 mesurée) et n'a pas été retenu. La tolérance à l'hémorragie sous anesthésie baisse (décès à 30\,\% du volume sanguin au lieu de 40\,\%), conséquence de la veinodilatation ; aucune valeur publiée ne l'a vérifiée.
+
 \section{Effet sur les références du projet}
 \begin{itemize}
 \item \textbf{Golden} (\vp{tests/golden/cases.json}), régénéré depuis le Python corrigé (\vp{make_golden.py}). 121 valeurs sur 1782 sortent de la tolérance de l'ancien golden : pneumonie (62), Addison (28), BAV 0,8 (21), MRC 0,8 (2, PaCO$_2$), et 8 cas où seule \vp{lv_edp} ou \vp{la_mean} bouge (MMVD 0,5 et 0,8, pimobendane, bêtabloquant, furosémide, chiens de 5 et 40 kg), sensibles au régime périodique. Rust contre nouveau golden : 1862/1862 valeurs conformes.

@@ -17,8 +17,8 @@
   "muscle": 3.1,
   "fat": 48.0
  },
- "mac_awake_ratio": 0.62,
  "vaporizer_max_pct": 8.0,
+ "mac_awake_ratio": 0.62,
  "effects": [
   {
    "param": "ees_lv",
@@ -71,7 +71,7 @@
        1,
        {
         "mul": [
-         0.40142927169799814,
+         0.25,
          {
           "pow": [
            "M",
@@ -121,13 +121,33 @@
        1,
        {
         "mul": [
-         0.46,
+         0.4,
          {
           "pow": [
            "M",
            1.0
           ]
          }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "param": "bvf",
+   "op": "mul",
+   "expr": {
+    "max": [
+     0.5,
+     {
+      "sub": [
+       1,
+       {
+        "mul": [
+         0.06,
+         "M"
         ]
        }
       ]
@@ -149,7 +169,7 @@
   "Yamashita K et al. 2012, J Vet Med Sci, doi:10.1292/jvms.11-0274 (résumé)",
   "Murahata Y et al. 2018, J Vet Med Sci (PMC6068302, lu)"
  ],
- "notes": "MAC 2,2 % (2,10 à 2,36 % : Kazama 1988, Hofmeister 2008, Yamashita 2012, Murahata 2018). Sang/gaz canin 0,664 (Soares 2012, lu). Cerveau/sang 1,70 (humain, Yasuda 1989) ; muscle/sang 3,1 et graisse/sang 48 : ordres de grandeur humains NON LUS (D). Ees −20 % par MAC (Hoka 1995 : −16 % à 1 MAC, −41 % à 2 MAC) ; vasodilatation max(0,1 ; 1 − c·M^p) et émoussement du baroréflexe (1 − b·M, mécanisme retenu, forme D) calés sur Bernard 1990 (PAM −22 % à 1,2 MAC, −38 % à 2 MAC, DC −17 % à 2 MAC) ; commande ventilatoire calée pour l'apnée à 3,45 MAC (Galloway 2004), avec la même PaCO2 à 1 MAC que l'isoflurane (hypothèse D, aucune valeur canine publiée trouvée).",
+ "notes": "MAC 2,2 % (2,10 à 2,36 % : Kazama 1988, Hofmeister 2008, Yamashita 2012, Murahata 2018). Sang/gaz canin 0,664 (Soares 2012, lu). Cerveau/sang 1,70 (humain, Yasuda 1989) ; muscle/sang 3,1 et graisse/sang 48 : ordres de grandeur humains NON LUS (D). Ees −20 % par MAC (Hoka 1995 : −16 % à 1 MAC, −41 % à 2 MAC) ; vasodilatation max(0,1 ; 1 − c·M^p) et émoussement du baroréflexe (1 − b·M, mécanisme retenu, forme D) calés sur Bernard 1990 (PAM −22 % à 1,2 MAC, −38 % à 2 MAC, DC −17 % à 2 MAC) ; commande ventilatoire calée pour l'apnée à 3,45 MAC (Galloway 2004), avec la même PaCO2 à 1 MAC que l'isoflurane (hypothèse D, aucune valeur canine publiée trouvée). Veinodilatation bvf × max(0,5 ; 1 − v·M) ajoutée le 12/12/2026 : sans elle, la vasodilatation artérielle élevait le débit cardiaque de 26 % à 1,2 MAC, alors qu'il est inchangé chez Bernard 1990. Coefficients c, b, v recalés ensemble sur Bernard 1990 (cibles : PAM −22 %, FC +60 %, DC 0 à 1,2 MAC ; PAM −38 %, FC +54 %, DC −17 % à 2 MAC) ; le mécanisme (hausse de la capacitance veineuse sous halogéné) est admis, sa valeur n'est pas mesurée dans les sources lues (forme D, valeur C par calage).",
  "value_sources": {
   "mac_awake_ratio": "MAC-éveil 1,3 ± 0,3 % pour une MAC de 2,1 ± 0,6 % (20 beagles, décrément lent), Hofmeister EH et al. 2008, Am J Vet Res 69:451, doi:10.2460/ajvr.69.4.451, résumé ; rapport 0,62."
  }
