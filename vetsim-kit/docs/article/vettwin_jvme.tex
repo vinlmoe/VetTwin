@@ -23,23 +23,39 @@
 \renewcommand{\arraystretch}{1.15}
 \captionsetup{font=small,labelfont=bf}
 \graphicspath{{figures/}}
+% lineno and amsmath: number the lines around displayed equations
+\newcommand*\patchAmsMathEnvironmentForLineno[1]{%
+  \expandafter\let\csname old#1\expandafter\endcsname\csname #1\endcsname
+  \expandafter\let\csname oldend#1\expandafter\endcsname\csname end#1\endcsname
+  \renewenvironment{#1}{\linenomath\csname old#1\endcsname}{\csname oldend#1\endcsname\endlinenomath}}
+\patchAmsMathEnvironmentForLineno{equation}
+\patchAmsMathEnvironmentForLineno{align}
+\patchAmsMathEnvironmentForLineno{gather}
+\newcommand{\VA}{\dot V_{\!A}}
+\newcommand{\VCO}{\dot V_{\mathrm{CO_2}}}
+\newcommand{\VO}{\dot V_{\mathrm{O_2}}}
+\newcommand{\DO}{\dot D_{\mathrm{O_2}}}
+\newcommand{\Pa}{P_{a\mathrm{CO_2}}}
+\newcommand{\PA}{P_{A\mathrm{O_2}}}
+\newcommand{\FI}{F_{I\mathrm{O_2}}}
+\newcommand{\MAC}{\mathrm{MAC}}
 
-\title{VetTwin: a mechanistic virtual canine patient that runs in the browser}
+\title{VetTwin: a mechanistic, real-time virtual dog for teaching anesthesia}
 \author{Sébastien Lefebvre\textsuperscript{1}\\[0.4em]
 \small\textsuperscript{1}\todo{department, institution, city, country; email; ORCID}}
 \date{}
 
 \begin{document}
-\hypersetup{pdfauthor={Sébastien Lefebvre},pdftitle={VetTwin: a mechanistic virtual canine patient that runs in the browser}}
+\hypersetup{pdfauthor={Sébastien Lefebvre},pdftitle={VetTwin: a mechanistic, real-time virtual dog for teaching anesthesia}}
 \maketitle
 
 \noindent\textbf{Target journal:} \emph{Journal of Veterinary Medical Education}. \todo{confirm the article category (description of an educational innovation, without student data) and adjust length, abstract format and reference style to the author guidelines}
 
 \begin{abstract}
-\noindent In a scripted virtual patient, the findings are written by the case author. A student who changes a dose, or examines the animal a day later, gets no answer. VetTwin is a virtual dog whose findings are computed. Its engine couples circulation, baroreflex, cardiac conduction, gas exchange, acid-base chemistry, renal function, pharmacokinetics and an anesthesia session that runs in real time. Diseases and drugs are data files that change physiological parameters; the engine then solves the same equations as it does for the healthy dog. Nine diseases, five drugs for conscious patients, twelve injectable agents for anesthesia, two of them antagonists, and two inhalants are available. From a single simulated state, the application produces an electrocardiogram, heart sounds, an animated heart, an echocardiography view, blood gases, biochemistry and the response to treatment over several days. It runs in a web browser with nothing to install, and a case can be sent to a class as a link. Each module states the strength of its evidence, and automated tests replay published canine data whenever the engine changes. Replaying published protocols revealed thirteen errors, which were corrected, and further discrepancies that remain and are listed here. The tool has not been evaluated with students. The engine was also written to drive the manikin and instruments of a simulation room through inexpensive electronics; that room has not been built. VetTwin is a teaching tool and must not be used for clinical decisions.
+\noindent An anesthetic is a sequence of decisions whose consequences appear within seconds or minutes, and a scripted case cannot answer a student who injects faster, turns the vaporizer down or forgets to warm the patient. VetTwin is a virtual dog whose response to anesthesia is computed. Drug amounts, gas partial pressures, body stores of oxygen and carbon dioxide, depth of anesthesia, nociception, temperature and blood volume are advanced in time by differential equations; at each step they modify the parameters of a model of the circulation, baroreflex and gas exchange, whose outputs feed back into the equations. Twelve injectable agents, two of them antagonists, two inhalants delivered through a breathing circuit and two surgical procedures are available as data files. The student prepares syringes and infusions, sets the vaporizer and the ventilator, and reads a monitor, in a web browser with nothing to install. This article gives the equations and explains what each one is for. Every constant carries a declared level of evidence, and many are still placeholders. Published canine data were replayed in the model: four discrepancies were corrected, and others remain and are listed. The tool has not been evaluated with students. Because the model only receives actions and returns the state of the patient, it could drive the monitor, the manikin and the anesthesia machine of a simulation room through inexpensive electronics; that room has not been built. VetTwin is a teaching tool and must not be used for clinical decisions.
 \end{abstract}
 
-\noindent\textbf{Keywords:} virtual patient; simulation; computational physiology; canine; cardiology; anesthesia; pharmacology.
+\noindent\textbf{Keywords:} anesthesia; simulation; virtual patient; computational physiology; pharmacokinetics; canine.
 
 \doublespacing
 \linenumbers
@@ -48,234 +64,333 @@
 \section*{Introduction}
 %=====================================================================
 
-In a scripted virtual patient, an author writes the history, the examination findings and the laboratory results, sometimes with a branching tree of consequences. Such a case stays close to the real patient it is based on, which is its strength. Its limitation is that the patient knows only what the author wrote. If the student halves the diuretic dose or examines the dog six hours later, the case has nothing to say.
+Anesthesia is learned by making decisions under time pressure. The student chooses a premedication, injects an induction agent at a certain speed, sets a vaporizer, and then has to interpret a falling arterial pressure or a rising end-tidal carbon dioxide and act on it. On a client-owned animal, the student cannot be left to make the wrong decision and watch what happens.
 
-Simulation has a strong evidence base in health professions education. Compared with no intervention, it is associated with large gains in knowledge and skills \citep{cook2011}, and the features that make it effective are known: feedback, repeated practice, graded difficulty and integration into the curriculum \citep{issenberg2005,scalese2007}. On-screen virtual patients are at least as good as traditional teaching for knowledge, and better for skills \citep{cook2010,kononowicz2019}. Veterinary schools use manikins for anesthesia and clinical skills \citep{musk2017,amitrano2023}, and virtual patients are used from the basic sciences through to the clinical years \citep{byron2014,kleinsorgen2017,reeh2022}. Simulation also helps reduce the use of live animals in teaching \citep{knight2007,valliyate2012}.
+Simulation fills this gap, and its evidence base in health professions education is strong. Compared with no intervention, it is associated with large gains in knowledge and skills \citep{cook2011}, and the features that make it effective are known: feedback, repeated practice, graded difficulty and integration into the curriculum \citep{issenberg2005,scalese2007}. On-screen virtual patients are at least as good as traditional teaching for knowledge, and better for skills \citep{cook2010,kononowicz2019}. In veterinary anesthesia, students have been trained on a human patient simulator \citep{modell2002}, on a canine simulator built from the components of one \citep{fletcher2012}, and on manikins with scripted scenarios \citep{musk2017,amitrano2023}. Simulation also helps reduce the use of live animals in teaching \citep{knight2007,valliyate2012}.
 
-In a model-driven virtual patient, the software holds a mathematical model of the organism and the findings are its outputs. Human medicine has several such engines, some of them open source, including HumMod \citep{hester2011}, BioGears \citep{baird2020} and Pulse \citep{bray2019}. Veterinary students have been trained on a human patient simulator \citep{modell2002} and on a canine simulator built from the components of one \citep{fletcher2012}. PhysioEx, a commercial package of virtual physiology laboratory exercises, has been used with veterinary students, who rated it highly \citep{lopezubeda2022}. Each of its exercises isolates one mechanism of general physiology on a virtual bench. VetTwin addresses the next step: the same mechanisms, coupled, in a single dog that is ill and receiving treatment.
+Two kinds of simulated patient exist. In a scripted patient, an author or an instructor decides what the monitor shows at each point of the scenario. In a model-driven patient, the software holds a mathematical model of the organism and the monitor shows its outputs. Human medicine has several model-driven engines, some of them open source, including HumMod \citep{hester2011}, BioGears \citep{baird2020} and Pulse \citep{bray2019}. Their physiology and their drug libraries are human. A search of OpenAlex on 5 December 2026 found no model of canine anesthesia that is free and runs in a browser. Twelve queries combined dog or veterinary with physiological model, simulator, virtual patient, anesthesia and digital twin, and the 25 most relevant titles for each were screened (221 distinct records). The search covered a single database and titles only, so it does not rule out the existence of such a model.
 
-A search of OpenAlex on 5 December 2026 found no integrative model of canine physiology that is free and runs in a browser. Twelve queries combined dog or veterinary with physiological model, simulator, virtual patient, anesthesia and digital twin, and the 25 most relevant titles for each were screened (221 distinct records). The search covered a single database and titles only, so it does not rule out the existence of such a model. Despite its name, VetTwin is not a digital twin in the strict sense, which implies a model that is updated with data from one real individual \citep{katsoulakis2024}. It is a generic virtual dog.
-
-This article describes the design of VetTwin, its model, where its values come from and how they were checked, its known errors, and the teaching uses proposed for it. It reports no student data.
+VetTwin is a virtual dog built on a mechanistic model of canine physiology. This article describes its anesthesia session: what the student does, the equations and what each one is for, where the values come from and how they were checked, the known errors, and the uses proposed, on screen and then in a simulation room. It reports no student data. Despite its name, VetTwin is not a digital twin in the strict sense, which implies a model updated with data from one real individual \citep{katsoulakis2024}; it is a generic virtual dog.
 
 %=====================================================================
-\section*{Design principles}
+\section*{What the student does}
 %=====================================================================
 
-\paragraph{Findings are computed.} A disease module states how a severity between 0 and 1 changes physiological parameters, for example the regurgitant orifice of the mitral valve or the mass of functioning nephrons. The engine then solves the same equations as it does for the healthy dog. In mitral valve disease, the murmur, the rise in left atrial pressure and the pulmonary edema all follow from the orifice. Two diseases, or a disease and a drug, can be combined even though nobody has written that combination. Not everything is computed: modules also set some findings directly, such as hemoglobin in chronic kidney disease or respiratory rate in pneumonia (Table~\ref{tab:diseases}).
+The student chooses a dog (body weight and, if wanted, a disease) and a surgical procedure, then works at three stations (Figure~\ref{fig:app}). At the pharmacy, each drug is drawn up in a syringe from a commercial concentration, and the application converts milliliters into milligrams per kilogram. A syringe is injected by the intravenous, intramuscular or subcutaneous route, and the duration of an intravenous injection is chosen. Syringe drivers deliver constant rate infusions. The anesthesia machine has an oxygen flowmeter, a circle or non-rebreathing circuit, a vaporizer for isoflurane or sevoflurane and a ventilator. Other controls set intravenous fluids and active warming, start each step of the surgery, perform a local block, or cause a hemorrhage.
 
-\paragraph{Every number has a declared origin.} Each module carries a level of evidence (A: fitted to published measurements; B: published bounds or criteria; C: plausibility from published ranges; D: placeholder with no source), its references, and targets that the automated tests replay. No disease module currently reaches level A. The application shows these levels to the student.
-
-\paragraph{Results are reproducible.} Random variation comes from a numbered seed, so every student who opens a given case sees the same numbers. The native and WebAssembly builds are compared bit for bit at every change.
-
-\paragraph{Nothing to install.} The engine is written in Rust, compiled to WebAssembly, and runs in the student's browser. The application is a folder of static files that any web server or learning management system can host. It needs no account and sends no simulation data to a server.
-
-\paragraph{A case is a link.} The address of the page encodes the body weight, the disease and its stage, the view, the treatment plan and the time of examination. A teacher sends a link, and a student can send back a link to whatever state puzzles them.
-
-\paragraph{The engine is separate from the screen.} The engine does nothing but receive and return messages. It already runs as a native program, in the browser and in a mobile application, so it can later be connected to something other than a screen.
-
-%=====================================================================
-\section*{The model}
-%=====================================================================
-
-Figure~\ref{fig:architecture} shows the structure of the model. The equations, parameter values and sources are given in Supplementary Material~S1, together with the design of the software.
+The session runs in real time, or 10 or 60 times faster. A monitor shows the electrocardiogram, the arterial pressure curve, a schematic capnogram, heart rate, arterial pressure, oxygen saturation, end-tidal carbon dioxide, respiratory rate, temperature and the inspired and end-tidal concentrations of the inhalant. A second panel gives what the student would observe on the animal: palpebral reflex, position of the eye, jaw tone, swallowing and movement. The engine refuses actions that are impossible: a dog that still swallows cannot be intubated. Every action, including the refused ones, is written to an anesthetic record that can be exported with the trends.
 
 \begin{figure}[p]
 \centering
-\resizebox{\linewidth}{!}{\begin{tikzpicture}[
-  box/.style={draw, rounded corners, align=center, minimum height=9mm, inner sep=3pt, font=\small, fill=black!4},
-  arr/.style={-{Stealth[length=2mm]}, thick},
-  lay/.style={draw, dashed, rounded corners, inner sep=5pt}]
-\node[box] (pat) at (-5.0,0) {Healthy dog\\(allometric scaling,\\individual variability)};
-\node[box] (dis) at (0,0) {Disease modules\\(severity $\to$ parameters)};
-\node[box] (pk) at (5.0,0) {Drug modules\\PK/PD, $C(t)$, effect site};
-\node[box, minimum width=4.4cm] (baro) at (0,-2.2) {Baroreflex and\\autonomic tone};
-\node[box] (cond) at (-3.0,-4.3) {Cardiac conduction\\and rhythm};
-\node[box] (hemo) at (3.0,-4.3) {Hemodynamics\\(6 compartments, valves)};
-\node[box] (met) at (0,-6.5) {Gas exchange, Stewart acid-base,\\O$_2$ transport, lactate, kidney};
-\node[box] (dec) at (-5.4,-6.5) {Decompensation\\and viability};
-\node[box] (sig) at (5.4,-6.5) {Signals: ECG, HRV,\\heart sounds, echo};
-\draw[arr] (pat) -- (dis);
-\draw[arr] (dis) -- (pk);
-\draw[arr] (pk.south) |- (baro.east);
-\draw[arr] (baro) -- node[left,font=\scriptsize]{heart rate, tone} (cond);
-\draw[arr] (cond) -- node[below,font=\scriptsize]{beats, PR} (hemo);
-\draw[arr] (hemo) -- node[right,font=\scriptsize]{arterial pressure} (baro);
-\draw[arr] (hemo) -- node[right,font=\scriptsize,pos=0.35]{output, pressures} (met);
-\draw[arr] (met) -- node[below,font=\scriptsize]{pH, PvO$_2$} (dec);
-\draw[arr] (dec.north) |- node[pos=0.3,left,font=\scriptsize]{contractility, resistance} (baro.west);
-\draw[arr] (hemo) |- (sig.west);
-\node[box, minimum width=14.6cm, font=\footnotesize] (lay) at (0,-8.7) {Layers that read the steady state: dynamic kidney (days) $\cdot$ a dog followed over time (Monte Carlo) $\cdot$\\real-time anesthesia session (seconds) $\cdot$ virtual echocardiography and Doppler};
-\draw[arr] (met) -- (lay);
-\end{tikzpicture}}
-\caption{Structure of the model. Disease and drug modules modify parameters of the healthy dog. The engine iterates until the baroreflex and the decompensation loop are at equilibrium, and the displayed findings are computed from that state.}
-\label{fig:architecture}
+\includegraphics[width=0.86\linewidth]{shot_anesthesia.png}
+\caption{The anesthesia session in the browser (the interface is currently in French; sound controls are not shown). A healthy 20~kg dog premedicated with methadone, induced with propofol and maintained with isoflurane, during ligation of the first ovarian pedicle. Top: monitor and clinical signs; the depth index is 1.01 and the model reports a movement. Bottom: syringes, syringe drivers and anesthesia machine.}
+\label{fig:app}
 \end{figure}
 
-\paragraph{Healthy dog and body size.} The starting point is a healthy 20~kg dog. Every parameter scales with body weight from that reference: flows to the power 0.75, heart rate to the power $-0.25$, and volumes linearly. Fourteen parameters also vary between individuals, so a class can be given a population of dogs instead of a single textbook patient.
+Four design rules govern the tool. The response of the patient is computed, so two drugs, or a drug and a disease, can be combined although nobody has written that combination. Every constant carries a level of evidence (A: fitted to published measurements; B: published bounds or criteria; C: plausibility from published ranges; D: placeholder with no source) and its references, and the application shows them. Random events come from a numbered seed, so every student who repeats the same actions on the same dog sees the same numbers. Finally, the engine is separate from the screen: it receives actions and returns the state of the patient as messages, and does nothing else.
 
-\paragraph{Circulation.} Blood circulates through six compartments: the two ventricles, the aorta, the systemic veins with the right atrium, the pulmonary artery, and the pulmonary veins with the left atrium. The atria contract after a delay equal to the PR interval, which ties filling to conduction. Valves leak according to the orifice equation, so a regurgitant orifice area in square centimeters means the same in the model as it does on an echocardiography report.
+%=====================================================================
+\section*{The model and its equations}
+%=====================================================================
 
-\paragraph{Regulation, rhythm and decompensation.} Arterial pressure feeds a baroreflex that sets sympathetic and vagal tone, and these in turn act on heart rate, contractility, vascular resistance and venous volume. Rhythm comes from a conduction layer that models the sinus node, the atrioventricular node with its refractory period, the His--Purkinje system and escape rhythms. Compensation has limits: acidemia, hypoxia and low coronary perfusion depress the heart and vessels, and when no stable state exists, the engine reports that the patient has died, and why.
+\subsection*{The patient underneath}
 
-\paragraph{Gas exchange and acid-base.} Ventilation responds to carbon dioxide, pH and hypoxemia. Plasma pH is calculated with the strong ion approach, using canine constants \citep{constable2005}, so a change in sodium, chloride, albumin, lactate or unmeasured anions shifts the pH. Lactate itself rises as the tissues extract a larger share of the oxygen delivered.
+The session is built on a steady-state model of the dog, described with its equations and sources in Supplementary Material~S1. Blood circulates through six compartments, and arterial pressure feeds a baroreflex that sets sympathetic and vagal tone. Ventilation responds to carbon dioxide, pH and hypoxemia, and plasma pH is calculated with the strong ion approach, using canine constants \citep{constable2005}. Acidemia, hypoxia and low coronary perfusion depress the heart and vessels; when no stable state exists, the model reports that the patient has died, and why. The reference is a healthy 20~kg dog fitted to values in conscious dogs \citep{haskins2005}: heart rate 86/min, mean arterial pressure 103~mmHg, cardiac output 3.3~L/min, PaCO$_2$ 40~mmHg. Parameters scale with body weight. A disease is a data file that changes parameters, so the dog brought to anesthesia can have mitral valve disease or chronic kidney disease; in the latter, drug clearance is slower.
 
-\paragraph{Kidney.} Glomerular filtration depends on nephron mass, arterial pressure, cardiac output and sympathetic tone, which links the kidney to the circulation. On top of this, a dynamic layer tracks sodium, potassium, extracellular volume, aldosterone, creatinine and urea over days. This layer was fitted to furosemide studies lasting up to 14 days and has not been tested beyond them.
+\subsection*{One time step}
 
-\paragraph{Drugs.} Each drug has two-compartment kinetics, oral, intramuscular and subcutaneous routes, a clearance that depends on renal and hepatic function, and a delay between plasma concentration and effect. Toxic effects are modeled separately from therapeutic ones. Five drugs are available for conscious patients: furosemide, which was fitted to published canine data \citep{koh2021}, pimobendan, atropine, a generic beta-blocker and a generic opioid. Several of their pharmacodynamic constants are still placeholders.
+The session carries the quantities that change with time, called states: the amount of each drug in each compartment, the partial pressure of each inhalant in the circuit, the alveoli and the tissues, the alveolar pressures of carbon dioxide and oxygen, the oxygen debt, the nociceptive response, body temperature and the volumes infused or lost. A step of at most 60~s proceeds in three stages (Figure~\ref{fig:loop}). First, the states are translated into modified parameters: for example, an alveolar concentration of isoflurane lowers contractility, vascular resistance and ventilatory drive. Second, the steady-state model is evaluated with these parameters, exactly as for a conscious dog; it returns the heart rate, the pressures, the blood gases and, if it comes to that, death. Third, the cardiac output and the alveolar ventilation of that evaluation are used to advance the states, by a fourth-order Runge--Kutta scheme with a fixed sub-step of at most 0.5~s.
 
-\paragraph{Diseases.} Table~\ref{tab:diseases} lists the nine modules. Stages follow the ACVIM classification for myxomatous mitral valve disease \citep{keene2019} and the IRIS classification for chronic kidney disease \citep{iris2026}.
+Two consequences follow. The circulation and the drugs are coupled in both directions: an inhalant lowers cardiac output, and a lower cardiac output slows the uptake of the inhalant by the blood, so the alveolar concentration rises faster. And the session adds nothing when no drug is given: an automated test checks that a session without drugs reproduces the conscious dog to a relative difference of $10^{-9}$.
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=11mm, inner sep=4pt, font=\small, fill=black!4},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box, text width=4.0cm] (act) at (-7.8,0) {Actions\\(injection, vaporizer, ventilator, surgery\ldots)};
+\node[box, text width=5.0cm] (st) at (-2.0,0) {States\\(drugs, gases, O$_2$ and CO$_2$ stores, nociception, temperature, volumes)};
+\node[box, text width=4.2cm] (eff) at (4.0,0) {Effects\\(states $\to$ modified parameters)};
+\node[box, text width=5.2cm] (ev) at (4.0,-3.2) {Steady-state model\\(baroreflex, circulation, blood gases, decompensation, death)};
+\node[box, text width=4.0cm] (out) at (-7.8,-3.2) {Monitor, clinical signs, anesthetic record};
+\draw[arr] (act) -- (st);
+\draw[arr] (st) -- (eff);
+\draw[arr] (eff) -- (ev);
+\draw[arr] (ev.west) -| node[pos=0.25,above,font=\scriptsize,align=center]{cardiac output,\\alveolar ventilation} (st.south);
+\draw[arr] (ev.south) -- ++(0,-0.7) -| node[pos=0.25,below,font=\scriptsize]{heart rate, pressures, blood gases} (out.south);
+\draw[arr] ([xshift=-1.9cm]st.south) |- node[pos=0.25,left,font=\scriptsize,align=right]{depth,\\reflexes} (out.east);
+\end{tikzpicture}}
+\caption{One time step of the anesthesia session. The states are translated into modified parameters; the steady-state model is evaluated; its cardiac output and alveolar ventilation advance the states.}
+\label{fig:loop}
+\end{figure}
+
+\subsection*{Injectable agents}
+
+Each agent has a central compartment (amount $A_c$, volume $V_c$), a peripheral compartment ($A_p$, $V_p$), depots for intramuscular and subcutaneous injection ($A_{IM}$, $A_{SC}$), and an effect site whose concentration $C_e$ follows the plasma concentration with a delay:
+\begin{align}
+\dot A_{IM} &= -k_{a,IM}\,A_{IM}, \qquad \dot A_{SC} = -k_{a,SC}\,A_{SC}, \label{eq:depot}\\
+\dot A_c &= k_{a,IM}A_{IM} + k_{a,SC}A_{SC} + R - \frac{CL+Q}{V_c}\,A_c + \frac{Q}{V_p}\,A_p, \label{eq:central}\\
+\dot A_p &= \frac{Q}{V_c}\,A_c - \frac{Q}{V_p}\,A_p, \label{eq:periph}\\
+\dot C_e &= k_{e0}\left(\frac{A_c}{V_c} - C_e\right). \label{eq:ke0}
+\end{align}
+$CL$ is the clearance, $Q$ the exchange between compartments, $k_a$ the absorption constants and $R$ the rate of entry into the vein. Equation~\ref{eq:central} says that the drug in plasma comes from the depots and the vein, and leaves by elimination and by distribution to the tissues, from which part of it returns (Equation~\ref{eq:periph}). This redistribution is why a dog wakes from a bolus of propofol long before the drug is eliminated. Equation~\ref{eq:ke0} is the reason the peak effect lags behind the injection: the smaller $k_{e0}$, the longer the lag.
+
+An intravenous bolus is not added instantly. It enters through $R$ at a constant rate over the duration chosen by the student, 30~s by default. A fast injection therefore gives a higher plasma peak. This matters because the model makes the ventilatory and vascular effects of propofol and alfaxalone depend on the plasma concentration, not on the effect site: in dogs, arterial pressure is lowest about a minute after the start of a propofol injection, before the conditions for intubation are reached \citep{cattai2018}, and apnea is more frequent when the injection is fast \citep{murison2001,bigby2017}.
+
+An effect is a sigmoid function of concentration,
+\begin{equation}
+E = E_{\max}\,\frac{C^{h}}{EC_{50}^{\,h} + C^{h}}, \label{eq:emax}
+\end{equation}
+where $C$ is the effect-site or the plasma concentration, $EC_{50}$ the concentration giving half of the maximal effect $E_{\max}$, and $h$ the steepness. Each agent declares which effects it has (sedation, sparing of inhalant, antinociception, changes in heart rate, vascular tone or ventilatory drive) and the parameters of each. An antagonist shifts the curve of its target to the right: the $EC_{50}$ of the agonist is multiplied by $1 + C_{e,\mathrm{ant}}/K_i$. Atipamezole thus reverses dexmedetomidine, and naloxone reverses the opioids, for as long as the antagonist itself lasts.
+
+\subsection*{Carbon dioxide, oxygen and apnea}
+
+In the steady-state model, PaCO$_2$ is the ratio of carbon dioxide production to alveolar ventilation. During anesthesia this is no longer true from one minute to the next, because the body stores both gases. The session therefore gives each gas a store:
+\begin{align}
+C_{\mathrm{CO_2}}\,\frac{d\Pa}{dt} &= \VCO - \frac{\VA\,\Pa}{0.863}, \label{eq:co2}\\
+V_{FRC}\,\frac{d\PA}{dt} &= \VA\left(P_{I\mathrm{O_2}} - \PA\right) - \frac{0.863\,\VCO}{RQ}. \label{eq:o2}
+\end{align}
+Equation~\ref{eq:co2} is a balance: carbon dioxide is produced by metabolism ($\VCO$) and removed by alveolar ventilation ($\VA$); what is not removed accumulates in a store of capacity $C_{\mathrm{CO_2}}$ and raises PaCO$_2$. Equation~\ref{eq:o2} does the same for alveolar oxygen: ventilation brings oxygen at the inspired pressure $P_{I\mathrm{O_2}}$, and the blood takes away what metabolism consumes ($RQ$ is the respiratory quotient). The store is the functional residual capacity $V_{FRC}$, plus part of the oxygen carried by the blood. The factor 0.863 converts between the units of gas volume and pressure. When nothing changes, both equations reduce to the relations of the steady-state model, so the two descriptions agree at equilibrium.
+
+When the dog breathes spontaneously, $\VA$ is the resting ventilation multiplied by the ventilatory drive, which the anesthetic agents depress; with the ventilator, it is the respiratory rate times the tidal volume minus the dead space. Apnea is declared when $\VA$ falls below 10\% of the resting value. If the student hyperventilates the dog, PaCO$_2$ falls below the threshold at which the dog breathes, and spontaneous breathing does not resume until Equation~\ref{eq:co2} has brought PaCO$_2$ back up.
+
+Equation~\ref{eq:o2} is what makes preoxygenation useful in the model. A dog breathing oxygen before induction has an alveolar store filled with oxygen and takes minutes to desaturate if it stops breathing; a dog breathing room air takes much less. Under anesthesia, part of the lung collapses, and the model adds to the alveolar-arterial gradient a term proportional to depth and to the inspired oxygen fraction, fitted so that PaO$_2$ under oxygen matches measurements in anesthetized dogs \citep{kato2024,itami2019,mosing2025}.
+
+Tissue hypoxia is counted as a debt. When oxygen delivery $\DO$ falls below the consumption, or below the critical delivery measured in dogs \citep{cain1977}, the shortfall accumulates:
+\begin{equation}
+\dot D = \max\!\left(\VO - \DO,\; \VO\Bigl(1 - \frac{\DO}{\dot D_{\mathrm{O_2,crit}}}\Bigr),\; 0\right). \label{eq:debt}
+\end{equation}
+The debt depresses contractility and heart rate, is repaid when delivery is restored, and causes hypoxic cardiac arrest beyond a tolerated amount. Separately, a mean arterial pressure below 40~mmHg for a cumulative 60~min causes death from shock.
+
+\subsection*{Inhalants}
+
+An inhalant is followed as a partial pressure, in percent of an atmosphere, from the vaporizer to the brain. With a circle circuit and an intubated dog,
+\begin{align}
+V_{\mathrm{circ}}\,\dot P_I &= \dot V_{FG}\left(P_{\mathrm{vap}} - P_I\right) - \VA\left(P_I - P_A\right), \label{eq:circuit}\\
+V_{FRC}\,\dot P_A &= \VA\left(P_I - P_A\right) - \lambda_{b/g}\,CO\left(P_A - P_{\bar v}\right), \qquad P_{\bar v} = \sum_i f_i\,P_i, \label{eq:alveoli}\\
+\dot P_i &= \frac{f_i\,CO}{V_i\,\lambda_{i/b}}\left(P_A - P_i\right). \label{eq:tissues}
+\end{align}
+$P_{\mathrm{vap}}$ is the vaporizer setting, $P_I$ the inspired pressure in the circuit of volume $V_{\mathrm{circ}}$, $\dot V_{FG}$ the fresh gas flow, $P_A$ the alveolar (end-tidal) pressure, $CO$ the cardiac output, $\lambda_{b/g}$ the blood/gas partition coefficient, and $P_i$ the pressure in each of three tissue groups: a vessel-rich group that includes the brain, muscle, and fat. Each group has a volume $V_i$, a share $f_i$ of the cardiac output and a tissue/blood partition coefficient $\lambda_{i/b}$.
+
+Equation~\ref{eq:circuit} explains why the concentration breathed by the dog is not the one on the dial: the circuit is a reservoir that the fresh gas has to wash in, and the dog rebreathes gas that it has already depleted. With a low fresh gas flow, the inspired concentration lags far behind the vaporizer. Equation~\ref{eq:alveoli} is the tug of war that determines the speed of induction: ventilation brings the agent into the alveoli, and the blood carries it away in proportion to its solubility and to the cardiac output. Sevoflurane, which is half as soluble in canine blood as isoflurane \citep{soares2012}, therefore equilibrates faster. Equation~\ref{eq:tissues} fills each tissue at a speed set by its blood flow and its capacity: the brain follows the alveoli within minutes, and fat keeps taking up the agent for hours and releases it during recovery.
+
+The effects are functions of $M = P_A/\MAC$, the alveolar concentration in multiples of the minimum alveolar concentration. For isoflurane, contractility is multiplied by $1 - 0.235\,M$, systemic resistance by $1 - 0.40\sqrt{M}$, ventilatory drive by $1 - 0.54\,M^{0.64}$ and baroreflex gain by $1 - 0.44\,M$, each with a lower bound. The coefficients for resistance and baroreflex gain were fitted to measurements in instrumented dogs \citep{bernard1990}, and those for ventilatory drive to the PaCO$_2$ of dogs breathing spontaneously at 1~MAC and to the concentration that causes apnea. Because these effects act on cardiac output and ventilation, which appear in Equations~\ref{eq:circuit} to \ref{eq:tissues}, the model reproduces three classical situations without a dedicated rule: an overdose that worsens as cardiac output falls, a recovery that is delayed when the dog hypoventilates, and a slow deepening when the fresh gas flow is low.
+
+\subsection*{Depth of anesthesia and consciousness}
+
+All hypnotic agents are added on one scale, in multiples of MAC:
+\begin{equation}
+H = \sum_{\text{inhalants}} \frac{P_{\mathrm{brain}}}{\MAC} + \sum_{\text{injectables}} \frac{C_e}{c_{\mathrm{imm}}}, \qquad
+\Delta = \frac{H}{(1-R)\,f_T}, \qquad L = \frac{H}{(1-S)\,f_T}. \label{eq:depth}
+\end{equation}
+$c_{\mathrm{imm}}$ is the effect-site concentration of an injectable agent that is worth one MAC. $\Delta$ is the depth with respect to surgery. It rises when analgesic and sedative drugs spare the inhalant: $R = 1 - \prod_j (1 - R_j)$ combines the MAC reductions $R_j$ of the drugs present, each given by Equation~\ref{eq:emax}. With an opioid infusion, the same end-tidal concentration thus gives a deeper anesthesia, which is the principle of balanced anesthesia. $L$ is the depth with respect to consciousness, where sedation $S$ plays the role of $R$. The factor $f_T = \max(0.3,\ 1 - 0.05\,(T_0 - T))$ lowers the requirement in a cold dog: hypothermia deepens anesthesia at a constant vaporizer setting.
+
+Consciousness is lost when $L$ exceeds 0.65, the mean ratio of the alveolar concentration at awakening to MAC in dogs \citep{hofmeister2008}. Swallowing is present below 0.5, the ratio measured for extubation \citep{murahata2018}, and intubation is refused while it is present. The planes of anesthesia and the reflexes shown to the student (palpebral reflex, eye position, jaw tone, pupil) are thresholds of $\Delta$ and $L$; most of these thresholds are placeholders. A dissociative agent keeps the palpebral reflex and a central eye, as ketamine does.
+
+\subsection*{Nociception and the response to surgery}
+
+Each step of a procedure has an intensity $N_k$, where 1 is the supramaximal stimulus that defines MAC, and a territory. The stimulus that reaches the central nervous system, and the response it produces, are
+\begin{align}
+N_{\mathrm{eff}} &= \max_k\; N_k\,\bigl(1 - b_k\bigr)\,\bigl(1 + g_S\,\sigma\bigr), \label{eq:neff}\\
+\nu^{*} &= N_{\mathrm{eff}}\,\bigl(1 - A\bigr)\left(1 - \frac{\Delta^{h}}{\MAC_{\mathrm{BAR}}^{\,h} + \Delta^{h}}\right), \qquad \dot\nu = \frac{\nu^{*} - \nu}{\tau_\nu}, \label{eq:nu}\\
+\dot\sigma &= k_S\,\nu\,(1 - \sigma)\,(1 - E_{\mathrm{NMDA}}) - \frac{\sigma}{\tau_S}. \label{eq:sens}
+\end{align}
+In Equation~\ref{eq:neff}, $b_k$ is the efficacy of a local block on the territory of the stimulus: a block removes the stimulus before it enters the model, which no systemic drug does. In Equation~\ref{eq:nu}, $A$ is the antinociception of the systemic drugs, and the last factor is the blunting of the autonomic response by depth, half complete at $\MAC_{\mathrm{BAR}} = 1.6$ \citep{yamashita2012}. The response $\nu$ follows its target $\nu^{*}$ with a time constant of 15~s. Equation~\ref{eq:sens} describes central sensitization $\sigma$: uncontrolled nociception increases it, it amplifies later stimuli through Equation~\ref{eq:neff}, and ketamine opposes its build-up ($E_{\mathrm{NMDA}}$). A slower variable driven by $\nu$ represents the stress response and raises oxygen consumption and blood glucose.
+
+The response $\nu$ acts on the patient as a sympathetic activation: it raises sympathetic tone, contractility, vascular resistance and the set point of the baroreflex, and it stimulates ventilation. The student sees heart rate, arterial pressure and respiratory rate rise at the incision or at the ovarian pedicle, as in a patient whose analgesia is insufficient. Movement is a random event whose probability rises steeply when $\Delta$ falls below $N_{\mathrm{eff}}$:
+\begin{equation}
+p_{\mathrm{move}} = \frac{1}{1 + \left(\Delta/N_{\mathrm{eff}}\right)^{\gamma}}. \label{eq:move}
+\end{equation}
+At $\Delta = N_{\mathrm{eff}} = 1$ the probability is one half, which is the definition of MAC. After surgery, a residual stimulus persists; a dog that regains consciousness with a high $\nu$ has an agitated recovery, and a pain index is displayed, which has not been validated against a clinical pain scale.
+
+\subsection*{Temperature, fluids and hemorrhage}
+
+Body temperature $T$ and the crystalloid remaining in the vessels $V_f$ follow
+\begin{align}
+\dot T &= \frac{1}{\tau}\left[(T_0 - T_{\mathrm{amb}})\,\frac{\VO}{\dot V_{\mathrm{O_2},0}} - \bigl(1 + (g-1)\,a\,v\bigr)\,(T - T_{\mathrm{amb}})\right] + \dot T_{\mathrm{warm}}, \label{eq:temp}\\
+\dot V_f &= r_f - \frac{V_f}{\tau_f}. \label{eq:fluid}
+\end{align}
+In Equation~\ref{eq:temp}, the first term is heat production, proportional to oxygen consumption, and the second is heat loss to a room at $T_{\mathrm{amb}}$. In the conscious dog the two balance at $T_0 = 38.5\,^\circ$C. Anesthesia multiplies the losses by up to $g = 3.5$, in proportion to the loss of consciousness $a$, because the dog vasodilates and no longer seeks warmth. The factor $v$ switches this excess off as temperature approaches $35.5\,^\circ$C, where thermoregulatory vasoconstriction returns: this gives the fast initial fall followed by a plateau that is seen in anesthetized dogs \citep{redondo2012}. Active warming adds $\dot T_{\mathrm{warm}}$. Temperature feeds back on the patient in two ways: it lowers metabolism (a factor of 2 for 10~$^\circ$C) and it lowers the anesthetic requirement through $f_T$.
+
+Equation~\ref{eq:fluid} says that a crystalloid infused at rate $r_f$ leaves the vessels with a time constant $\tau_f$ of 30~min, so a fluid bolus supports arterial pressure only for a while; it also dilutes hemoglobin. A hemorrhage removes blood volume. The model then restores part of it from the interstitium (60\% of the loss, with a time constant of 2.9~h), contracts the spleen (6.8~mL/kg of concentrated blood) and, beyond a loss of about a quarter of the blood volume, adds the vasoconstriction due to vasopressin and angiotensin. The baroreflex of the underlying model does the rest.
+
+\subsection*{Agents, procedures and constants}
+
+Table~\ref{tab:agents} lists the agents, and Table~\ref{tab:constants} the main constants of the equations above. Two procedures are available, castration and ovariohysterectomy; each is a list of steps with an intensity, a duration and a territory, and all these intensities are placeholders that only rank the steps (the ovarian pedicle is the most stimulating). Agents, inhalants and procedures are data files, so a teacher can add one without programming.
 
 \begin{table}[t]
-\caption{Disease modules: what the module sets, and what the engine then computes. Evidence: level declared in the module (B: published bounds; C: plausibility from published ranges; D: placeholder).}
-\label{tab:diseases}
+\caption{Agents of the anesthesia session. Evidence: level declared in the module (C: plausibility from published ranges; D: placeholder). A level C module still contains individual constants of level D, which the module lists.}
+\label{tab:agents}
 \small
-\begin{tabularx}{\linewidth}{@{}P{3.3cm}LLc@{}}
+\begin{tabularx}{\linewidth}{@{}P{2.9cm}P{2.6cm}Lc@{}}
 \toprule
-Module & Set by the module (examples) & Computed by the engine (examples) & Evidence\\
+Agent & Class & What the module carries & Evidence\\
 \midrule
-Myxomatous mitral valve disease & mitral regurgitant orifice, ventricular remodeling, late fluid retention, autonomic imbalance & murmur and its grade, left atrial pressure and size, pulmonary edema and hypoxemia, post-capillary pulmonary hypertension & C\\
-Chronic kidney disease & nephron mass, unmeasured anions, phosphate, hemoglobin, pressure set point & creatinine and urea by IRIS stage, pH, slower drug clearance & B\\
-Hypoadrenocorticism & sodium, chloride, potassium, blood volume, vascular tone & hypotension, prerenal azotemia, ECG changes of hyperkalemia, crisis & C\\
-Pneumonia & alveolar-arterial gradient, ventilatory drive, respiratory rate, metabolic rate & PaO$_2$, PaCO$_2$, pH, oxygen delivery & C\\
-Pre-capillary pulmonary hypertension & pulmonary resistance, compliance and impedance & tricuspid regurgitation jet, shortened pulmonary acceleration time & C\\
-Atrial fibrillation & atrial activation, nodal refractory period & irregular ventricular response, loss of the atrial contribution to filling & C\\
-Atrioventricular block & PR interval, nodal refractory period, infranodal conduction & Wenckebach, 2:1 and complete block with ventricular escape, and their hemodynamics & C\\
-Ventricular premature complexes & ectopic rate & wide complexes, post-extrasystolic potentiation & D\\
-Sick sinus syndrome & sinoatrial block, escape rates & pauses, bradycardia & D\\
+Propofol, alfaxalone & hypnotics & kinetics; hypnosis; ventilatory and vascular depression driven by the plasma concentration & C\\
+Ketamine & dissociative & hypnosis with preserved reflexes; sparing of inhalant; antinociception; action against sensitization; sympathetic stimulation & C\\
+Dexmedetomidine & $\alpha_2$-agonist & sedation; sparing of inhalant; antinociception; vasoconstriction and bradycardia; intramuscular route & C\\
+Acepromazine & phenothiazine & sedation; sparing of inhalant; venodilation & D\\
+Midazolam & benzodiazepine & sedation; sparing of inhalant & C\\
+Methadone, fentanyl & opioids & sedation; sparing of inhalant; antinociception; infusion (fentanyl), intramuscular and subcutaneous routes (methadone) & C\\
+Lidocaine & local anesthetic & infusion: sparing of inhalant, antinociception; local block & C\\
+Bupivacaine & local anesthetic & local block only (onset, duration, efficacy) & D\\
+Atipamezole, naloxone & antagonists & competitive antagonism of dexmedetomidine, and of methadone and fentanyl & C\\
+\midrule
+Isoflurane & inhalant & MAC 1.3\%, blood/gas 1.40 \citep{kazama1988,hofmeister2008,soares2012} & C\\
+Sevoflurane & inhalant & MAC 2.2\%, blood/gas 0.664 \citep{kazama1988,hofmeister2008,soares2012} & C\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\paragraph{Signals.} The signals shown to the student are all derived from the simulated state. The lead~II electrocardiogram is built from the conduction events and reflects the effects of potassium on its waves, and heart rate variability is calibrated on recordings in healthy dogs \citep{bogucki2015}. Heart sounds are synthesized from the simulated valve events and regurgitant flow; their acoustic features were measured on recordings from the heart sound library of the University of Veterinary Medicine Hannover \citep{tiho}, but no recording is reproduced. The echocardiography view converts the simulated volumes and flows into B-mode, M-mode and Doppler images. Because no open canine equivalent was found, the shape of the heart is taken from an openly available segmented human heart \citep{rodero2021,rodero2021data}, scaled to the dimensions of the canine model.
-
-\paragraph{Anesthesia.} An anesthesia session runs in real time or faster. It adds twelve injectable agents, two of them antagonists, and isoflurane and sevoflurane delivered through a breathing circuit. It also tracks the body stores of oxygen and carbon dioxide, depth of anesthesia, the nociception of two surgical procedures, heat loss, fluids and hemorrhage. The student prepares syringes and infusions, sets the vaporizer and the ventilator, and watches a monitor.
-
-\paragraph{A dog followed over time.} Finally, a dog can be generated with its own physiology and pharmacokinetics and then followed during treatment, with day-to-day fluctuation and analytical imprecision. The amplitudes of these variations are placeholders.
+\begin{table}[t]
+\caption{Main constants of the anesthesia session, with the level of evidence declared in the model file. Tissue volumes and blood flows are the usual values of uptake models, of human origin.}
+\label{tab:constants}
+\small
+\begin{tabularx}{\linewidth}{@{}LP{3.3cm}c@{}}
+\toprule
+Constant & Value & Evidence\\
+\midrule
+Default duration of an intravenous injection & 30 s & C\\
+Functional residual capacity, $V_{FRC}$ & 45 mL/kg & C\\
+Capacity of the carbon dioxide store, $C_{\mathrm{CO_2}}$ & 1.0 mL/mmHg/kg & D\\
+Alveolar-arterial gradient added by anesthesia under oxygen & up to 110 mmHg & C\\
+Critical oxygen delivery & 9.8 mL/kg/min & C\\
+Tolerated oxygen debt before arrest & 20 mL/kg & D\\
+Volume of the circle circuit, $V_{\mathrm{circ}}$ & 3 L & D\\
+Tissue groups (share of body weight; share of cardiac output) & vessel-rich 9\% and 75\%; muscle 50\% and 19\%; fat 20\% and 6\% & D\\
+Loss of consciousness; return of swallowing (multiples of MAC) & 0.65; 0.5 & C\\
+Thresholds of the surgical, deep and excessive planes & 1.0; 1.8; 2.5 & D\\
+$\MAC_{\mathrm{BAR}}$ (multiples of MAC) & 1.6 & C\\
+Steepness of the movement curve, $\gamma$ & 10 & D\\
+Time constant of the nociceptive response, $\tau_\nu$ & 15 s & D\\
+Sensitization: rate, maximal gain, recovery & 0.05/min; +50\%; 24 h & D\\
+Reduction of MAC per degree of hypothermia & 5\% & D\\
+Thermal time constant, $\tau$; room temperature & 12 h; 21 $^\circ$C & D\\
+Heat loss under anesthesia, $g$; vasoconstriction threshold; warming & 3.5; 35.5 $^\circ$C; 3.5 $^\circ$C/h & C\\
+Vascular residence of crystalloids, $\tau_f$ & 30 min & D\\
+Transcapillary refill; splenic reserve & 60\% in 2.9 h; 6.8 mL/kg & C\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 %=====================================================================
 \section*{Sources, calibration and verification}
 %=====================================================================
 
-\paragraph{Calibration.} The healthy 20~kg dog was fitted to reference values in conscious dogs \citep{haskins2005}, taken from the abstract of that study. The engine gives a heart rate of 86/min, a mean arterial pressure of 103~mmHg, a cardiac output of 3.3~L/min, a mean pulmonary arterial pressure of 14~mmHg, a left atrial pressure of 5.4~mmHg, a pH of 7.38 and a PaCO$_2$ of 40~mmHg. This is a fit, not a validation. Disease modules were fitted to stage criteria or to published measurements, for example regurgitant orifice areas and fractions by ACVIM stage \citep{koch2024}. Figure~\ref{fig:sweep} shows how the outputs change as the severity of mitral valve disease increases.
+\paragraph{Calibration.} Kinetic parameters were taken from canine studies where they exist, often from the abstract only; the split between central and peripheral volumes and several effect-site constants are placeholders. The coefficients of the effects were then fitted by a deterministic search in the complete model, baroreflex and decompensation included, on published targets: the hemodynamic effects of the inhalants at three concentrations \citep{bernard1990}, the PaCO$_2$ of dogs breathing spontaneously at 1~MAC, and the hemodynamic effects of propofol, dexmedetomidine, acepromazine and ketamine. The fitted values were then copied by hand into the data files; nothing adjusts them automatically. A fit is not a validation.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{fig_mmvd_sweep.pdf}
-\caption{Myxomatous mitral valve disease in a 20~kg virtual dog, without random variation, severity from 0.05 to 1 (39 simulations; bands: ACVIM stages as mapped by the module). The module enlarges the regurgitant orifice and, late in the disease, adds fluid retention and autonomic imbalance, both tuned to stage targets. Left atrial pressure, heart rate and arterial PO$_2$ are outputs. Hypoxemia appears when left atrial pressure exceeds the edema threshold of the model (24~mmHg).}
-\label{fig:sweep}
-\end{figure}
-
-\paragraph{Replay of published protocols.} After calibration, published canine protocols were replayed in the engine, covering metabolic acid-base disorders, pneumonia, Addisonian crisis, complete atrioventricular block, hemorrhage, oxygenation under anesthesia, recovery, perioperative hypothermia and constant rate infusions. This exercise uncovered one engine defect (in hypovolemia the cardiac cycle had not stabilized, and arterial pressure was overestimated), one incorrect physiological relation (the respiratory compensation of metabolic acidosis) and eleven calibration errors. Table~\ref{tab:validation} gives examples. The ``after'' column is not an independent test, because the published value was then used to correct the parameter. The only row that was kept out of the fit is the dexmedetomidine infusion at 2~\textmu g/kg/h, and even there the model's plasma concentrations are three to six times those measured in dogs. Some discrepancies were left uncorrected because fixing them would require a mechanism the model does not have; two are shown below the rule.
+\paragraph{Replay of published protocols.} Published protocols that had not been used for the fit were then replayed (Table~\ref{tab:validation}). Four outputs were clearly wrong and were corrected: oxygenation under anesthesia, recovery time, the time course of hypothermia and the sparing of isoflurane by dexmedetomidine. For the first three, the published value was then used to correct a constant, so the ``after'' column is not an independent test. The dexmedetomidine row was kept out of the fit, and even there the plasma concentrations of the model are three to six times those measured in dogs. In total apnea under pure oxygen, the model desaturates below 90\% after 4.8~min and reaches hypoxic arrest after 10.3~min; arrest occurred after $11.4 \pm 2.4$~min in dogs whose endotracheal tube was clamped \citep{debehnke1995}, a value that was used to set one placeholder. The rows below the rule were left uncorrected because fixing them requires a mechanism the model does not have.
 
 \begin{table}[t]
-\caption{Examples from the replay of published canine protocols. ``Before'': engine as calibrated; ``after'': engine after correction, the published value having been used. $^{a}$~Value read from the abstract only. $^{b}$~Not used in the fit. Rows below the rule were left uncorrected. The anesthesia rows predate the latest revision of the hemodynamic engine and have not been replayed since.}
+\caption{Replay of published canine protocols in the anesthesia session. ``Before'': model as calibrated; ``after'': after correction. $^{a}$~Value read from the abstract only. $^{b}$~Not used in the fit. Rows below the rule were left uncorrected. These values predate the latest revision of the hemodynamic model and have not been replayed since.}
 \label{tab:validation}
 \small
-\begin{tabularx}{\linewidth}{@{}LP{2.1cm}P{2.3cm}P{4.4cm}@{}}
+\begin{tabularx}{\linewidth}{@{}LP{2.1cm}P{2.3cm}P{4.2cm}@{}}
 \toprule
 Quantity & Before & After & Published\\
 \midrule
-Respiratory compensation, $\Delta$PaCO$_2$/$\Delta$HCO$_3^-$ (mmHg per mmol/L) & 0.41 & 0.74 & 0.74$^{a}$ \citep{madias1984}\\
-Pneumonia at an A-a gradient of 47~mmHg: PaCO$_2$ (mmHg); heart rate (/min) & 38.1; 87 & 29.9; 118 & 28.8 \citep{viitanen2017}; 117--130 \citep{goggs2022,young2022}\\
-Respiratory rate in pneumonia (/min) & 28 & 42--49 & 41--61 \citep{viitanen2017,young2022}\\
-Complete atrioventricular block: ventricular rate (/min) & 57 & 42 & 43--47 \citep{vanbavel2023}\\
 PaO$_2$ under oxygen, anesthetized dog (mmHg) & 628--660 & 523--550 & 523--579 \citep{kato2024,itami2019,mosing2025}\\
 Sternal recumbency after 2~h of isoflurane at 1 MAC (min) & 104 & 16 & 14.7--18.0 \citep{rastas2025}\\
 Fall in body temperature at 60, 120, 180~min of anesthesia ($^\circ$C) & 1.4, 2.7, 4.0 & 2.0, 2.6, 2.8 & 2.0, 2.6, 2.9$^{a}$ \citep{redondo2012}\\
 Isoflurane MAC sparing, dexmedetomidine 2~\textmu g/kg/h (\%)$^{b}$ & 69 & 50 & 43.4 \citep{acevedo2014}\\
 \midrule
-Difference in resting heart rate between a 5~kg and a 55~kg dog (/min) & 56 & 56 & about 10$^{a}$ \citep{hezzell2013}\\
 Recovery after 2~h of isoflurane at 1.5 MAC (min) & extubation 44 & extubation 39 & standing at 26$^{a}$ \citep{lopez2009}\\
+Inhalant at 2 MAC: mean arterial pressure; heart rate; cardiac output (\%) & & $-54$; $+12$ to $+17$; $-9$ & $-38$; $+54$; $-17^{a}$ \citep{bernard1990}\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\paragraph{Automated tests.} Every change to the engine triggers four families of tests. A literature bench replays 21 steady-state checks, each with a published range and its source, along with hemorrhage and anesthesia scenarios. A set of 2,024 reference values is compared against a second implementation in Python, written by the same author, which covers the steady-state core. Property tests check qualitative behavior, for example that the murmur grade rises with the severity of mitral disease. The browser build is compared bit for bit with the native program before the site is published.
+\paragraph{Automated tests.} Twenty-one property tests run at every change of the engine. Each compares a session with a control that lacks the factor studied, and checks the direction of the difference: preoxygenation delays desaturation; sevoflurane equilibrates faster than isoflurane; a low fresh gas flow slows the wash-in; cardiovascular depression increases with the concentration; fentanyl spares the inhalant; a surgical stimulus raises heart rate and pressure, and causes movement in a light plane; a fast propofol injection causes more apnea than a slow one; breathing resumes after hyperventilation only when PaCO$_2$ has risen; atipamezole reverses dexmedetomidine; premedication lowers the propofol requirement; ketamine limits sensitization; the dog cools and warming prevents it; hemorrhage lowers pressure and fluids restore it. Others check that two runs with the same seed are identical, that the record is complete, and that invalid actions are refused. These tests guard the behavior of the model; they do not show that its numbers are right.
 
-%=====================================================================
-\section*{The application}
-%=====================================================================
-
-The student chooses a body weight, a disease and a stage, then opens one of the eight views listed in Table~\ref{tab:views} (Figure~\ref{fig:app}).
-
-\begin{table}[t]
-\caption{The eight views of the application.}
-\label{tab:views}
-\small
-\begin{tabularx}{\linewidth}{@{}P{3.2cm}L@{}}
-\toprule
-View & Content\\
-\midrule
-Patient & Vital signs, electrocardiogram, pressure tracings, hemodynamics, blood gases and biochemistry\\
-Respiration & Gas exchange in detail\\
-Model diagram & The blocks of Figure~\ref{fig:architecture}, with the parameters changed by the disease or the drugs and their evidence level\\
-Auscultation & Heart sounds at the apex or base, with a phonocardiogram\\
-Animated heart & Mechanical and electrical events of each beat\\
-Echocardiography & Steerable probe, reference views, M-mode, Doppler, and calipers whose measurements can be compared with the true values of the model; a smartphone can act as the probe, using its gyroscope\\
-Treatment & Dosing plan, then concentrations, effects, volume status, electrolytes and renal markers over days\\
-Anesthesia & Real-time session and anesthetic record\\
-\bottomrule
-\end{tabularx}
-\end{table}
+\paragraph{A worked case.} Figure~\ref{fig:case} shows a complete anesthetic computed by the model, for an ovariohysterectomy in a healthy 20~kg dog. Methadone lowers heart rate from 86 to 66/min. Propofol, 4~mg/kg over 30~s, lowers mean arterial pressure from 103 to 83~mmHg within 30~s and respiratory rate to 8/min; intubation is accepted 80~s after the start of the injection. End-tidal carbon dioxide then rises to 48~mmHg. With methadone sparing a third of the inhalant, an end-tidal isoflurane of 0.7\% gives a depth index of 1.0. At the ovarian pedicles, mean arterial pressure rises from 95 to 112~mmHg and heart rate from 73 to 80/min. Without warming, temperature falls from 38.5 to 37.0~$^\circ$C by the end of surgery. Swallowing returns 3~min after the vaporizer is closed. None of these numbers was written for this case, and none has been compared with a clinical series of this protocol.
 
 \begin{figure}[p]
 \centering
-\begin{tabular}{@{}c@{\hspace{2mm}}c@{}}
-\includegraphics[width=0.49\linewidth]{shot_patient.png} & \includegraphics[width=0.49\linewidth]{shot_heart.png}\\[-1mm]
-\small (a) & \small (b)\\[1mm]
-\includegraphics[width=0.49\linewidth]{shot_echo.png} & \includegraphics[width=0.49\linewidth]{shot_treatment.png}\\[-1mm]
-\small (c) & \small (d)
-\end{tabular}
-\caption{Views of the application (the interface is currently in French). (a) Patient view, mitral valve disease stage~C in a 20~kg dog. (b) Animated heart in first-degree atrioventricular block, with synchronized electrocardiogram, pressures and valve flows. (c) Virtual echocardiography, right parasternal long-axis view. (d) Seven days of furosemide and pimobendan in the dog of panel (a): plasma concentrations, effect, blood volume deficit and cumulative diuresis.}
-\label{fig:app}
+\includegraphics[width=\linewidth]{fig_anesthesia_case.pdf}
+\caption{An anesthetic computed by the model: healthy 20~kg dog, ovariohysterectomy (shaded), no random variation in the patient. Methadone 0.3~mg/kg intramuscularly; oxygen by mask from 22~min; propofol 4~mg/kg intravenously over 30~s; isoflurane in oxygen 2~L/min through a circle circuit, vaporizer at 2\% for 5~min, then 1.5\%; crystalloid 5~mL/kg/h; spontaneous ventilation; no active warming. The dashed line marks the surgical plane. The data and the program that produced them are provided with the article.}
+\label{fig:case}
 \end{figure}
 
 %=====================================================================
-\section*{Teaching uses}
+\section*{Teaching uses on screen}
 %=====================================================================
 
-The activities of Table~\ref{tab:uses} are proposals; none has yet been tried with students. Each relies on something a scripted case cannot offer: changing a parameter and seeing the consequences.
+The activities of Table~\ref{tab:uses} are proposals; none has yet been tried with students. Each asks the student to predict, act and observe, then to repeat with one thing changed, which a live patient does not allow. Each also names the error of the model that the teacher should point out.
 
 \begin{table}[t]
-\caption{Proposed learning activities. Each can be distributed as a link that opens the case in the right view. The last column gives the known error that the teacher should point out.}
+\caption{Proposed learning activities. The last column gives the known error or weakness of the model that the teacher should point out.}
 \label{tab:uses}
 \small
-\begin{tabularx}{\linewidth}{@{}P{2.5cm}P{2.4cm}LP{3.4cm}@{}}
+\begin{tabularx}{\linewidth}{@{}P{2.7cm}LP{4.3cm}@{}}
 \toprule
-Activity & Students & Task & Known error to point out\\
+Activity & Task & Known error to point out\\
 \midrule
-From orifice to edema & preclinical physiology & Increase the severity of mitral disease step by step; predict, then observe, left atrial pressure, heart rate and PaO$_2$ & Edema appears only in stage~D; no tachypnea in heart failure\\
-Reading an acid-base disorder & preclinical and clinical & Compare blood gases and electrolytes in chronic kidney disease, Addisonian crisis and pneumonia; name the primary disorder and the compensation & Early acidosis and potassium changes of kidney disease not reproduced\\
-Diuretic and kidney & pharmacology, internal medicine & Design a furosemide plan for a dog in stage~C; examine it at peak and trough; find the dose at which creatinine rises & Fitted for furosemide up to 14 days only\\
-Rhythm and mechanics & cardiology & In atrial fibrillation and atrioventricular block, relate the electrocardiogram to pressures, to the animated heart and to the sounds & Second heart sound too late\\
-Finding the views & imaging & Obtain the reference echocardiographic views; measure the left atrium-to-aorta ratio and compare it with the true value & Human heart shape; no chronic atrial remodeling\\
-First anesthetic & anesthesia & Premedicate, induce and maintain a healthy dog for an ovariohysterectomy; manage hypotension, apnea and hypothermia; repeat in a dog with mitral disease & Recovery too slow; pressure falls too much under deep inhalant anesthesia\\
+Preoxygenation and apnea & Induce with propofol in 10~s and in 60~s, with and without preoxygenation; measure the time to desaturation & Capacity of the carbon dioxide store is a placeholder; the airway is not modeled\\
+Uptake of an inhalant & Compare isoflurane and sevoflurane, then 0.5 and 4~L/min of fresh gas; relate the dial to the inspired and end-tidal values & Partition coefficients of muscle and fat are orders of magnitude\\
+Balanced anesthesia & Find the end-tidal concentration that keeps the surgical plane with and without a fentanyl infusion or dexmedetomidine & Dexmedetomidine concentrations three to six times too high; no opioid--inhalant synergy on ventilation\\
+Hypotension & Deepen to 2~MAC, then correct by lowering the vaporizer, a fluid bolus or both & Pressure falls too much and heart rate rises too little at 2~MAC\\
+Surgery and analgesia & Run an ovariohysterectomy with an opioid, a local block, both or neither; compare the responses at the pedicle & Intensities of the surgical steps are placeholders\\
+Hypothermia and bleeding & Anesthetize for 2~h with and without warming; cause a hemorrhage and treat it & Thermal constants fitted on a single study\\
+Recovery and reversal & Decide when to extubate; reverse dexmedetomidine with atipamezole & Recovery from deep anesthesia too slow\\
+The patient at risk & Repeat the first anesthetic in a dog with mitral valve disease or chronic kidney disease & Combinations of disease and anesthesia have not been compared with data\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The tool allows repeated practice on a personal device, graded difficulty, and feedback that shows which parameters moved, three features associated with effective simulation \citep{issenberg2005}. The screen looks nothing like a clinic. For a conceptual learning objective, however, getting the relations between variables right matters more than physical resemblance \citep{hamstra2014}.
+The tool allows repeated practice on a personal device, graded difficulty, and feedback through the record of every action, three features associated with effective simulation \citep{issenberg2005}. Because a seed defines the dog, each student can receive a different dog for the same procedure, and the exported record can be marked against the true state of the patient. The screen looks nothing like an operating room. For a conceptual objective, such as understanding why a low fresh gas flow slows a change of depth, getting the relations between variables right matters more than physical resemblance \citep{hamstra2014}.
 
 %=====================================================================
-\section*{Perspectives}
+\section*{Toward the simulation room}
 %=====================================================================
 
-\paragraph{Simulation room.} A screen cannot teach a student to find a femoral pulse, to place a stethoscope, or to read a monitor while turning a vaporizer. Simulation rooms do, with manikins and real equipment \citep{musk2017,amitrano2023,fletcher2012}. The engine was written to become the patient in such a room. A single-board computer such as a Raspberry Pi would run it in its real-time session; Arduino and ESP32 microcontrollers would render the pulse, the heart sounds, the chest movement and the monitor, and read the vaporizer, the ventilator and the syringes. These boards are cheap and their designs are open, so a school could build and repair the devices itself. None of this has been built, and the engine has not yet been run on these boards. On a desktop computer, one evaluation of the steady state takes about 12~ms, and about 120~ms in mitral valve disease; only a prototype will show whether a single-board computer can keep up with real time.
+A screen cannot teach a student to draw up a drug, to feel a pulse, to keep an eye on a monitor while turning a vaporizer, or to work in a team. Simulation rooms do, with manikins and real equipment \citep{musk2017,amitrano2023,fletcher2012}. In most of them the patient is scripted: an instructor changes the monitor by hand, or the scenario follows a preset path. The model described here could replace the script.
 
-\paragraph{Authoring and assessment.} Diseases, drugs and procedures are data files. A teacher could add a condition without programming, by specifying which parameters it changes and on what evidence; a form-based editor is planned. Because a seed defines a dog, each student can be given a different dog with the same disease, and a diagnosis or a measurement can be scored against the true state of the patient. Where practical classes still use live animals to demonstrate cardiovascular or anesthetic effects, the simulation is a candidate replacement that remains to be evaluated \citep{knight2007}.
+It was written with this use in mind. The engine has no screen of its own. It receives actions as messages and returns the state of the patient, so the web page is only one possible front end. Table~\ref{tab:room} shows how the messages could be connected to the objects of a simulation room. A single-board computer such as a Raspberry Pi would run the session. Arduino or ESP32 microcontrollers would read the equipment and drive the manikin. A sensor on the vaporizer dial would send the setting that the web page sends today; a syringe identified by a tag, with a sensor on its plunger, would send the drug, the dose and the true duration of the injection, which the model uses.
 
-\paragraph{Evaluation.} Evaluation will begin with usability and acceptance. It will then compare learning against scripted cases and usual teaching, and examine transfer to reasoning about real patients. \todo{name the design, the instruments and the outcomes once the protocol is written} One risk needs to be studied: a student may mistake a plausible but wrong output for a fact. Displaying evidence levels and known errors is a first safeguard, but its effect on students is unknown.
+\begin{table}[t]
+\caption{How the messages of the engine could map to the objects of a simulation room. The messages exist and are used by the web application; none of the hardware has been built.}
+\label{tab:room}
+\small
+\begin{tabularx}{\linewidth}{@{}P{4.4cm}LP{3.6cm}@{}}
+\toprule
+Object in the room & Sensor or actuator (proposal) & Message of the engine\\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Actions read from the equipment}}\\
+Syringe and injection port & identification tag; plunger travel and time & bolus (agent, dose, route, duration)\\
+Syringe driver & rate setting & constant rate infusion\\
+Vaporizer; flowmeter & angle of the dial; position of the float or knob & vaporizer; fresh gas flow\\
+Circuit, endotracheal tube, mask & contact switches & circuit; intubation, extubation; oxygen\\
+Ventilator & rate and tidal volume settings & ventilation\\
+Fluid line; warming device & drip rate; on/off & fluids; warming\\
+Instructor's tablet & touch screen & surgical step, stimulus, local block, hemorrhage\\
+\midrule
+\multicolumn{3}{@{}l}{\emph{State of the patient shown in the room}}\\
+Patient monitor & screen driven by the single-board computer & curves, vital signs, gas concentrations, alarms\\
+Manikin: chest & motor at the respiratory rate; stops in apnea & respiratory rate, apnea\\
+Manikin: pulse & actuator at the heart rate, amplitude from pulse pressure & heart rate, arterial pressure\\
+Manikin: eye, eyelid, jaw & small motors & eye position, palpebral reflex, jaw tone, movement\\
+Debriefing station & screen & anesthetic record, trends\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three properties of the model matter for this use. Its response is computed, so the scenario does not break when a team does something unexpected, such as forgetting to open the oxygen or injecting the induction agent twice; the instructor can still intervene, by starting a surgical step or a hemorrhage. The session is reproducible: with the same seed, every team meets the same dog, and their records can be compared. And the record, which contains every action with its time, refused actions included, and the response of the patient, is the material of the debriefing, the step where much of the learning in simulation takes place \citep{issenberg2005}.
+
+Arduino, ESP32 and Raspberry Pi boards are cheap and their designs are open, so a school could build, repair and adapt the devices itself, and share the plans. None of this has been built, and the engine has not been run on these boards. Each step of the session requires one evaluation of the steady-state model, about 12~ms on a desktop computer for a healthy dog and about ten times longer for a dog with mitral valve disease; only a prototype will show whether a single-board computer keeps up with real time. The physical fidelity that such a room adds also has a cost, and whether it improves learning over the screen version is an open question \citep{hamstra2014}.
+
+\paragraph{Evaluation.} Evaluation will begin with the usability and acceptance of the screen version. It will then compare learning with scripted scenarios and usual teaching, and examine transfer to the supervision of real anesthetics. \todo{name the design, the instruments and the outcomes once the protocol is written} One risk needs to be studied: a student may mistake a plausible but wrong output for a fact. Displaying evidence levels and known errors is a first safeguard, but its effect on students is unknown.
 
 %=====================================================================
 \section*{Limitations}
 %=====================================================================
 
-VetTwin has not been clinically validated, and no output may be used to decide a dose, a treatment or a prognosis for a real animal. The application displays this warning.
+VetTwin has not been clinically validated, and no output may be used to choose a drug, a dose or a monitoring threshold for a real animal. The application displays this warning.
 
-The comparison with the literature was carried out by the author alone, and several published values were read from abstracts only. Many constants are placeholders: the pharmacodynamics of three of the five drugs for conscious patients, the amplitudes of variation over time, the intensities of surgical stimulation, and most acoustic and anatomical constants of the echocardiography view.
+The comparison with the literature was carried out by the author alone, and many published values were read from abstracts only. Many constants are placeholders (Table~\ref{tab:constants}): the intensities of the surgical steps, the constants of nociception and sensitization, most thresholds of the reflexes, the carbon dioxide store and the tolerated oxygen debt. The pain index has not been compared with a pain scale.
 
-Known errors remain, and they are grouped here by domain. \emph{Circulation and cardiology.} Resting heart rate depends too strongly on body weight, so small dogs, which are the typical patients with mitral disease, are the least well represented. In mitral disease, edema and hypoxemia appear only in stage~D (left atrial pressure is 15~mmHg in the middle of stage~C), respiratory rate does not rise in heart failure, and the second heart sound occurs too late. \emph{Anesthesia.} Recovery from deep inhalant anesthesia is too slow. At twice the minimum alveolar concentration of an inhalant, arterial pressure falls more, and heart rate rises less, than in published data. \emph{Kidney.} Chronic kidney disease does not reproduce the early acidosis and potassium changes reported in dogs. \emph{Scope.} Only the dog is modeled.
+Known errors remain. At twice the MAC of an inhalant, arterial pressure falls more, and heart rate rises less, than in published data. After ketamine with midazolam, heart rate rises by 19\% where 75\% was measured. Dexmedetomidine does not produce atrioventricular block. With propofol, consciousness is lost at an effect-site concentration higher than published induction targets. Recovery from deep inhalant anesthesia is too slow. The baroreflex is assumed to be at equilibrium at every step, so its own dynamics over a few seconds are absent, and a very fast overdose can trigger the decompensation of the underlying model abruptly.
+
+Several mechanisms are missing: the airway (obstruction, laryngospasm, regurgitation), the synergy between opioids and inhalants on ventilation, the toxicity of local anesthetics, nitrous oxide, neuromuscular blocking agents and anticholinergic drugs given during anesthesia. Only the dog is modeled.
 
 The interface is in French; an English version is needed before the tool can be used elsewhere.
 
@@ -283,13 +398,13 @@ The interface is in French; an English version is needed before the tool can be 
 \section*{Conclusion}
 %=====================================================================
 
-VetTwin gives veterinary students a patient whose findings are computed, with the source and the weakness of each number in plain view. Its errors are listed, its effect on learning has not been measured, and the simulation room it was written for has yet to be built.
+VetTwin gives students a dog to anesthetize whose response is computed from equations that are written out here, with the source and the weakness of each constant in plain view. Its errors are listed, its effect on learning has not been measured, and the simulation room it was written for has yet to be built.
 
 \singlespacing
 \nolinenumbers
 
 \section*{Availability}
-The application is available at \url{https://vinlmoe.github.io/VetTwin/}. \todo{state the availability and license of the source code and modules, and archive the version described here with a DOI; the numbers in this article come from the engine of 5 December 2026}
+The application is available at \url{https://vinlmoe.github.io/VetTwin/}. \todo{state the availability and license of the source code and modules, and archive the version described here with a DOI; the numbers in this article come from the engine of 12 December 2026}
 
 \section*{Declarations}
 \noindent\textbf{Ethics.} No human participants or animals were involved in this work. \todo{confirm wording required by the journal}\\
