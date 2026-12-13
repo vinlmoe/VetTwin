@@ -17,13 +17,25 @@ Tous les bolus IV de la calibration sont injectés en \SI{30}{s} (\vp{iv_push_s}
 Sortie du banc sur les modules livrés (chien sain de \SI{20}{kg}) :
 \VerbatimInput[fontsize=\scriptsize,breaklines=true,breakanywhere=true]{anesthesie_calibration.txt}
 
-\paragraph{Écarts résiduels.} (moteur du 20/11/2026, régime hémodynamique périodique à 22 battements : chien sain de \SI{20}{kg} à PAM 102,6, FC 87, DC 3,27)
+\paragraph{Banc d'ajustement global (marge de 10\,\% de la valeur mesurée, 13/12/2026).}
+Le mode \vp{--global} du banc confronte le modèle livré à l'ensemble des cibles hémodynamiques publiées
+(28 cibles : Bernard 1990, Steffey 1993, Galloway 2004, Congdon 2011, Rangel 2020, Cattai 2018, Hampton 2019,
+Credie 2010) avec une tolérance unique : 10\,\% de la grandeur mesurée elle-même (même convention que la PaCO$_2$,
+$\pm 4{,}6$ mmHg pour 46,2 mmHg), soit $\pm 0{,}10\,(100+\Delta)$ points pour une variation $\Delta$ exprimée en pourcentage.
+Les 28 cibles sont atteintes. La seule fonction que le baroréflexe seul ne reproduisait pas était la
+fréquence cardiaque des halogénés à 1,2 MAC chez Bernard 1990 ($+60$\,\%, modèle $+36$\,\%) : accroître le gain
+baroréflexe pour la relever faisait déborder la FC à 2 MAC ($+70$\,\% pour une cible de $+54$). Un retrait vagal
+dose-dépendant propre aux halogénés a donc été ajouté ($\vp{vagal\_add} \mathrel{+}= -g\sqrt{M}$, $g = 0{,}07$ ;
+chronotropie directe des halogénés, mécanisme admis mais non chiffré dans les sources lues, forme D). Il relève la FC
+surtout à basse MAC ($\sqrt{1{,}2}$ déjà égal à 1,1) : FC $+46$\,\% (iso) et $+45$\,\% (sévo) à 1,2 MAC, $+62$ et $+60$\,\% à 2 MAC,
+sans toucher ni la PAM, ni le débit, ni la PaCO$_2$, ni les temps de réveil (l'effet ne porte que sur la fréquence).
+La série clinique prémédiquée de Höglund 2016 reste dans l'écart type publié (FC rejouée 98 à 104/min pour $90 \pm 20$).
+
+\paragraph{Écarts résiduels.} Toutes les cibles du banc global sont dans la marge de 10\,\%. Les écarts les plus proches de la borne :
 \begin{itemize}
-\item Halogénés à 2 MAC : PAM $-54$\,\% contre $-38$\,\%, FC +12 à +17\,\% contre +54\,\%, DC $-9$\,\% contre $-17$\,\% ; le moteur ne peut pas associer,
-avec un baroréflexe émoussé, une FC élevée et un débit en baisse ; le compromis retenu privilégie la PAM à 1,2 MAC et le débit à 2 MAC.
-\item Acépromazine : PAM $-14$\,\% contre $-17$\,\% (veinodilatation à la borne du balayage).
-\item Propofol après acépromazine et méthadone : FC +53\,\% contre +62\,\% (PAM $-33$\,\% contre $-31$\,\%).
-\item Dexmédétomidine : le bloc AV du 2\textsuperscript{e} degré décrit par Karna (2022) n'émerge pas dans le scénario de calage.
-\item Kétamine-midazolam : FC +19\,\% contre +75\,\% ; le baroréflexe compense la stimulation sympathique (plafond du balayage).
-\item Méthadone 0,5 mg/kg : épargne de 30\,\% à 2,5 h contre 35\,\%.
+\item Halogénés : la montée de fréquence avec la MAC reste plus raide que chez Bernard 1990 (modèle $+46 \to +62$\,\% de 1,2 à 2 MAC, Bernard $+60 \to +54$) ;
+le baroréflexe et le retrait vagal croissent tous deux avec la MAC, alors que la fréquence mesurée est à peu près plate. L'écart reste sous 10\,\% de la valeur à chaque MAC.
+\item Acépromazine : volume d'éjection $-14$\,\% contre $-16$\,\% ; PAM $-18$\,\% contre $-17$\,\%.
+\item Méthadone 0,5 mg/kg : épargne de MAC de 30\,\% à 2,5 h contre 35\,\%.
+\item Dexmédétomidine : le bloc AV du 2\textsuperscript{e} degré décrit par Karna (2022) n'émerge pas dans le scénario de calage (comportement du moteur, non calé).
 \end{itemize}

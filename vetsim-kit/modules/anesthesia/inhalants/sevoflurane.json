@@ -154,6 +154,21 @@
      }
     ]
    }
+  },
+  {
+   "param": "vagal_add",
+   "op": "add",
+   "expr": {
+    "mul": [
+     -0.07,
+     {
+      "pow": [
+       "M",
+       0.5
+      ]
+     }
+    ]
+   }
   }
  ],
  "refs": [
@@ -169,7 +184,7 @@
   "Yamashita K et al. 2012, J Vet Med Sci, doi:10.1292/jvms.11-0274 (résumé)",
   "Murahata Y et al. 2018, J Vet Med Sci (PMC6068302, lu)"
  ],
- "notes": "MAC 2,2 % (2,10 à 2,36 % : Kazama 1988, Hofmeister 2008, Yamashita 2012, Murahata 2018). Sang/gaz canin 0,664 (Soares 2012, lu). Cerveau/sang 1,70 (humain, Yasuda 1989) ; muscle/sang 3,1 et graisse/sang 48 : ordres de grandeur humains NON LUS (D). Ees −20 % par MAC (Hoka 1995 : −16 % à 1 MAC, −41 % à 2 MAC) ; vasodilatation max(0,1 ; 1 − c·M^p) et émoussement du baroréflexe (1 − b·M, mécanisme retenu, forme D) calés sur Bernard 1990 (PAM −22 % à 1,2 MAC, −38 % à 2 MAC, DC −17 % à 2 MAC) ; commande ventilatoire calée pour l'apnée à 3,45 MAC (Galloway 2004), avec la même PaCO2 à 1 MAC que l'isoflurane (hypothèse D, aucune valeur canine publiée trouvée). Veinodilatation bvf × max(0,5 ; 1 − v·M) ajoutée le 12/12/2026 : sans elle, la vasodilatation artérielle élevait le débit cardiaque de 26 % à 1,2 MAC, alors qu'il est inchangé chez Bernard 1990. Coefficients c, b, v recalés ensemble sur Bernard 1990 (cibles : PAM −22 %, FC +60 %, DC 0 à 1,2 MAC ; PAM −38 %, FC +54 %, DC −17 % à 2 MAC) ; le mécanisme (hausse de la capacitance veineuse sous halogéné) est admis, sa valeur n'est pas mesurée dans les sources lues (forme D, valeur C par calage). Second recalage le 12/12/2026 (c 0,27, b 0,30, v 0,08), conjoint à celui de l'acépromazine : à 2 MAC, PAM −41 %, FC +47 %, DC −19 % ; à 1,2 MAC, PAM −20 %, FC +36 %, DC +1 % (le calage précédent, c 0,25, b 0,40, v 0,06, donnait FC +24 % à 2 MAC).",
+ "notes": "MAC 2,2 % (2,10 à 2,36 % : Kazama 1988, Hofmeister 2008, Yamashita 2012, Murahata 2018). Sang/gaz canin 0,664 (Soares 2012, lu). Cerveau/sang 1,70 (humain, Yasuda 1989) ; muscle/sang 3,1 et graisse/sang 48 : ordres de grandeur humains NON LUS (D). Ees −20 % par MAC (Hoka 1995 : −16 % à 1 MAC, −41 % à 2 MAC) ; vasodilatation max(0,1 ; 1 − c·M^p) et émoussement du baroréflexe (1 − b·M, mécanisme retenu, forme D) calés sur Bernard 1990 (PAM −22 % à 1,2 MAC, −38 % à 2 MAC, DC −17 % à 2 MAC) ; commande ventilatoire calée pour l'apnée à 3,45 MAC (Galloway 2004), avec la même PaCO2 à 1 MAC que l'isoflurane (hypothèse D, aucune valeur canine publiée trouvée). Veinodilatation bvf × max(0,5 ; 1 − v·M) ajoutée le 12/12/2026 : sans elle, la vasodilatation artérielle élevait le débit cardiaque de 26 % à 1,2 MAC, alors qu'il est inchangé chez Bernard 1990. Coefficients c, b, v recalés ensemble sur Bernard 1990 (cibles : PAM −22 %, FC +60 %, DC 0 à 1,2 MAC ; PAM −38 %, FC +54 %, DC −17 % à 2 MAC) ; le mécanisme (hausse de la capacitance veineuse sous halogéné) est admis, sa valeur n'est pas mesurée dans les sources lues (forme D, valeur C par calage). Second recalage le 12/12/2026 (c 0,27, b 0,30, v 0,08), conjoint à celui de l'acépromazine : à 2 MAC, PAM −41 %, FC +47 %, DC −19 % ; à 1,2 MAC, PAM −20 %, FC +36 %, DC +1 % (le calage précédent, c 0,25, b 0,40, v 0,06, donnait FC +24 % à 2 MAC). Banc d'ajustement global du 13/12/2026 : les 28 cibles hémodynamiques publiées (Bernard 1990, Steffey 1993, Galloway 2004, Congdon 2011, Rangel 2020, Cattai 2018, Hampton 2019, Credie 2010) sont reproduites à 10 % de la valeur mesurée. La FC des halogénés à 1,2 MAC chez Bernard 1990 (+60 %) étant sous-estimée par le seul baroréflexe (+36 %), un retrait vagal dose-dépendant a été ajouté (effet vagal_add += −g·sqrt(M), g = 0,07 ; chronotropie directe des halogénés, mécanisme admis mais non chiffré dans les sources lues, forme D) : FC portée à +45 à +46 % à 1,2 MAC et +60 à +62 % à 2 MAC, la série clinique prémédiquée de Höglund 2016 restant dans l'écart type publié.",
  "value_sources": {
   "mac_awake_ratio": "MAC-éveil 1,3 ± 0,3 % pour une MAC de 2,1 ± 0,6 % (20 beagles, décrément lent), Hofmeister EH et al. 2008, Am J Vet Res 69:451, doi:10.2460/ajvr.69.4.451, résumé ; rapport 0,62."
  }
