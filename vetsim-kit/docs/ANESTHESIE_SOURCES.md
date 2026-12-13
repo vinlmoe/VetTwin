@@ -167,3 +167,7 @@ Usage dans le modèle (anesthesia_model 1.9.0) : le blocage de la réponse auton
 - Modèle : CL = 45 mL/min/kg × (0,2 + 0,8 / (1 + Cp / 2 ng/mL)) ; Vc 0,30, Vp 1,0 L/kg, Q 40 mL/min/kg. Perfusions de Pascoe 2006 : 0,21 et 1,85 ng/mL à 60 min (0,198 et 1,903 mesurées). Épargne de MAC : EC50 0,68 ng/mL, pente 1,05.
 - L'atipamézole décale la concentration de demi-effet de la clairance. Rejeux : 74/min (Turunen 2019) et 76/min (Ko 2013) pour une base de 86.
 
+## Écarts restants repris le 13/12/2026
+
+- Propofol 5 mg/kg après acépromazine + méthadone (Cattai 2018, lu : PAM −31 %, FC +62 %) : vasodilatation × (1 − 0,68·E) et baroréflexe × (1 − 0,55·E), recalés ensemble après le second recalage de l'acépromazine. Modèle : −31 % et +63 % (−39 % et +82 % avant).
+- Rastas 2025 (PLoS One 20:e0317997, PMC11781748, lu), protocole complet : acépromazine 0,05 mg/kg ou dexmédétomidine 5 µg/kg IM, propofol 15 min plus tard (3,9 ± 0,6 et 2,5 ± 0,6 mg/kg), isoflurane FE 1,3 % en ventilation contrôlée environ 2 h, oxygène 1 L/min ; extubation 10,75 ± 1,77 et 11,25 ± 1,77 min, décubitus sternal 15,59 ± 1,65 et 13,30 ± 1,65 min, debout 18,88 ± 1,91 et 15,90 ± 1,91 min (moyennes des moindres carrés ± erreur type, n = 3 en plan croisé), sans effet de la prémédication, du réchauffement ni de la température finale. Rejeu `reveil3` : dexmédétomidine 8,4 à 11,1 et 10,5 à 13,8 min ; acépromazine 13,4 à 21,2 et 19,1 à 28,8 min (chien réchauffé à non réchauffé). L'ancien rejeu sans prémédication (`reveil2`, 6,0 et 9,0 min) ne correspondait pas au protocole.

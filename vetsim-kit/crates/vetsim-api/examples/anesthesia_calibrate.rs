@@ -15,8 +15,11 @@ use vetsim_core::{
     apply_modifiers, evaluate, evaluate_effects, DrugModule, Params, Patient, PatientModule,
 };
 
+/// Racine du kit ; `VETSIM_ROOT` permet de rejouer avec une copie modifiée des modules.
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    std::env::var("VETSIM_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 fn read(rel: &str) -> String {
     fs::read_to_string(root().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))

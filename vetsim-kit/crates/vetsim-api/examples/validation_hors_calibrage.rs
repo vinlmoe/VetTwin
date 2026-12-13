@@ -711,6 +711,71 @@ fn main() {
             );
         }
     }
+    if on("reveil3") {
+        // Rastas 2025 rejoué avec son protocole : prémédication IM (acépromazine 0,05 mg/kg ou
+        // dexmédétomidine 5 µg/kg), propofol 15 min après (3,9 ou 2,5 mg/kg), isoflurane FE 1,3 %
+        // (≈ 1,0 MAC) en ventilation contrôlée pendant 2 h, avec ou sans réchauffement
+        for (premed, dose, prop) in [("acepromazine", 0.05, 3.9), ("dexmedetomidine", 0.005, 2.5)] {
+            for warm in [true, false] {
+                let mut s = session();
+                s.apply(bolus(premed, dose, AdminRoute::Im)).unwrap();
+                run(&mut s, 900.0, 10.0);
+                s.apply(Event::Oxygen(true)).unwrap();
+                // propofol à effet, comme dans l'étude : dose publiée, puis 0,5 mg/kg toutes les
+                // 30 s tant que l'intubation est refusée
+                let mut total = prop;
+                s.apply(bolus("propofol", prop, AdminRoute::Iv)).unwrap();
+                run(&mut s, 60.0, 5.0);
+                while s.apply(Event::Intubate).is_err() {
+                    s.apply(bolus("propofol", 0.5, AdminRoute::Iv)).unwrap();
+                    total += 0.5;
+                    run(&mut s, 30.0, 5.0);
+                }
+                s.apply(Event::FreshGas(1.0)).unwrap();
+                s.apply(Event::Vaporizer {
+                    agent: "isoflurane".into(),
+                    pct: 2.0,
+                })
+                .unwrap();
+                s.apply(Event::SetVentilation(Ventilation::Controlled {
+                    rr: 10.0,
+                    vt_ml_kg: 10.0,
+                }))
+                .unwrap();
+                s.apply(Event::Warming(warm)).unwrap();
+                let end = hold_mac(&mut s, "isoflurane", 1.0, 7200.0);
+                s.apply(Event::Vaporizer {
+                    agent: "isoflurane".into(),
+                    pct: 0.0,
+                })
+                .unwrap();
+                s.apply(Event::Warming(false)).unwrap();
+                s.apply(Event::SetVentilation(Ventilation::Spontaneous))
+                    .unwrap();
+                let t0 = s.time_s();
+                let (mut sw, mut head, mut st) = (None, None, None);
+                for _ in 0..1440 {
+                    let sn = s.step(5.0).unwrap();
+                    let tm = (sn.t_s - t0) / 60.0;
+                    if sw.is_none() && sn.reflexes.swallowing {
+                        sw = Some(tm);
+                        s.apply(Event::Extubate).unwrap();
+                    }
+                    if head.is_none() && sn.depth.awareness > 0.5 {
+                        head = Some(tm);
+                    }
+                    if st.is_none() && sn.depth.awareness > 0.8 {
+                        st = Some(tm);
+                        break;
+                    }
+                }
+                println!(
+                    "reveil3 {premed} propofol {total:.1} mg/kg réchauffement {warm} : fin T {:.1} °C, sédation {:.2} ; extubation {sw:.1?}, tête {head:.1?}, sternal {st:.1?} min",
+                    end.temp_c, end.depth.sedation
+                );
+            }
+        }
+    }
     if on("pao2") {
         // Itami 2019 : iso 1,3–1,5 % (≈ 1,1 MAC), ventilation contrôlée, O2 ; Kato 2024 : sévo
         // 1,3 MAC en ventilation spontanée, O2 > 95 %
