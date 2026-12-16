@@ -1,0 +1,287 @@
+%=====================================================================
+\section{Preamble}
+%=====================================================================
+
+\subsection{Purpose and status of the document}
+This guide is the general note on the model. It describes, block by block, the equations solved by the engine, the parameter values of the healthy dog and of the modules, the bibliographic basis of each choice and the known limitations. The output values quoted (HR, MAP, LAP\ldots) come from the fits and the verifications, with their date; those of the healthy dog and of MMVD were recomputed on 24 November 2026 with the current engine.
+
+The subsystems added since the first version (18 November 2026) are summarized here and detailed in their own notes: dynamic kidney and out-of-calibration validation (\cmd{VALIDATION\_HORS\_CALIBRAGE.pdf}), real-time anesthesia (\cmd{ANESTHESIE.pdf}), echocardiography and Doppler (\cmd{ECHO.pdf}), variability over time (\cmd{VARIATION.md}). \cmd{MODEL\_SPEC.md} and \cmd{PROVENANCE.md} remain the normative summaries of the equations and of the provenance.
+
+\textbf{Revision of 24 November 2026.} The engine has become more mechanistic: inertial aortic ejection and four-element windkessel, valvular leaks by the orifice law (Bernoulli), dynamic mitral orifice bounded by the anatomy, MMVD 2.0.0 refitted to published regurgitant orifices (sections~\ref{sec:circ}, \ref{sec:valves} and~\ref{sec:mmvd}).
+
+\subsection{Normative and secondary references}
+\begin{itemize}
+\item \textbf{Normative reference} (decision of 18 November 2026, \cmd{docs/VERIFICATION\_MALADIES\_MEDICAMENTS.tex}, section ``Gouvernance''): the Rust engine \cmd{crates/vetsim-core/src/}. The equations in this guide are transcribed from this code (\cmd{hemo.rs}, \cmd{engine.rs}, \cmd{gas.rs}, \cmd{autonomic.rs}, \cmd{rhythm.rs}, \cmd{pkpd.rs}, \cmd{kinetics.rs}, \cmd{renal.rs}, \cmd{periph.rs}, \cmd{variation.rs}, \cmd{signals.rs}, \cmd{pcg.rs}, \cmd{echo.rs}, \cmd{anesthesia/}).
+\item \textbf{Values}: JSON files in \cmd{modules/} (\cmd{healthy\_dog.json}, \cmd{diseases/*.json}, \cmd{drugs/*.json}, \cmd{auscultation.json}, \cmd{echo.json}, \cmd{renal/renal\_model.json}, \cmd{variation.json}, \cmd{anesthesia/}). They are authoritative for the numbers.
+\item \textbf{Secondary reference}: the Python code in \cmd{reference/python/}, kept for cross-checking (golden, fixtures). It is cited here only for the history of the fits (\cmd{fit\_hemo.py}, \cmd{fit\_gas.py}, \cmd{fit\_mmvd.py}, \cmd{fit\_pk.py}).
+\end{itemize}
+
+\subsection{Unit conventions}
+Pressure in mmHg; volume in mL; time in s in the hemodynamics and the conduction, in h in the PK; flow in mL/s (cardiac output is reported in L/min); concentrations in mmol/L, except albumin (g/dL internally, g/L in the output), creatinine (\textmu mol/L), urea (mmol/L), drugs (mg/L); body weight \vp{bw} in kg; HR in /min; elastance in mmHg/mL; compliance in mL/mmHg; resistance in mmHg·s/mL.
+
+\textbf{Beware of the symbol $s$.} In the healthy patient, $s = \vp{bw}/20$ (allometric scaling factor, 20~kg reference dog). In a disease module, $s$ denotes the \emph{severity} (0 to 1). The two never coexist in the same formula.
+
+\subsection{Levels of evidence and levels of access}
+\textbf{Level of evidence} (\vp{evidence} field of the modules):
+\evA{} fitted to published measurements; \evB{} published bounds or criteria; \evC{} plausibility based on published ranges; \evD{} teaching placeholder, without a source.
+
+\textbf{Level of access} to the source, as declared by the documents of the repository:
+\acc{read} (full text read, often in PMC); \acc{abstract} (abstract only); \acc{search engine} (excerpt returned by a search engine, page not opened); \acc{repository} (information taken from the code or from a module, without an external source). The DOIs of the entries in \cmd{docs/journal/references.bib} were verified in OpenAlex on 17 November 2026; those that appear only in the notes of the modules or in the documents of 18 November have not all been verified (indicated case by case).
+
+\textbf{The ``undocumented'' label.} When neither the code, nor the module, nor a document of the repository gives the source of a value, this guide says so; it invents neither a source nor a value.
+
+%=====================================================================
+\section{Overview}
+%=====================================================================
+
+\subsection{Blocks of the model}
+\cmd{blocks.rs} attaches each parameter to the blocks (equations) in which it appears; the test \cmd{every\_parameter\_belongs\_to\_a\_block} checks that every parameter has a block and that every block has at least one parameter. Table~\ref{tab:blocs} lists them; the following sections follow roughly this order.
+
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}LP{2.8cm}@{}}
+\caption{Blocks of the model (\cmd{blocks.rs}) and main parameters.}\label{tab:blocs}\\
+\toprule
+Block (\cmd{Block}) & Main parameters & Section\\
+\midrule\endfirsthead
+\toprule
+Block (\cmd{Block}) & Main parameters & Section\\
+\midrule\endhead
+Patient & \vp{bw} & \ref{sec:patient}\\
+Left / right ventricle & \vp{ees_lv}, \vp{v0_lv}, \vp{a_lv}, \vp{b_lv}; \vp{ees_rv}, \vp{v0_rv}, \vp{a_rv}, \vp{b_rv}; \vp{ts_coef}, \vp{ts_restitution}, \vp{ca_tau}, \vp{ca_recirc}, \vp{ees_wide} & \ref{sec:coeur}\\
+Systemic circulation & \vp{c_ao}, \vp{z_ao}, \vp{l_ao}, \vp{c_sv}, \vp{ven_cap}, \vp{v0_ao}, \vp{v0_sv}, \vp{r_sys}, \vp{k_ra}; \vp{anemia_visc}, \vp{hb_ref} & \ref{sec:circ}, \ref{sec:decomp}\\
+Pulmonary circulation and LA & \vp{c_pa}, \vp{z_pa}, \vp{l_pa}, \vp{c_pv}, \vp{v0_pa}, \vp{v0_pv}, \vp{r_pul}, \vp{k_la}, \vp{edema_k} & \ref{sec:circ}, \ref{sec:oreillettes}\\
+Blood volume & \vp{bvf}, \vp{vol_shift} & \ref{sec:circ}\\
+Valves & \vp{r_valve}, \vp{a_mr}, \vp{a_ar}, \vp{a_tr}, \vp{a_pr}, \vp{mr_k}, \vp{mr_vref}, \vp{mr_amax} & \ref{sec:valves}\\
+Autonomic system, baroreflex and conduction & \vp{hr}, \vp{map_set}, \vp{baro_gain}, \vp{s0}, \vp{v0}, \vp{a_s}, \vp{a_v}, \vp{vagal_add}, \vp{vagal_block}, \vp{beta_block}, \vp{rsa_depth}, \vp{vag_noise}, \vp{sym_noise}, \vp{baro_sens}; conduction: \vp{sa_block}, \vp{af}, \vp{av_erp}, \vp{av_symp}\ldots & \ref{sec:auto}, \ref{sec:rythme}\\
+Ventilation and gas exchange & \vp{vco2}, \vp{va0}, \vp{vent_drive}, \vp{rr_mult}, \vp{aagrad}, \vp{fio2}, \vp{pb}, \vp{rq}, \vp{k_weak}, \vp{k_weak_vent} & \ref{sec:gaz}\\
+O$_2$ transport & \vp{hb}, \vp{p50}, \vp{hill_n} & \ref{sec:gaz}\\
+Acid-base (Stewart) & \vp{na}, \vp{k}, \vp{cl}, \vp{xa}, \vp{alb}, \vp{phos} & \ref{sec:gaz}\\
+Metabolism and lactate & \vp{vo2}, \vp{lact0}, \vp{glucose}, \vp{hypox_pvo2}, \vp{hypox_ees}; response to hypoxemia \vp{hypox_pao2}, \vp{hypox_pao2_sat}, \vp{hypox_n}, \vp{hypox_symp}, \vp{hypox_inotropy}, \vp{hypox_vaso} & \ref{sec:metab}, \ref{sec:decomp}\\
+Kidney & \vp{nephron_mass}, \vp{gfr0}, \vp{creat0}, \vp{urea0}, \vp{creat_vd}, \vp{urea_vd}; cardiorenal axis \vp{renal_co_auto}, \vp{renal_cvp_ref}, \vp{renal_k_cong}, \vp{renal_s_ref}, \vp{renal_k_symp} & \ref{sec:rein}\\
+Liver & \vp{hepatic_fn}, \vp{alt} & \ref{sec:foie}\\
+ECG & \vp{pr}, \vp{qrs}, \vp{qt}, \vp{r_amp}, \vp{t_amp}, \vp{p_amp} (and K$^+$) & \ref{sec:signaux}\\
+Thermoregulation, pupil, gastrointestinal tract, CNS & \vp{t_set}, \vp{t_amb}, \vp{warming}, \vp{anesth_mac}, \vp{light}, \vp{pupil_ew}, \vp{pupil_block}, \vp{musc_block}, \vp{gi_inhib}, \vp{sedation}, \vp{excitation} & \ref{sec:periph}\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Evaluation loop}
+Figure~\ref{fig:boucle} summarizes the sequence of one evaluation (\cmd{engine::evaluate}).
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=8mm, inner sep=3pt, font=\small, fill=black!4},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  node distance=6mm and 8mm]
+\node[box] (pat) at (-5.2,0) {Healthy patient\\\cmd{healthy\_dog.json}\\(allometry, variability)};
+\node[box] (dis) at (0,0) {Diseases\\(DSL effects\\on the parameters)};
+\node[box] (pk) at (5.2,0) {PK/PD (\cmd{timecourse})\\$C(t)$, $D$, $U_\text{eff}$\\$\to$ \cmd{apply\_drug\_effects}};
+\node[box, minimum width=4.2cm] (baro) at (0,-2.2) {Baroreflex\\(\cmd{evaluate\_once}, $\le 5$ passes)};
+\node[box] (cond) at (-2.8,-4.2) {Conduction\\(\cmd{rhythm.rs})};
+\node[box] (hemo) at (2.8,-4.2) {Hemodynamics\\6 compartments (\cmd{hemo.rs})};
+\node[box] (met) at (0,-6.4) {Metabolic downstream: gases, Stewart,\\lactate, kidney (\cmd{metabolic\_state})};
+\node[box] (dec) at (-6.0,-6.4) {Decompensation\\(fixed point $f_c$, $f_r$)\\and viability};
+\node[box] (sig) at (6.0,-6.4) {Signals: HRV, ECG,\\PCG; kinetic creatinine};
+\draw[arr] (pat) -- (dis);
+\draw[arr] (dis) -- (pk);
+\draw[arr] (pk.south) |- (baro.east);
+\draw[arr] (baro) -- node[left,font=\scriptsize]{HR, $s_\text{eff}$, $v_\text{eff}$} (cond);
+\draw[arr] (cond) -- node[below,font=\scriptsize]{beats, PR} (hemo);
+\draw[arr] (hemo) -- node[right,font=\scriptsize]{MAP $\to d$} (baro);
+\draw[arr] (hemo) -- node[right,font=\scriptsize]{CO, MAP, LAP} (met);
+\draw[arr] (met) -- node[below,font=\scriptsize]{pH, PvO$_2$, CPP} (dec);
+\draw[arr] (dec.north) |- node[pos=0.3,left,font=\scriptsize]{$E_{es}\cdot f_c$, $R_{sys}\cdot f_r$} (baro.west);
+\draw[arr] (met) -- (sig);
+\end{tikzpicture}
+\captionof{figure}{Evaluation loop. The return arrows are the two fixed points: baroreflex (command $d$) and decompensation (factors $f_c$, $f_r$).}\label{fig:boucle}
+\end{center}
+
+Outside this steady-state loop, four layers read its results without modifying it: the dynamic kidney (section~\ref{sec:reindyn}), the follow-up of a dog over time (section~\ref{sec:variation}), the anesthesia session (section~\ref{sec:anesth}) and echocardiography (section~\ref{sec:echo}).
+
+\textbf{Steps.}
+\begin{enumerate}
+\item \textbf{Patient.} Each parameter of \cmd{healthy\_dog.json} is an expression of $s = \vp{bw}/20$; fourteen parameters receive a lognormal multiplier with mean 1 (section~\ref{sec:patient}).
+\item \textbf{Diseases.} Each module draws a severity and its draws (\vp{draws}), computes its \vp{let} expressions, then applies its effects in order (\vp{mul} or \vp{add}, \vp{when}, \vp{clamp}).
+\item \textbf{Drugs.} \cmd{pkpd::timecourse} integrates the PK and the volume state of the diuretic; \cmd{apply\_drug\_effects} applies, for the requested time point, the therapeutic effects (variable $E$) and then the toxic effects (variable $T$).
+\item \textbf{Evaluation} (\cmd{engine::evaluate}): decompensation fixed point around \cmd{evaluate\_once}, which itself contains the baroreflex fixed point; each pass of the baroreflex simulates the conduction and then the hemodynamics; the metabolic downstream is computed on the last pass.
+\item \textbf{Viability.} A nonviable state raises the error \cmd{Error::NonViable} with a cause (section~\ref{sec:decomp}).
+\item \textbf{Signals} (\cmd{signals.rs}, \cmd{autonomic.rs}, \cmd{pcg.rs}): autonomic simulation at 20~Hz (HRV), ECG built from the conduction, heart sounds; kinetic creatinine and urea in the time courses (\cmd{kinetics.rs}).
+\end{enumerate}
+
+\textbf{Numerical integration.} Hemodynamics: adaptive-step Dormand--Prince 5(4) (\cmd{ode.rs}, interpolant and step-size control of \cmd{scipy.integrate.RK45}), $\vp{rtol} = \vp{atol} = 10^{-6}$, maximum step 4~ms; PK: same integrator, $\vp{rtol} = 10^{-8}$, $\vp{atol} = 10^{-10}$, restarted at each dose and each recording time point. Explicit method: a module making the system stiff would require another solver.
+
+%=====================================================================
+\section{Healthy patient and allometry}\label{sec:patient}
+%=====================================================================
+
+\textbf{Role.} To provide the parameters of a healthy dog of any body weight. \cmd{healthy\_dog.json} (version 1.0.0, \vp{reference_bw_kg} = 20, imposed by the schema) gives each parameter as an expression of $s$.
+
+\textbf{Scaling laws adopted} (as read from the expressions of the JSON):
+\begin{itemize}
+\item HR, VO$_2$ and VCO$_2$ per kg: $\propto s^{-0.25}$ ($\vp{hr} = 87\,s^{-0.25}$, $\vp{vo2} = 5.5\,s^{-0.25}$~mL/min/kg, $\vp{vco2} = 4.6\,s^{-0.25}$);
+\item volumes and compliances: $\propto s$; elastances and diastolic stiffnesses ($\vp{ees}$, $b$): $\propto 1/s$;
+\item resistances: $\propto s^{-0.75}$ ($\vp{r_sys} = 1.7925/s^{0.75}$), so that flows vary as $s^{0.75}$; drug clearance follows $\vp{bw}^{0.75}$ (section~\ref{sec:pk});
+\item aortic impedance and inertance: $\vp{z_ao} \propto s^{-2/3}$ and $\vp{l_ao} \propto s^{-1/3}$ (related to the aortic area and diameter, $\propto \vp{bw}^{2/3}$ and $\vp{bw}^{1/3}$); effective regurgitant orifices (cm$^2$) multiplied by $s^{0.75}$ in the hemodynamics (scale of the flows);
+\item the rest is independent of body weight (concentrations, $a$ of the ventricles, thresholds).
+\end{itemize}
+
+\textbf{Interindividual variability.} Multiplier $z = \exp(\mathcal N(-\sigma^2/2, \sigma^2))$, with mean 1, applied to: \vp{ees_lv} ($\sigma$ 0.08), \vp{r_sys} (0.08), \vp{c_ao} (0.10), \vp{hr} (0.06), \vp{hb} (0.06), \vp{creat0} (0.10), \vp{gfr0} (0.08), \vp{aagrad} (0.20), \vp{vco2} (0.05), \vp{na} (0.006), \vp{k} (0.05), \vp{cl} (0.01), \vp{alb} (0.06), \vp{alt} (0.25). Source of the $\sigma$ values: undocumented (choice of the module). Deterministic mode (golden, verifications): $z = 1$.
+
+\textbf{Fitting of the healthy dog.} The values are not all sourced one by one. Two secondary scripts set parameters by least squares on published targets (\cmd{calibration/targets.json}):
+\begin{itemize}
+\item \cmd{fit\_hemo.py}: \vp{r_sys}, \vp{vol_shift}, \vp{ees_lv}, \vp{r_pul}, \vp{b_lv} on MAP 103, CO (CI 4.42 L/min/m$^2$ $\times$ body surface area), PAP 14, LAP 5.5 (Haskins 2005) and EF 0.55 (source of the EF undocumented);
+\item \cmd{fit\_gas.py}: \vp{xa} and \vp{va0} on pH 7.38 and PaCO$_2$ 40.2 (Haskins 2005).
+\end{itemize}
+The other unconstrained elastances, compliances and volumes have no source in the repository.
+
+\begin{tabularx}{\linewidth}{@{}P{2.3cm}P{2.6cm}P{2.1cm}LP{0.6cm}@{}}
+\caption{Parameters of the healthy dog (\cmd{healthy\_dog.json}): expression, value at 20~kg, declared source.}\label{tab:sain}\\
+\toprule
+Parameter & Expression & Unit & Source (access) & Ev.\\
+\midrule\endfirsthead
+\toprule
+Parameter & Expression & Unit & Source (access) & Ev.\\
+\midrule\endhead
+\multicolumn{5}{@{}l}{\emph{Heart}}\\
+\vp{hr} & $87\,s^{-0.25}$ & /min & HR 87, Haskins 2005 (97 conscious dogs; \acc{abstract}) & A\\
+\vp{ees_lv}, \vp{ees_rv} & $4.4915/s$; $1.6/s$ & mmHg/mL & \vp{ees_lv} fitted (\cmd{fit\_hemo.py}); \vp{ees_rv} undocumented & C\\
+\vp{v0_lv}, \vp{v0_rv} & $4\,s$; $6\,s$ & mL & undocumented & --\\
+\vp{a_lv}, \vp{a_rv} & 1.0; 0.4 & mmHg & undocumented & --\\
+\vp{b_lv}, \vp{b_rv} & $0.028137/s$; $0.05/s$ & 1/mL & \vp{b_lv} fitted (\cmd{fit\_hemo.py}) & C\\
+\vp{ts_coef}, \vp{act_gamma}, \vp{tr_frac} & 0.25; 0.55; 0.35 & -- & fitted on 18 November 2026 to the systolic and diastolic intervals of the conscious dog (Table~\ref{tab:sti}) & C\\
+\vp{emd_v} & 0.022 s & s & onset of Q $\to$ onset of the LV pressure rise $22 \pm 4$~ms, $n = 56$ (Kettunen 1985, \acc{abstract}); $\approx 30$~ms (Strik 2012, \acc{read}) & B\\
+\vp{emd_a} & 0 & s & no value in the healthy dog (PA-TDI only in dogs with heart disease, Neves 2018) & D\\
+\vp{ts_restitution} & 0.1 & -- & undocumented & D\\
+\vp{ca_tau} & 0.12 s & s & in situ mechanical restitution, closed chest, instrumented conscious dog: $\tau = 122 \pm 26$~ms under ventricular pacing, $64 \pm 11$~ms under atrial pacing, $n = 9$ (Freeman \& Colston 1990, \acc{abstract}); 82~ms (Prabhu 1998) & C\\
+\vp{ca_recirc} & 0.6 & -- & structure: Schouten 1987, Wier 1986; value: placeholder & D\\
+\vp{ees_wide} & 0.8 & -- & activation outside the Purkinje system: d$P$/d$t_\text{max}$ $-22$\% in acute LBBB (Vernooy 2007, cited by Strik 2012, \acc{read}); peak LVP $-26 \pm 10$\% with RV free-wall pacing (Burkhoff 1986, \acc{abstract}); end-systolic LVP $-11$\% with RV apical pacing (Zhou 2014, \acc{read}) & C\\
+\multicolumn{5}{@{}l}{\emph{Vessels and blood volume}}\\
+\vp{c_ao} & $1.4\,s$ & mL/mmHg & fitted on 24 November 2026 together with \vp{z_ao} and \vp{l_ao} to MAP (Haskins 2005), pulse pressure (Meyer 2010, telemetry: 44--46 $\pm$ 8~mmHg, \acc{read}) and Doppler aortic velocity ($\approx 1.2$~m/s); previously 0.7 & C\\
+\vp{z_ao}, \vp{l_ao} & $0.08\,s^{-2/3}$;\newline $0.00035\,s^{-1/3}$ & mmHg·s/mL;\newline mmHg·s$^2$/mL & characteristic impedance $\rho c/A$ and inertance $\rho\ell/A$ (aortic area from Brown 2003); fitted together (section~\ref{sec:circ}) & C\\
+\vp{z_pa}, \vp{l_pa} & $0.02\,s^{-2/3}$;\newline $0.0013\,s^{-1/3}$ & mmHg·s/mL;\newline mmHg·s$^2$/mL & pulmonary windkessel (24 November 2026): fitted to the acceleration time of pulmonary flow (section~\ref{sec:circ}) & C\\
+\vp{c_sv} & $55\,s$ & mL/mmHg & undocumented & --\\
+\vp{c_pa} & $2.5\,s$ & mL/mmHg & PAP of the conscious dog 20.0/12.8/6.4~mmHg (systolic/mean/diastolic, medians, $n = 7$; Yuchi 2021, \acc{read}); model 19.5/13.7/7.8 (1.5 gave 22/13.5/5.6 and pulmonary flow in diastole) & C\\
+\vp{c_pv} & $5\,s$ & mL/mmHg & undocumented & --\\
+\vp{v0_ao}, \vp{v0_sv}, \vp{v0_pa}, \vp{v0_pv} & $150\,s$; $900\,s$; $60\,s$; $120\,s$ & mL & undocumented & --\\
+\vp{ven_cap} & 1.0 & -- & relative capacitance (1 = baseline) & --\\
+\vp{r_sys}, \vp{r_pul} & $1.7925/s^{0.75}$;\newline $0.15626/s^{0.75}$ & mmHg·s/mL & fitted (\cmd{fit\_hemo.py}) to Haskins 2005; \vp{r_sys} includes \vp{z_ao} & A\\
+\vp{bvf}, \vp{vol_shift} & 1.0; $-22.43\,s$ & --; mL & \vp{vol_shift} fitted (\cmd{fit\_hemo.py}) & C\\
+\multicolumn{5}{@{}l}{\emph{Valves and atria}}\\
+\vp{r_valve} & $0.03/s^{0.75}$ & mmHg·s/mL & undocumented & --\\
+\vp{a_mr}, \vp{a_ar},\newline \vp{a_tr}, \vp{a_pr} & $10^{-4}$; $4\cdot 10^{-5}$ (the other three) & cm$^2$ & effective regurgitant orifices of the healthy dog: leaks of the same order as the former conductances at 100~mmHg (placeholders) & D\\
+\vp{mr_k}, \vp{mr_vref} & 4; $68.5\,s$ & --; mL & Yoran 1979 (form); fitted with MMVD 2.0.0 (section~\ref{sec:valves}) & C\\
+\vp{mr_amax} & 1.5 & cm$^2$ & anatomical bound of the dynamic mitral orifice (about one fifth of the annulus at 20~kg) & D\\
+\vp{k_la}, \vp{k_ra} & 1.45; 0.29 & -- & \vp{k_la}: E/A $\approx 1.39$, $n = 53$, 10.3390/ani15111524; \vp{k_ra} $= 0.2\,\vp{k_la}$, placeholder & C / D\\
+\vp{ta_atr}, \vp{tra_atr} & 0.09; 0.06 & s & undocumented & D\\
+\multicolumn{5}{@{}l}{\emph{Autonomic system and baroreflex}}\\
+\vp{map_set} & 103 & mmHg & MAP 103, Haskins 2005 & A\\
+\vp{baro_gain}, \vp{baro_sens} & 1.0; 1.0 & -- & undocumented & D\\
+\vp{s0}, \vp{v0} & 0.2; 0.6 & -- & reference tone ($S_\text{REF}$, $V_\text{REF}$ of \cmd{engine.rs}) & D\\
+\vp{a_s}, \vp{a_v} & 0.4; 0.75 & -- & undocumented & D\\
+\vp{rsa_depth} & 0.64 & -- & RSA (inspiratory peak $-$ expiratory trough)/mean HR $= 40.1 \pm 4.5$\%, $n = 23$ conscious dogs (Grosso 2021, \acc{abstract}); model 40\% (0.95 gave 56\%). RMSSD 165~ms, within $259 \pm 120$ (Bogucki 2015) & C\\
+\vp{vag_noise}, \vp{sym_noise} & 0.025; 0.14 & -- & global HRV fit to Bogucki 2015 (\acc{read}); \vp{sym_noise} refitted from 0.22 to 0.14 on 18 November 2026 with the baroreflex solver: LF/HF of the cohort 0.57 $\to$ 0.31 (target $0.28 \pm 0.11$), SDNN, RMSSD and RR within $\pm 1$~SD & C\\
+\multicolumn{5}{@{}l}{\emph{Gases, acid-base, metabolism}}\\
+\vp{vo2}, \vp{vco2} & $5.5\,s^{-0.25}$; $4.6\,s^{-0.25}$ & mL/min/kg & target VO$_2$ 5.4 ``derived from published REE values'' (PMC6095264, \cmd{targets.json}); VCO$_2$ undocumented & C\\
+\vp{va0} & 0.0748 & L/min/kg & fitted (\cmd{fit\_gas.py}) & C\\
+\vp{aagrad}, \vp{edema_k} & 3; 4 & mmHg; mmHg/mmHg & undocumented & D\\
+\vp{fio2}, \vp{pb}, \vp{rq} & 0.21; 760; 0.84 & --; mmHg; -- & usual constants & --\\
+\vp{hb} & 15 & g/dL & undocumented & --\\
+\vp{p50}, \vp{hill_n} & 30; 2.7 & mmHg; -- & P50 $30.0 \pm 1.3$, Cambier 2004 (\acc{abstract}); $n$ not verified & A / --\\
+\vp{na}, \vp{k}, \vp{cl} & 150; 4.1; 113.6 & mmol/L & Constable \& Stämpfli 2005 (targets 150.7; 4.07; 113.6; \acc{abstract}) & A\\
+\vp{alb}, \vp{phos} & 3.77 g/dL; 1.42 & --; mmol/L & idem (37.7 g/L; 1.42) & A\\
+\vp{xa} & $-2.48$ & mmol/L & fitted (\cmd{fit\_gas.py}) & C\\
+\vp{lact0}, \vp{glucose}, \vp{alt} & 1.2; 5.2; 45 & mmol/L; mmol/L; U/L & undocumented & --\\
+\multicolumn{5}{@{}l}{\emph{Kidney and liver}}\\
+\vp{nephron_mass}, \vp{hepatic_fn} & 1; 1 & -- & relative functions & --\\
+\vp{gfr0} & 3.5 & mL/min/kg & undocumented; compared with Bexfield 2008, Kelley 2022, Kelly 2016 (OK, upper end of the range) & C\\
+\vp{creat0}, \vp{urea0} & 75; 5 & \textmu mol/L; mmol/L & undocumented & --\\
+\vp{creat_vd}, \vp{urea_vd} & 0.539; 0.66 & L/kg & Collignon 2012 (\acc{abstract}, $n = 50$); Bowsher 1985 (\acc{abstract}) & B\\
+\multicolumn{5}{@{}l}{\emph{Integrated responses (20--21 November 2026)}}\\
+\vp{hypox_pao2},\newline \vp{hypox_pao2_sat},\newline \vp{hypox_n} & 50; 15; 3 & mmHg; mmHg; -- & threshold, saturation and shape of the response to hypoxemia (section~\ref{sec:decomp}); shape D & C\\
+\vp{hypox_symp},\newline \vp{hypox_inotropy},\newline \vp{hypox_vaso} & 6; 3; 0.9 & -- & Krebs 1999, Krasney \& Koehler 1977 (\acc{abstracts}); Hubloue 2004 (\acc{read}) & C\\
+\vp{renal_co_auto} & 0.8 & -- & autoregulation of GFR with respect to flow, sweep against Adin 2021 (creatinine $+23.9 \pm 12.4$\% at 24~h, \acc{read}) & C\\
+\vp{renal_k_symp},\newline \vp{renal_s_ref} & 1.4; 0.2 & -- & Martinelli 2016, Adin 2020, Kaplan 2022 (\acc{read}); Nicolle 2007 (\acc{abstract}) & C\\
+\vp{renal_k_cong},\newline \vp{renal_cvp_ref} & 0; 15 mmHg & --; mmHg & congestion without effect on filtration up to 30~mmHg (Fiksen-Olsen 1991, \acc{abstract}) & C\\
+\vp{anemia_visc},\newline \vp{hb_ref} & 1.0; 15 g/dL & -- & viscosity in anemia: Rooney 1993 (\acc{abstract}), Champion 2011 (\acc{read}) & C\\
+\vp{rr_mult} & 1 & -- & respiratory rate multiplier (pneumonia) & --\\
+\multicolumn{5}{@{}l}{\emph{ECG}}\\
+\vp{pr}, \vp{qrs}, \vp{qt} & 0.12; 0.045; 0.20 & s & Lerdweeraphon 2020 (\acc{read}); Bispo 2025 (\acc{read}); Santos 2024 & A\\
+\vp{p_amp}, \vp{r_amp}, \vp{t_amp} & 0.2; 1.7; 0.3 & mV & idem & A\\
+\bottomrule
+\end{tabularx}
+
+The conduction and decompensation parameters of the same file are given in sections~\ref{sec:rythme} and~\ref{sec:decomp}. The level of evidence per parameter is not a field of the patient JSON: the ``Ev.'' column reports what the provenance notes and the verification reports say, ``--'' meaning that no document assigns one.
+
+\textbf{Output values of the healthy 20~kg dog} (deterministic mode, engine of 24 November 2026, \cmd{vetsim-cli eval -{}-bw 20}): HR 86.7/min; MAP 103.2~mmHg (SAP/DAP 132/88, pulse pressure 44); CO 3.30~L/min; SV 38.8~mL; EF 0.58; LAP 5.4~mmHg; mean PAP 14.0~mmHg; CVP 4.8~mmHg; pH 7.380; PaCO$_2$ 40.2~mmHg; PaO$_2$ 98.9~mmHg; K$^+$ 4.1~mmol/L; creatinine 75~\textmu mol/L; GFR 70~mL/min. Peak aortic velocity (\cmd{echo} API, $v = Q/A$): 1.27~m/s. The regurgitant fraction of 2\% is the closing backflow of the valves (inertial flow decaying to zero), not a leak.
+
+\limite{Healthy MAP refitted to 103 (Haskins) on 18 November 2026, together with the systolic timing (it had been 109.4 since $\vp{ts_coef}$ 0.325), then preserved by the arterial fit of 24 November 2026. Haskins 2005 was read only as an abstract (means without standard deviation); the target CO comes from the CI through a body surface area formula. Heterogeneous reference population (breeds, methods). This is fitting, not prospective validation: no data are held out.}
+
+%=====================================================================
+\section{Heart: left and right ventricles}\label{sec:coeur}
+%=====================================================================
+
+\textbf{Role.} Time-varying elastance pump, one for each ventricle; linear end-systolic relation, exponential end-diastolic relation.
+
+\subsection{Activation and duration of systole}
+Regular rhythm (\cmd{hemo::activation\_g}): period $T = 60/\text{HR}$, $t_c = t \bmod T$, systole $t_s = \vp{ts_coef}\sqrt{T}$, relaxation $t_r = \vp{tr_frac}\,t_s$,
+\begin{equation}
+e(t) = \begin{cases}
+\tfrac12\bigl(1 - \cos(\pi (t_c/t_s)^{\gamma})\bigr) & 0 \le t_c < t_s,\\
+\tfrac12\bigl(1 + \cos(\pi (t_c - t_s)/t_r)\bigr) & t_s \le t_c < t_s + t_r,\\
+0 & \text{otherwise.}
+\end{cases}
+\end{equation}
+with $\gamma = \vp{act_gamma}$: $\gamma < 1$ steepens the onset of contraction. The origin $t_c = 0$ is the \emph{mechanical onset}: onset of the QRS drawn by the ECG + \vp{emd_v} (\cmd{hemo::mech\_offset}); atrial contraction begins \vp{emd_a} after the onset of the P wave.
+
+\textbf{Refitting of the timing (18 November 2026).} The animated heart showed an isovolumic contraction of 90~ms, a pre-ejection period (PEP, from the onset of the QRS to aortic valve opening) of 110 to 136~ms, an isovolumic relaxation time (IVRT) of 88~ms and a Tei index of 1.0, with a d$P$/d$t_\text{max}$ of 1,670~mmHg/s. With $\vp{ts_coef} = 0.25$ (previously 0.325), $\gamma = 0.55$ and $\vp{tr_frac} = 0.35$ (0.4), followed by the global refit of \vp{r_sys}, \vp{vol_shift}, \vp{ees_lv}, \vp{r_pul} and \vp{b_lv} to the same targets as \cmd{fit\_hemo.py} (MAP 103, CI 4.42~L/min/m$^2$, PAP 14, LAP 5.5, EF 0.55), the healthy 20~kg dog at 87/min gives the values of Table~\ref{tab:sti}. MAP 103.0 (previously 109.4), d$P$/d$t_\text{max}$ 2,840~mmHg/s.
+
+\begin{table}[h]\centering\small
+\caption{Intervals of the left and right cardiac cycle, healthy dog: model and references.}\label{tab:sti}
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+Interval & Model & Reference (dog, access)\\
+\midrule
+Aortic PEP & 54 ms & $58.8 \pm 4.8$ (SE), $n = 12$, conscious (Trikhun 2020, \acc{read}); $33 \pm 26$, $n = 14$ (Gicana 2022, \acc{read})\\
+LV ejection time & 178 ms & $170.6 \pm 18.4$ at 102/min (Gicana 2022); 173 (168--179), $n = 45$ (Baumwart 2005, \acc{abstract})\\
+IVRT & 61 ms & $61.4 \pm 9.7$, $n = 49$, conscious (Favier 2025, \acc{read})\\
+Isovolumic contraction & 35 ms & --\\
+LV Tei index & 0.54 & $0.42 \pm 0.22$ (Gicana); 0.41 (Baumwart); $0.54 \pm 0.20$ (Guglielmini 2019, \acc{read})\\
+Mitral closure $\to$ opening & 273 ms & $239.7 \pm 34.2$ at 102/min (Gicana)\\
+Pulmonary PEP and ejection & 33; 204 ms & $52.8 \pm 2.0$ (SE); $147 \pm 8$ (Trikhun); RV ejection 187 (182--192) (Baumwart)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Propagation of activation and RV delay (2 December 2026).} Both ventricles used to receive the same activation: the RV, facing a low diastolic pulmonary pressure, opened the pulmonary valve 22~ms before the aortic valve (pulmonary PEP 33--34~ms versus $52.8 \pm 2.0$ in Trikhun). The activation of a ventricle is now the mean of the local activations over its depolarization window:
+\begin{equation}
+e_k(t) = \frac{1}{w}\int_{d_k}^{d_k + w} e(t - \tau)\,\mathrm{d}\tau,\qquad w = \vp{act_spread}\cdot\text{QRS},\quad d_\text{LV} = 0,\quad d_\text{RV} = \vp{rv_delay},
+\end{equation}
+computed by the 8-point midpoint rule ($w = 0$: $e_k(t) = e(t - d_k)$; QRS $\times$ 2.2 for a wide-QRS beat). An RV delay of 16~ms gives an aortic PEP of 58~ms, a pulmonary PEP of 52~ms and a mitral $\to$ tricuspid closure delay of 22~ms, equal to the splitting of S1 fitted independently to the phonocardiograms (\cmd{s1.split\_s}). The spread \vp{act_spread} delays both valves by the same amount and does not correct the gap; a myocardial viscosity would act only during the ejection phase ($\mathrm{d}V/\mathrm{d}t \neq 0$) and would not shift the opening. Both parameters are set to 0 in the module until the golden is regenerated (15 values of \vp{lv_edp} affected, see \cmd{PROVENANCE.md}).
+
+\subsection{Ventricular pressure}
+\begin{equation}
+P_v = e_\text{act}\,E_{es}\,(V - V_0) + (1 - e)\,a\left(\exp\bigl(\mathrm{clip}(b\,(V - V_0), -20, 8)\bigr) - 1\right),
+\end{equation}
+with $(E_{es}, V_0, a, b) = (\vp{ees_lv}, \vp{v0_lv}, \vp{a_lv}, \vp{b_lv})$ for the LV and the \vp{_rv} counterparts for the RV. In regular rhythm $e_\text{act} = e$.
+
+\subsection{Irregular rhythm: beat by beat}
+When conduction is not 1:1 sinus conduction (section~\ref{sec:rythme}), each beat $i$ has its own systole and amplitude (\cmd{hemo::beat\_schedule}):
+\begin{align}
+t_{s,i} &= \vp{ts_coef}\sqrt{T_0}\,\bigl(RR_i/T_0\bigr)^{\vp{ts_restitution}}, \qquad t_{r,i} = \vp{tr_frac}\,t_{s,i},\\
+x &= \exp\bigl(-\max(0, RR_i - t_{s,i-1})/\vp{ca_tau}\bigr),\quad \text{rel} = u\,(1 - x),\quad u \leftarrow u\,x + \rho\,\text{rel} + (1 - \rho),\\
+c_i &= \text{rel}\times\begin{cases}\vp{ees_wide} & \text{wide QRS}\\ 1 & \text{otherwise}\end{cases},\qquad u_0 = \frac{1}{1 - \exp(-(T_0 - t_{s,0})/\vp{ca_tau})},
+\end{align}
+with $\rho = \vp{ca_recirc}$ and $T_0$ the mean period. This is a two-compartment Ca$^{2+}$ recirculation model: at steady state $c = 1$ at any rate; a premature beat releases less (restitution), the next one more (post-extrasystolic potentiation). At time $t$, $e$ is the maximum of the activations of the last two beats and $e_\text{act}$ the maximum of the $c_j\,e_j$.
+
+\sources{Structure of the calcium model: Schouten 1987, Biophys J, 10.1016/s0006-3495(87)83307-6; principle: Wier 1986, J Physiol, 10.1113/jphysiol.1986.sp016167; potentiation: Cooper 1993, Circulation, 10.1161/01.cir.88.6.2962; wide-QRS dyssynchrony: Prinzen 1999, JACC, 10.1016/s0735-1097(99)00068-6 (DOIs verified in OpenAlex, access not specified). \vp{ts_coef}: PMC9394128 (beagle, $n = 14$). \vp{ees_lv}, \vp{b_lv}: fitted globally (\cmd{fit\_hemo.py}).}
+
+\textbf{Status.} \vp{ca_recirc}, \vp{ts_restitution}, \vp{emd_a}: \evD{}. \vp{ts_coef}, \vp{act_gamma}, \vp{tr_frac}, \vp{ca_tau}, \vp{ees_wide}: \evC{}. \vp{emd_v}: \evB{}.
+
+\textbf{Premature beats (verification of 18 November 2026).} On 19 isolated VPCs (patient with VPCs, severity 0.8, $6 \times 30$~s):
+\begin{itemize}
+\item \textbf{ECG.} QRS of 82~ms ($\pm 2\sigma$ bounds), versus 44~ms in sinus rhythm; discordant T wave (about $-0.5$~mV, versus $+0.3$).
+\item \textbf{Stroke volume as a function of coupling.} Zero below a coupling interval of about 300~ms, then 21 to 32\% of the sinus SV around 380--410~ms and 45 to 70\% from 450 to 640~ms. The pulse deficit is indeed present.
+\item \textbf{Potentiation.} The following beat is potentiated: $c$ up to 1.34, SV up to $+36$\%.
+\end{itemize}
+Benchmark: the SV of the VPC is 2.5 to 4.1~mL at a coupling interval of 200~ms, and 10.2 to 14.8~mL at 375~ms, versus 16.4 to 17.3~mL under regular pacing at 400~ms (Potfay 2015, PMC4618025, \acc{read}). These dogs were anesthetized, open-chest: aortic pressure there is lower than in the conscious dog being modeled, which favors early ejection. The model remains below these values between 300 and 380~ms.
+
+\limite{The elastance model represents neither the Frank--Starling preload recruitable beyond the $E_{es}$ relation, nor active relaxation (lusitropy): the sympathetic system and pimobendan act only on $E_{es}$. The compensatory pause after a VPC is often incomplete and interpolated VPCs are frequent, because the AV node remains refractory only for \vp{av_erp} (0.15~s, fitted to AF) and retrograde penetration of the VPC into the junction is not represented. No quantitative canine data were found on the frequency of complete pauses; according to Shoureshi 2023 (PMC10513922, \acc{read}), the dog does not appear to conduct retrogradely to the atria during VPCs. The RV--PA gradient in systole reaches 8~mmHg (valvular resistance common to the four valves).}
+

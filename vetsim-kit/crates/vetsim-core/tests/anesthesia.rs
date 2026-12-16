@@ -293,8 +293,9 @@ fn surgical_stimulus_activates_sympathetic_and_analgesia_blunts_it() {
         dh0 > 3.0 && dm0 > 3.0,
         "réponse sans analgésie : FC +{dh0}, PAM +{dm0}"
     );
+    // le fentanyl n'agit sur ν que par son antinociception (pas par l'épargne de MAC ; Thomas 2025)
     assert!(
-        nu1 < 0.75 * nu0 && dh1 < dh0 && dm1 < dm0,
+        nu1 < 0.8 * nu0 && dh1 < dh0 && dm1 < dm0,
         "fentanyl : ν {nu0} → {nu1}, FC +{dh0} → +{dh1}, PAM +{dm0} → +{dm1}"
     );
     assert!(nu2 < 0.2 * nu0, "bloc : ν {nu0} → {nu2}");
@@ -394,6 +395,34 @@ fn atipamezole_reverses_dexmedetomidine() {
     assert!(h0 < 0.7 * 87.8, "bradycardie {h0}");
     assert!(a1 < 0.5 * a0, "sédation {a0} → {a1} sous atipamézole");
     assert!(h1 > h0);
+}
+
+/// Clairance de la dexmédétomidine décroissante avec la concentration : à débit six fois plus élevé,
+/// la concentration d'équilibre est plus de six fois plus haute (Pascoe 2006 : 0,198 et 1,903 ng/mL
+/// à 0,5 et 3 µg/kg/h, rapport 9,6).
+#[test]
+fn dexmedetomidine_clearance_falls_with_concentration() {
+    let cp = |rate_mg_kg_h: f64| {
+        let mut s = session();
+        s.apply(Event::Cri {
+            agent: "dexmedetomidine".into(),
+            mg_per_kg_h: rate_mg_kg_h,
+        })
+        .unwrap();
+        let sn = run(&mut s, 5400.0, 30.0);
+        sn.agents
+            .iter()
+            .find(|x| x.id == "dexmedetomidine")
+            .unwrap()
+            .cp
+    };
+    let (lo, hi) = (cp(0.0005), cp(0.003));
+    assert!(lo > 0.0, "concentration {lo}");
+    assert!(
+        hi / lo > 7.0 && hi / lo < 14.0,
+        "rapport des concentrations {} pour un rapport des débits de 6",
+        hi / lo
+    );
 }
 
 #[test]

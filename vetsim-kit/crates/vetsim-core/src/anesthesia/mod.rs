@@ -24,6 +24,7 @@
 //! **Douleur.** Stimulus `N` (scénario chirurgical) atténué par les blocs locorégionaux et
 //! amplifié par la sensibilisation `S` ; nociception nette `ν = N·(1 − A_méd)·(1 − A_prof)` ;
 //! ses effets (sympathique, VO2, ventilation, glycémie) sont des effets JSON (`NU`, `STRESS`,
+//! l'activation sympathique `STRESS` montant vite et retombant lentement,
 //! `S`). Mouvement si `u < 1/(1 + (Δ/N)^γ)` (tirage `u` à chaque stimulus, graine explicite).
 //!
 //! Usage pédagogique uniquement ; aucun résultat ne sert à décider d'une anesthésie réelle.
@@ -1120,8 +1121,12 @@ impl Session {
         let pd = self.pd_summary();
         let depth = self.depth(&pd);
         let (n_eff, moving) = self.stimulus(&depth);
+        // Blocage de la réponse autonome par la profondeur hypnotique seule (multiples de MAC,
+        // corrigés de la température), sans l'épargne de MAC `R` : un analgésique agit ici par
+        // `antinoc`, pas deux fois, et un sédatif non analgésique n'émousse pas la réponse.
         let a_depth = {
-            let x = math::pow(depth.delta.max(0.0), self.model.bar_hill);
+            let h = depth.hypnotic / self.temp_factor();
+            let x = math::pow(h.max(0.0), self.model.bar_hill);
             x / (math::pow(self.model.mac_bar, self.model.bar_hill) + x)
         };
         let nu_target = n_eff * (1.0 - pd.antinoc) * (1.0 - a_depth);
@@ -1495,7 +1500,11 @@ impl Session {
             let an = a.anesthesia.as_ref();
             let ka_im = an.and_then(|x| x.im).map_or(0.0, |r| r.ka_per_h / 60.0);
             let ka_sc = an.and_then(|x| x.sc).map_or(0.0, |r| r.ka_per_h / 60.0);
-            let (cl, q) = (k.cl / 60.0, k.q / 60.0); // L/min
+            let (mut cl, q) = (k.cl / 60.0, k.q / 60.0); // L/min
+            if let Some(cs) = an.and_then(|x| x.clearance_saturation) {
+                // clairance décroissante avec la concentration plasmatique (dexmédétomidine)
+                cl *= cs.factor(y[i + 2] / k.vc, self.shift(j));
+            }
             let input = self.cri[j] * bw / 60.0 + self.push_now[j]; // mg/min
             dy[i] = -ka_im * y[i];
             dy[i + 1] = -ka_sc * y[i + 1];
@@ -1546,7 +1555,15 @@ impl Session {
         let cap = vfrc + 0.863 * blood_dl * u.dca_dp(pao2.max(0.0));
         dy[o + 1] = (u.va * (u.pio2 - pao2) - 0.863 * u.vco2 / u.rq) / cap;
         dy[o + 2] = (u.nu_target - y[o + 2]) / (m.tau_nu_s / 60.0);
-        dy[o + 3] = (y[o + 2] - y[o + 3]) / m.tau_stress_min;
+        // activation sympathique : elle s'installe avec le stimulus (tau_stress_up_min) et
+        // retombe lentement une fois le stimulus fini (tau_stress_min), d'où une ligne de base
+        // qui monte d'un temps opératoire au suivant (Höglund 2014)
+        let tau_stress = if y[o + 2] > y[o + 3] {
+            m.tau_stress_up_min
+        } else {
+            m.tau_stress_min
+        };
+        dy[o + 3] = (y[o + 2] - y[o + 3]) / tau_stress;
         dy[o + 4] = m.sens_rate_per_min * y[o + 2] * (1.0 - y[o + 4]) * (1.0 - u.nmda)
             - y[o + 4] / (m.sens_tau_h * 60.0);
         // vasoconstriction thermorégulatrice : l'excès de pertes de l'anesthésie s'éteint quand la

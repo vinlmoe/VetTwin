@@ -99,6 +99,8 @@ Les effets hémodynamiques du propofol et de l'alfaxalone sont plasmatiques ($EP
 (intubation à 140 s, Cattai 2018).
 Un antagoniste multiplie toutes les EC50 de ses cibles par $1 + \sum C_{e,ant}/K_i$ (antagonisme compétitif).
 
+\textbf{Clairance dépendante de la concentration (12/12/2026).} Un agent peut déclarer un bloc \vp{clearance_saturation} : sa clairance vaut alors $CL \cdot \bigl(f_{min} + (1 - f_{min})/(1 + (C_p/C_{50})^h)\bigr)$, où $CL$ est la clairance du bloc \vp{pk}, atteinte à concentration nulle. Seule la dexmédétomidine l'utilise ($CL = 45$~mL/min/kg, $f_{min} = 0{,}2$, $C_{50} = 2$~ng/mL, $h = 1$) : les clairances publiées chez le chien vont de 8~mL/min/kg après un bolus de 5~µg/kg (Dent 2019) à 42 en perfusion de 0,5~µg/kg/h (déduite de Pascoe 2006), et un antagoniste périphérique fait plus que la doubler (Bennett 2016). Un antagoniste de l'agent multiplie $C_{50}$ comme ses EC50 : l'atipamézole accélère donc l'élimination de la dexmédétomidine. Forme et constantes calées, mécanisme admis.
+
 \subsection{Stocks de CO$_2$ et d'O$_2$}
 \[
 C_{CO_2}\,\frac{\dd P_aCO_2}{\dd t} = \dot V_{CO_2} - \frac{\dot V_A\,P_aCO_2}{0{,}863},\qquad
@@ -121,7 +123,7 @@ l'apport) ou sous la consommation, $\dot D = \max(VO_2 - DO_2,\ VO_2(1 - DO_2/DO
 (effets JSON \vp{hypoxia_effects}) ; au-delà, arrêt hypoxique. Alarme « hypoxie tissulaire ». Placeholders \evD.
 La réserve d'O$_2$ comprend la CRF et une fraction du sang (\vp{blood_o2_store_frac}) dont le contenu suit l'alvéole :
 $(V_{CRF} + 0{,}863\,f_b\,V_S\,\mathrm{d}C_aO_2/\mathrm{d}P)\,\dot P_AO_2 = \dot V_A(P_IO_2 - P_AO_2) - 0{,}863\,\dot V_{CO_2}/QR$,
-sans effet à l'équilibre. Apnée totale sous O$_2$ pur (isoflurane 1,3 MAC, après 10 min de ventilation contrôlée ; atélectasie comprise depuis le 20/11/2026) : SaO$_2$ < 90\,\% à 4,8 min, arrêt hypoxique à 10,3 min
+sans effet à l'équilibre. Apnée totale sous O$_2$ pur (isoflurane 1,3 MAC, après 10 min de ventilation contrôlée ; atélectasie comprise depuis le 20/11/2026) : SaO$_2$ < 90\,\% à 6,0 min, arrêt hypoxique à 12,5 min (rejeu du 12/12/2026 ; 4,8 et 10,3 min avant la correction de l'atélectasie du 24/11/2026)
 (DeBehnke 1995 : 11,4 ± 2,4 min, PaCO$_2$ 93) ; préoxygénation au masque publiée : 187 à 298 s selon la PaO$_2$ de départ
 (Ambros 2018, McNally 2009). Flow-by : 88 s (FiO$_2$ 0,40 du modèle ; 66 s à FiO$_2$ 0,30 chez Ambros). À l'air en apnée stricte : 28 s pour la SaO$_2$ artérielle (McNally 2009 : PaO$_2$ 62 mmHg et SaO$_2$ 82\,\% à 30 s ; la SpO$_2$ ne passe sous 90\,\% qu'à 70 s, retard du capteur absent du modèle).
 Atélectasie : sous anesthésie, le gradient A-a reçoit $\vp{atelectasis_aa_mmhg}\cdot a\cdot\max(0, (F_IO_{2,\mathrm{eq}} - 0{,}21)/0{,}79)$ (110 mmHg, calé sur Itami 2019 et Kato 2024 : PaO$_2$ 523–550 mmHg sous O$_2$), avec la FiO$_2$ équivalente à la PAO$_2$ dynamique (24/11/2026) : égale à la FiO$_2$ réglée à l'état stable, elle évite qu'une intubation sous O$_2$ retranche le gradient d'une alvéole à 600 mmHg alors que la PAO$_2$ est encore basse. La ventilation réelle vaut $\vp{va0}\cdot bw\cdot\vp{vent_drive}\cdot f_K\cdot\chi$ en ventilation spontanée
@@ -137,7 +139,7 @@ V_{CRF}\,\dot P_A &= \dot V_A(P_I - P_A) - \lambda_{s/g}\,\mathrm{DC}\,(P_A - P_
 \end{align*}
 En circuit sans réinhalation, $P_I$ suit $P_{vap}$ (constante \SI{0,1}{min}). Non intubé, $P_I = 0$ (élimination à l'air).
 Les effets de l'agent sont des effets JSON des variables $M = P_A/\mathrm{MAC}$ et $MB = P_{cerveau}/\mathrm{MAC}$ (contractilité, vasodilatation,
-émoussement du baroréflexe, commande ventilatoire) ; le couplage avec
+émoussement du baroréflexe, veinodilatation, commande ventilatoire). Depuis le 12/12/2026, chaque halogéné réduit le volume contraint ($\vp{bvf} \times \max(0{,}5 ;\ 1 - 0{,}08\,M)$) : sans cette veinodilatation, la vasodilatation artérielle élevait le débit cardiaque de 26\,\% à 1,2 MAC, alors qu'il est inchangé chez Bernard 1990. Vasodilatation ($1 - 0{,}27\sqrt{M}$), émoussement du baroréflexe ($1 - 0{,}30\,M$) et veinodilatation ont été recalés ensemble : isoflurane à 1,2 MAC, PAM $-20$\,\%, DC $+1$\,\% (Bernard : $-22$, 0) ; à 2 MAC, $-41$, $-19$ (Bernard : $-38$, $-17$). Le baroréflexe seul sous-estime la fréquence cardiaque des halogénés à 1,2 MAC ($+36$\,\% pour $+60$ chez Bernard) et la relever par le gain baroréflexe fait déborder la fréquence à 2 MAC ; un retrait vagal dose-dépendant propre aux halogénés avait été ajouté le 13/12/2026 ($\vp{vagal\_add} \mathrel{+}= -0{,}07\sqrt{M}$, chronotropie directe, forme D), puis retiré le 16/12/2026 parce qu'il dégradait la série clinique indépendante de Höglund 2014 (fréquence cardiaque dans l'écart type publié dans 6 phases sur 9 avec ce terme, 9 sur 9 sans lui). La fréquence des halogénés à 1,2 MAC est donc l'un des deux écarts résiduels assumés du banc. Ce calage a été fait avec celui de l'acépromazine (tonus vagal accru, Rangel 2020). Le couplage avec
 DC et $\dot V_A$ fait émerger la spirale du surdosage, le réveil retardé par l'hypoventilation et l'approfondissement lent en bas débit.
 
 \subsection{Profondeur et conscience}
@@ -154,19 +156,41 @@ et de $L$ (déglutition) ; un agent dissociatif majoritaire conserve le réflexe
 \subsection{Nociception, douleur et conséquences}
 \begin{align*}
 N_{eff} &= \max_k\ N_k\,(1 - b_{terr(k)})\,(1 + \vp{sens_gain}\,S), \qquad
-\nu^* = N_{eff}\,(1 - A_{méd})\,\Bigl(1 - \frac{\Delta^h}{\mathrm{MAC_{BAR}}^h + \Delta^h}\Bigr),\\
+\nu^* = N_{eff}\,(1 - A_{méd})\,\Bigl(1 - \frac{(H/f_T)^h}{\mathrm{MAC_{BAR}}^h + (H/f_T)^h}\Bigr),\\
 \dot\nu &= (\nu^* - \nu)/\tau_\nu,\qquad \dot\sigma = (\nu - \sigma)/\tau_{stress},\qquad
 \dot S = k_S\,\nu\,(1 - S)(1 - E_{NMDA}) - S/\tau_S.
 \end{align*}
 $N_k$ : stimuli actifs (temps opératoires du scénario, stimulus test, douleur postopératoire décroissante) ;
 $b$ : fraction bloquée par les blocs locorégionaux du territoire ; $A_{méd}$ : antinociception combinée.
+Le blocage de la réponse autonome dépend de la seule profondeur hypnotique $H/f_T$, sans l'épargne de MAC $R$ (correction du 12/12/2026) :
+avec $\Delta$, un morphinique était compté deux fois (par $R$ et par $A_{méd}$) et un sédatif non analgésique (acépromazine) émoussait la réponse.
+Le mouvement, lui, reste jugé sur $\Delta$, qui porte l'épargne de MAC mesurée sur ce critère.
 Mouvement si $u_k < 1/(1 + (\Delta/N_{eff})^\gamma)$, $u_k$ tiré à chaque stimulus (graine explicite), patient inconscient.
-Les conséquences passent par les effets JSON de \vp{anesthesia_model.json}. Une activation sympathique $\Delta s = 0{,}4\,\nu$ relève
-le tonus de base \vp{s0} (FC) et, avec les coefficients mêmes du baroréflexe du moteur ($ees \times (1 + 0{,}4\,\Delta s)$,
-$r_{sys}\times(1 + 0{,}5\,\Delta s)$, \vp{vol_shift} $+\ 0{,}2\cdot 85\cdot bw\cdot\Delta s$), l'inotropisme, les RVS et le recrutement veineux,
-que le baroréflexe calcule relativement à \vp{s0}. $\nu$ retire du tonus vagal et réinitialise le baroréflexe vers le haut
-(\vp{map_set} $+\ 20\,\nu$ mmHg, réaction de défense) ; sans cette réinitialisation, le baroréflexe opposerait une bradycardie à l'hypertension
-de la stimulation. $\nu$ relève aussi la commande ventilatoire ; l'état de stress $\sigma$ augmente VO$_2$, VCO$_2$ et la glycémie. La sensibilisation $S$ amplifie les stimuli ultérieurs et la douleur postopératoire.
+Les conséquences passent par les effets JSON de \vp{anesthesia_model.json}. Les effets hémodynamiques portent sur une réponse saturée
+$s = 0{,}4\,(1 - e^{-\nu/0{,}4})$, plafonnée à 0,4 : sans ce plafond, un animal sans analgésie à 1~MAC prenait $+100$~mmHg de PAM au pédicule ovarien
+(placeholder D). La réponse est d'abord pressive :
+$r_{sys}\times(1 + 1{,}6\,s)$ et réinitialisation du baroréflexe vers le haut (\vp{map_set} $+\ 110\,s$ mmHg, réaction de défense),
+sans laquelle le baroréflexe opposerait une bradycardie à l'hypertension de la stimulation. Le tonus sympathique de base
+(\vp{s0} $+\ 0{,}16\,s$) et le retrait vagal (\vp{vagal_add} $-\ 0{,}064\,s$) sont faibles.
+L'inotropisme ($ees \times (1 + 0{,}064\,s)$) et le recrutement veineux
+(\vp{vol_shift} $+\ 0{,}08\cdot 85\cdot bw\cdot 0{,}4\,s$) gardent les coefficients du baroréflexe du moteur.
+
+Depuis le 16/12/2026, cette réponse immédiate ne porte que 40\,\% de l'effet hémodynamique ; le reste passe par une
+réponse lente. L'activation sympathique \vp{STRESS} suit la nociception avec une montée rapide
+($\vp{tau_stress_up_min} = 1$ min) et une décroissance lente ($\vp{tau_stress_min} = 16$ min), de sorte qu'un temps
+opératoire laisse une ligne de base élevée pour le suivant. Sur la même saturation $s_{\mathrm{lent}}$, elle donne
+\vp{map_set} $+\ 60\,s_{\mathrm{lent}}$, $r_{sys}\times(1 + 0{,}8\,s_{\mathrm{lent}})$ et
+\vp{vagal_add} $-\ 0{,}6\,s_{\mathrm{lent}}$. Sans elle, la pression retombait à sa ligne de base entre deux temps
+opératoires et la fréquence cardiaque ne répondait presque pas à la chirurgie.
+
+Les gains rapides sont ajustés sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane ;
+PAS 78 / 89 / 106 / 99 mmHg et FC 90 / 92 / 90 / 95 /min avant incision, à l'incision, au retrait des ovaires et à la fermeture ;
+modèle 78 / 83 / 96 / 100 mmHg et 87 / 90 / 102 / 102 /min, les huit valeurs dans l'écart type publié) : niveau C, une seule
+série, qui ne peut donc plus servir de validation indépendante. Les gains lents et la constante de décroissance sont ajustés
+sur les neuf phases de Höglund 2014 (dix chiennes, série indépendante) : fréquence cardiaque dans l'écart type publié dans les
+9 phases sur 9, pression systolique dans 3 sur 9, le modèle s'y tenant environ 12 mmHg au-dessus dans les phases calmes.
+Série discordante, non rejouable (morphine absente du modèle) : FC 89 $\to$ 112 /min et PAS 100 $\to$ 110 mmHg à la ligature du premier pédicule (Gomes 2024).
+$\nu$ relève aussi la commande ventilatoire ; l'état de stress $\sigma$ augmente VO$_2$, VCO$_2$ et la glycémie. La sensibilisation $S$ amplifie les stimuli ultérieurs et la douleur postopératoire.
 Indice de douleur du modèle $10\,\nu$ (échelle 0--10 non validée) quand le patient est conscient ; agitation au réveil si la
 conscience est partielle et $\nu > 0{,}4$.
 
@@ -219,6 +243,7 @@ Test & Propriété \\
 \vp{untreated_apnea_desaturates_then_causes_hypoxic_arrest} & apnée totale : désaturation puis arrêt hypoxique. \\
 \vp{sevoflurane_recovers_faster_than_isoflurane} & retour de la déglutition plus précoce (ordre de Lopez 2009). \\
 \vp{atipamezole_reverses_dexmedetomidine} & sédation levée, FC remontée. \\
+\vp{dexmedetomidine_clearance_falls_with_concentration} & débit de perfusion $\times 6$ : concentration d'équilibre $\times 7$ à 14 (Pascoe 2006 : $\times 9{,}6$). \\
 \vp{premedication_reduces_propofol_requirement} & 2,6 mg/kg de propofol : inconscience seulement après prémédication. \\
 \vp{uncontrolled_nociception_sensitizes_and_ketamine_limits_it} & sensibilisation, freinée par la kétamine. \\
 \vp{anesthesia_cools_and_warming_limits_it} & hypothermie peropératoire, limitée par le réchauffement. \\
@@ -269,6 +294,9 @@ des agents, de la profondeur, de la volémie et de la maladie du patient tels qu
 \item Le couplage d'ischémie coronaire du moteur peut basculer en « spirale de décompensation » (décès \vp{vicious_circle}) quand une
 vasodilatation forte et un baroréflexe émoussé se cumulent (surdosage de propofol injecté très vite, par exemple) ; comportement du moteur,
 non modifié ici, à garder en tête en enseignement.
+\item Veinodilatation des halogénés : mécanisme admis, valeur calée sur Bernard 1990 et non mesurée dans les sources lues. La fréquence cardiaque des halogénés à 1,2 MAC reste à $+36$\,\% (iso) et $+35$\,\% (sévo) pour une cible de $+60$\,\% : ce sont les deux cibles hors marge du banc, assumées depuis le retrait du terme vagal.
+\item Réponse nociceptive lente : la montée de l'activation sympathique ($\vp{tau\_stress\_up\_min} = 1$ min) est un placeholder D ; sa décroissance (16 min) et les trois gains lents sont calés sur une seule série (Höglund 2014), donc de niveau C. La pression systolique du modèle y reste environ 12 mmHg au-dessus des dix chiennes dans les phases calmes.
+\item Délai de réveil : rejoué avec le protocole publié de Rastas 2025 (prémédication, ventilation contrôlée, scénario \vp{reveil3}, 13/12/2026), le décubitus sternal après 2 h d'isoflurane à 1 MAC arrive à 10,5--13,8 min après dexmédétomidine (publié : 13,3 $\pm$ 1,7) et à 19,1--28,8 min après acépromazine (publié : 15,6 $\pm$ 1,7), selon la température. Le modèle est trop lent après acépromazine (sédation résiduelle placeholder) et prolonge le réveil du chien refroidi, ce que cette étude ($n$ = 3) ne retrouve pas. Sans prémédication : 9 min. Sévoflurane à 1,45 MAC : 11,8 min (Lozano 2009 : 9,5).
 \item Émoussement du baroréflexe par les halogénés et le propofol : mécanisme retenu pour reproduire les cibles publiées, sans valeur canine
 mesurée de la sensibilité baroréflexe (forme \evD).
 \item Aucune synergie spécifique opioïde--halogéné sur la ventilation (effets multiplicatifs simples) ; la PaCO$_2$ de 55 mmHg

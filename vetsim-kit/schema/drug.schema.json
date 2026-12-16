@@ -420,6 +420,30 @@
       }
      }
     },
+    "clearance_saturation": {
+     "type": "object",
+     "required": [
+      "min_fraction",
+      "c50_mg_L",
+      "hill"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "min_fraction": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "c50_mg_L": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "hill": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     }
+    },
     "antagonist": {
      "type": "object",
      "required": [

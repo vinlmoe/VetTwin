@@ -54,6 +54,27 @@ pub struct Absorption {
     pub ka_per_h: f64,
 }
 
+/// Clairance décroissante avec la concentration plasmatique :
+/// `CL(C) = CL · (f_min + (1 − f_min) / (1 + (C/C50)^h))`, où `CL` est la clairance du bloc `pk`
+/// (valeur à concentration nulle). Un antagoniste de l'agent multiplie `C50` comme ses EC50.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClearanceSaturation {
+    /// Fraction de la clairance conservée à forte concentration (0–1).
+    pub min_fraction: f64,
+    /// Concentration plasmatique de demi-effet (mg/L).
+    pub c50_mg_l: f64,
+    /// Pente.
+    pub hill: f64,
+}
+
+impl ClearanceSaturation {
+    /// Facteur multiplicatif de la clairance à la concentration `c` ; `shift` multiplie `C50`.
+    pub fn factor(&self, c: f64, shift: f64) -> f64 {
+        let x = math::pow(c.max(0.0) / (self.c50_mg_l * shift), self.hill);
+        self.min_fraction + (1.0 - self.min_fraction) / (1.0 + x)
+    }
+}
+
 /// Antagonisme compétitif : l'EC50 des cibles est multipliée par `1 + C_ant/Ki`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Antagonism {
@@ -98,6 +119,8 @@ pub struct AnesthesiaPd {
     pub antihyperalgesia: Option<Sat>,
     /// Antagonisme compétitif.
     pub antagonist: Option<Antagonism>,
+    /// Clairance décroissante avec la concentration.
+    pub clearance_saturation: Option<ClearanceSaturation>,
     /// Anesthésie locorégionale.
     pub local: Option<LocalBlock>,
     /// Niveau de preuve du bloc.
@@ -167,6 +190,7 @@ const KEYS: &[&str] = &[
     "antinociception",
     "antihyperalgesia",
     "antagonist",
+    "clearance_saturation",
     "local",
     "evidence",
     "source",
@@ -248,6 +272,22 @@ pub(crate) fn parse(c: &mut Ctx, v: &Json, path: &str) -> Option<AnesthesiaPd> {
             })
         }
     };
+    let clearance_saturation = match m.get("clearance_saturation") {
+        None => Some(None),
+        Some(v) => {
+            let p = child(path, "clearance_saturation");
+            c.as_obj(v, &p).and_then(|o| {
+                let f = c.req_num_in(o, &p, "min_fraction", |x| (0.0..=1.0).contains(&x), "0–1");
+                let c50 = c.req_num_in(o, &p, "c50_mg_L", |x| x > 0.0, "> 0");
+                let h = c.req_num_in(o, &p, "hill", |x| x > 0.0, "> 0");
+                Some(Some(ClearanceSaturation {
+                    min_fraction: f?,
+                    c50_mg_l: c50?,
+                    hill: h?,
+                }))
+            })
+        }
+    };
     let local = match m.get("local") {
         None => Some(None),
         Some(v) => {
@@ -280,6 +320,7 @@ pub(crate) fn parse(c: &mut Ctx, v: &Json, path: &str) -> Option<AnesthesiaPd> {
         antinociception: antinociception?,
         antihyperalgesia: antihyperalgesia?,
         antagonist: antagonist?,
+        clearance_saturation: clearance_saturation?,
         local: local?,
         evidence,
         source,

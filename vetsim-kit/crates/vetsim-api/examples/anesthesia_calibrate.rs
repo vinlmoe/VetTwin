@@ -15,8 +15,11 @@ use vetsim_core::{
     apply_modifiers, evaluate, evaluate_effects, DrugModule, Params, Patient, PatientModule,
 };
 
+/// Racine du kit ; `VETSIM_ROOT` permet de rejouer avec une copie modifiée des modules.
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    std::env::var("VETSIM_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 fn read(rel: &str) -> String {
     fs::read_to_string(root().join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
@@ -125,6 +128,26 @@ fn set_lin(e: &mut vetsim_core::modules::Effect, c: f64, var: &str, add: bool) {
     e.expr = vetsim_core::dsl::Expr::parse(&j, "", &["E", "EP"], &mut issues).unwrap();
 }
 
+/// Veinodilatation d'un halogéné : bvf × max(0,5 ; 1 − v·M).
+fn set_veno(e: &mut vetsim_core::modules::Effect, v: f64) {
+    let j = serde_json::json!({"max": [0.5, {"sub": [1, {"mul": [v, "M"]}]}]});
+    let mut issues = Vec::new();
+    e.expr = vetsim_core::dsl::Expr::parse(&j, "", &["M", "MB"], &mut issues).unwrap();
+}
+
+/// Minimum d'une fonction 1-D par balayage de `n + 1` points sur [lo, hi].
+fn argmin(lo: f64, hi: f64, n: usize, f: impl Fn(f64) -> f64) -> f64 {
+    let mut best = (f64::MAX, lo);
+    for i in 0..=n {
+        let x = lo + (hi - lo) * i as f64 / n as f64;
+        let y = f(x);
+        if y < best.0 {
+            best = (y, x);
+        }
+    }
+    best.1
+}
+
 /// Bissection monotone : `f(x) − target` change de signe sur [lo, hi].
 fn bisect(mut lo: f64, mut hi: f64, target: f64, f: impl Fn(f64) -> f64) -> f64 {
     let flo = f(lo) - target;
@@ -215,6 +238,347 @@ fn min(v: &[f64]) -> f64 {
         .fold(f64::MAX, f64::min)
 }
 
+/// Perte à bande morte : nulle tant que l'écart reste dans `band`, quadratique au-delà.
+fn hinge(x: f64, tgt: f64, band: f64) -> f64 {
+    let d = (x - tgt).abs() - band;
+    if d > 0.0 {
+        d * d
+    } else {
+        0.0
+    }
+}
+/// Marge de 10 % sur la grandeur publiée elle-même (même convention que les lignes absolues,
+/// p. ex. PaCO2 : ±10 % de 46,2 mmHg). Comme la ligne de base est commune, 10 % de la valeur
+/// équivaut à 10 % du rapport cible. Plancher 5 points pour les cibles très basses.
+fn band_change(tgt: f64) -> f64 {
+    (0.10 * tgt).max(0.05)
+}
+
+/// Marge de 10 % de la valeur pour une cible exprimée en variation % (lignes du tableau).
+/// La grandeur vaut `100 + pct` % de la ligne de base ; 10 % de cette valeur en points.
+fn band10(tgt_pct: f64) -> f64 {
+    (0.10 * (100.0 + tgt_pct).abs()).max(2.0)
+}
+
+/// Une ligne du tableau de réussite : variation en % contre cible, marge en points de %.
+fn row(label: &str, model_pct: f64, tgt_pct: f64, band_pct: f64) -> bool {
+    let ok = (model_pct - tgt_pct).abs() <= band_pct + 1e-9;
+    println!(
+        "[{}] {label} : cible {tgt_pct:+.0} %, modèle {model_pct:+.0} % (±{band_pct:.0})",
+        if ok { "OK  " } else { "HORS" }
+    );
+    ok
+}
+/// Ligne pour une grandeur absolue (mmHg, /min…).
+fn row_abs(label: &str, model: f64, tgt: f64, band: f64, unit: &str) -> bool {
+    let ok = (model - tgt).abs() <= band + 1e-9;
+    println!(
+        "[{}] {label} : cible {tgt:.1} {unit}, modèle {model:.1} (±{band:.1})",
+        if ok { "OK  " } else { "HORS" }
+    );
+    ok
+}
+
+/// Banc d'ajustement global : ajuste conjointement les coefficients hémodynamiques contre toutes
+/// les cibles publiées avec une marge de 10 %, puis dresse le tableau de réussite. `--global`
+/// seul : tableau du modèle courant ; `--global --fit` : ajuste puis tableau et JSON.
+fn global(w: &mut World, map0: f64, hr0: f64, co0: f64, fit: bool) {
+    let mut k = serde_json::Map::new();
+    // ---------------- halogénés : PAM, FC et DC calés ensemble (Bernard 1990, FC incluse) -------
+    for id in ["isoflurane", "sevoflurane"] {
+        let pre = if id == "isoflurane" { "iso" } else { "sevo" };
+        let ai: f64 = if id == "isoflurane" { 2.61 } else { 3.45 };
+        if fit {
+            let (c, p, b, v) = {
+                let mk = |c: f64, p: f64, b: f64, v: f64| {
+                    let mut w2 = World {
+                        base: w.base.clone(),
+                        model: w.model.clone(),
+                        agents: vec![],
+                        inhalants: w.inhalants.clone(),
+                    };
+                    let e = w2.inhalant_mut(id);
+                    set_pow(&mut e.effects[2], c, p, 0.1);
+                    set_pow(&mut e.effects[4], b, 1.0, 0.0);
+                    if e.effects.len() > 5 {
+                        set_veno(&mut e.effects[5], v);
+                    }
+                    w2
+                };
+                // perte globale à bande morte 10 % sur les six cibles de Bernard 1990 (FC incluse).
+                // PAM fortement pondérée : elle doit rester à −22 % (sinon la descente force la FC en
+                // noyant la PAM sous la vasodilatation). État non physique (NaN) = perte très grande.
+                let inl = |c: f64, p: f64, b: f64, v: f64| {
+                    let w2 = mk(c, p, b, v);
+                    let (m12, h12, c12, _) = at_mac(&w2, id, 1.2);
+                    let (m20, h20, c20, _) = at_mac(&w2, id, 2.0);
+                    if ![m12, h12, c12, m20, h20, c20]
+                        .iter()
+                        .all(|x: &f64| x.is_finite())
+                    {
+                        return 1e6;
+                    }
+                    4.0 * hinge(m12 / map0, 0.78, band_change(0.78))
+                        + 4.0 * hinge(m20 / map0, 0.62, band_change(0.62))
+                        + hinge(h12 / hr0, 1.60, band_change(1.60))
+                        + hinge(h20 / hr0, 1.54, band_change(1.54))
+                        + hinge(c12 / co0, 1.00, band_change(1.00))
+                        + hinge(c20 / co0, 0.83, band_change(0.83))
+                };
+                // descente par coordonnées sur les quatre paramètres physiques existants :
+                // c (niveau PAM), p (courbure), b (gain baroréflexe → FC), v (précharge → DC).
+                // Bande 10 % de la valeur (cf. band_change) : la FC de Bernard rentre par simple
+                // ajustement du gain baroréflexe, sans mécanisme ajouté.
+                let (mut c, mut p, mut b, mut v) = (0.27_f64, 1.0_f64, 0.3_f64, 0.08_f64);
+                for _ in 0..6 {
+                    c = argmin(0.05, 0.45, 32, |x| inl(x, p, b, v));
+                    p = argmin(0.75, 1.4, 16, |x| inl(c, x, b, v));
+                    b = argmin(0.0, 0.8, 32, |x| inl(c, p, x, v));
+                    v = argmin(0.0, 0.15, 24, |x| inl(c, p, b, x));
+                }
+                (c, p, b, v)
+            };
+            {
+                let e = w.inhalant_mut(id);
+                set_pow(&mut e.effects[2], c, p, 0.1);
+                set_pow(&mut e.effects[4], b, 1.0, 0.0);
+                if e.effects.len() > 5 {
+                    set_veno(&mut e.effects[5], v);
+                }
+            }
+            k.insert(format!("{pre}_rsys"), c.into());
+            k.insert(format!("{pre}_rsys_p"), p.into());
+            k.insert(format!("{pre}_baro"), b.into());
+            k.insert(format!("{pre}_veno"), v.into());
+            // commande ventilatoire : PaCO2 46,2 mmHg à 1 MAC (Steffey 1993)
+            let n = {
+                let f = |n: f64| {
+                    let mut w2 = World {
+                        base: w.base.clone(),
+                        model: w.model.clone(),
+                        agents: vec![],
+                        inhalants: w.inhalants.clone(),
+                    };
+                    set_vent(
+                        &mut w2.inhalant_mut(id).effects[3],
+                        vetsim_core::math::pow(ai, -n),
+                        n,
+                    );
+                    at_mac(&w2, id, 1.0).3
+                };
+                bisect(0.3, 6.0, 46.2, f)
+            };
+            let a = vetsim_core::math::pow(ai, -n);
+            set_vent(&mut w.inhalant_mut(id).effects[3], a, n);
+            k.insert(format!("{pre}_va"), a.into());
+            k.insert(format!("{pre}_vn"), n.into());
+        }
+    }
+    // acépromazine : scénario cumulatif dynamique (10→100 µg/kg IV, point à 100 µg/kg) comme la
+    // validation ; renvoie les ratios FC, PAM, DC, VES, RVS contre la ligne de base.
+    let ace_cumul = |w: &World| {
+        let evs = [
+            (0.0, bolus("acepromazine", 0.01, AdminRoute::Iv)),
+            (1200.0, bolus("acepromazine", 0.015, AdminRoute::Iv)),
+            (2400.0, bolus("acepromazine", 0.025, AdminRoute::Iv)),
+            (3600.0, bolus("acepromazine", 0.05, AdminRoute::Iv)),
+        ];
+        let r = run(w, &evs, 4800.0, 20.0);
+        let i = (4780.0 / 20.0) as usize;
+        (
+            r.hr[i] / hr0,
+            r.map[i] / map0,
+            r.co[i] / co0,
+            (r.co[i] / r.hr[i]) / (co0 / hr0),
+            (r.map[i] / r.co[i]) / (map0 / co0),
+        )
+    };
+
+    // ================= tableau de réussite (marge 10 %) =================
+    println!("\n# ===== Banc d'ajustement global — marge de 10 % =====");
+    let mut ok = 0usize;
+    let mut tot = 0usize;
+    let mut tally = |b: bool| {
+        tot += 1;
+        if b {
+            ok += 1;
+        }
+    };
+    // halogénés
+    for id in ["isoflurane", "sevoflurane"] {
+        let (m12, h12, c12, pco2_1) = {
+            let (a, b, c, _) = at_mac(w, id, 1.2);
+            let p1 = at_mac(w, id, 1.0).3;
+            (a, b, c, p1)
+        };
+        let (m20, h20, c20, _) = at_mac(w, id, 2.0);
+        tally(row(
+            &format!("{id} PAM 1,2 MAC"),
+            100.0 * (m12 / map0 - 1.0),
+            -22.0,
+            band10(-22.0),
+        ));
+        tally(row(
+            &format!("{id} PAM 2 MAC"),
+            100.0 * (m20 / map0 - 1.0),
+            -38.0,
+            band10(-38.0),
+        ));
+        tally(row(
+            &format!("{id} FC 1,2 MAC"),
+            100.0 * (h12 / hr0 - 1.0),
+            60.0,
+            band10(60.0),
+        ));
+        tally(row(
+            &format!("{id} FC 2 MAC"),
+            100.0 * (h20 / hr0 - 1.0),
+            54.0,
+            band10(54.0),
+        ));
+        tally(row(
+            &format!("{id} DC 1,2 MAC"),
+            100.0 * (c12 / co0 - 1.0),
+            0.0,
+            band10(0.0),
+        ));
+        tally(row(
+            &format!("{id} DC 2 MAC"),
+            100.0 * (c20 / co0 - 1.0),
+            -17.0,
+            band10(-17.0),
+        ));
+        tally(row_abs(
+            &format!("{id} PaCO2 1 MAC"),
+            pco2_1,
+            46.2,
+            4.6,
+            "mmHg",
+        ));
+    }
+    // dexmédétomidine 10 µg/kg IM à 15 min (Congdon 2011 ; Alves 2024 pour la PAM)
+    {
+        let r = run(
+            w,
+            &[(0.0, bolus("dexmedetomidine", 0.010, AdminRoute::Im))],
+            40.0 * 60.0,
+            20.0,
+        );
+        let i = (15.0 * 60.0 / 20.0) as usize;
+        tally(row(
+            "dex 10 µg/kg FC",
+            100.0 * (r.hr[i] / hr0 - 1.0),
+            -55.0,
+            band10(-55.0),
+        ));
+        tally(row(
+            "dex 10 µg/kg DC",
+            100.0 * (r.co[i] / co0 - 1.0),
+            -59.0,
+            band10(-59.0),
+        ));
+    }
+    // acépromazine cumulée 100 µg/kg (Rangel 2020)
+    {
+        let (hr_r, map_r, co_r, sv_r, svr_r) = ace_cumul(w);
+        tally(row(
+            "acépromazine PAM",
+            100.0 * (map_r - 1.0),
+            -17.0,
+            band10(-17.0),
+        ));
+        tally(row(
+            "acépromazine VE",
+            100.0 * (sv_r - 1.0),
+            -16.0,
+            band10(-16.0),
+        ));
+        tally(row(
+            "acépromazine FC",
+            100.0 * (hr_r - 1.0),
+            0.0,
+            band10(0.0),
+        ));
+        tally(row(
+            "acépromazine RVS",
+            100.0 * (svr_r - 1.0),
+            0.0,
+            band10(0.0),
+        ));
+        let co_pct = 100.0 * (co_r - 1.0);
+        let co_ok = (-19.0..=1.0).contains(&co_pct);
+        println!(
+            "[{}] acépromazine DC : cible −19 à 0 % (n.s.), modèle {co_pct:+.0} %",
+            if co_ok { "OK  " } else { "HORS" }
+        );
+        tally(co_ok);
+    }
+    // propofol après acépromazine + méthadone (Cattai 2018)
+    {
+        let ev = [
+            (0.0, bolus("acepromazine", 0.03, AdminRoute::Im)),
+            (0.0, bolus("methadone", 0.3, AdminRoute::Im)),
+            (1800.0, bolus("propofol", 5.0, AdminRoute::Iv)),
+        ];
+        let r = run(w, &ev, 1800.0 + 300.0, 5.0);
+        let i0 = (1795.0 / 5.0) as usize;
+        let m = 100.0 * (min(&r.map[i0 + 1..]) / r.map[i0] - 1.0);
+        let h = 100.0 * (max(&r.hr[i0 + 1..]) / r.hr[i0] - 1.0);
+        tally(row("propofol PAM nadir", m, -31.0, band10(-31.0)));
+        tally(row("propofol FC pic", h, 62.0, band10(62.0)));
+    }
+    // kétamine + midazolam (Hampton 2019)
+    {
+        let r = run(
+            w,
+            &[
+                (0.0, bolus("ketamine", 6.1, AdminRoute::Iv)),
+                (0.0, bolus("midazolam", 0.26, AdminRoute::Iv)),
+            ],
+            300.0,
+            5.0,
+        );
+        tally(row(
+            "kétamine+midazolam FC",
+            100.0 * (max(&r.hr) / hr0 - 1.0),
+            75.0,
+            band10(75.0),
+        ));
+    }
+    // méthadone, épargne de MAC (Credie 2010)
+    for (d, a25, a5) in [(1.0, 48.0, 30.0), (0.5, 35.0, 15.0)] {
+        let r = run(
+            w,
+            &[(0.0, bolus("methadone", d, AdminRoute::Iv))],
+            5.0 * 3600.0,
+            60.0,
+        );
+        tally(row(
+            &format!("méthadone {d} mg/kg 2,5 h"),
+            100.0 * r.r[150],
+            a25,
+            band10(a25),
+        ));
+        tally(row(
+            &format!("méthadone {d} mg/kg 5 h"),
+            100.0 * r.r[300],
+            a5,
+            band10(a5),
+        ));
+    }
+    println!("# cibles atteintes à 10 % : {ok}/{tot}");
+    if fit {
+        // fusion avec les coefficients courants
+        let mut cur: serde_json::Value =
+            serde_json::from_str(&read("tests/anesthesia_modules/coefficients.json")).unwrap();
+        let obj = cur.as_object_mut().unwrap();
+        for (kk, vv) in k {
+            obj.insert(kk, vv);
+        }
+        println!("{cur}");
+    }
+}
+
 fn main() {
     let fit = std::env::args().any(|a| a == "--fit");
     let only_inhalants = std::env::args().any(|a| a == "--inhalants");
@@ -225,6 +589,10 @@ fn main() {
         "# chien sain 20 kg : PAM {map0:.1}, FC {hr0:.1}, DC {co0:.2}, PaCO2 {:.1}",
         e0.metabolic.art.pco2
     );
+    if std::env::args().any(|a| a == "--global") {
+        global(&mut w, map0, hr0, co0, fit);
+        return;
+    }
     let mut k = serde_json::Map::new();
 
     // ---------------- halogénés : PAM −22 % à 1,2 MAC ; PaCO2 46,2 à 1 MAC ; apnée à l'indice

@@ -52,6 +52,7 @@
     "move_hill",
     "tau_nu_s",
     "tau_stress_min",
+    "tau_stress_up_min",
     "sens_rate_per_min",
     "sens_tau_h",
     "sens_gain",
@@ -1465,6 +1466,36 @@
      ]
     },
     "pressor_hill": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "object",
+       "required": [
+        "value",
+        "evidence"
+       ],
+       "properties": {
+        "value": {
+         "type": "number"
+        },
+        "evidence": {
+         "enum": [
+          "A",
+          "B",
+          "C",
+          "D"
+         ]
+        },
+        "source": {
+         "type": "string"
+        }
+       }
+      }
+     ]
+    },
+    "tau_stress_up_min": {
      "oneOf": [
       {
        "type": "number"

@@ -494,28 +494,78 @@ fn propofol_dose() {
     }
 }
 
-fn atipamezole() {
+/// Antagonisation : dexmédétomidine IM, puis atipamézole IM après `delay_s`. Turunen 2019 (médétomidine
+/// 20 µg/kg, atipamézole 100 µg/kg à 30 min) : fréquence et index cardiaque non restaurés. Ko 2013
+/// (dexmédétomidine 15 µg/kg avec buprénorphine, atipamézole 150 µg/kg à 60 min) : retour aux valeurs de base.
+fn atipamezole(dex_mg_kg: f64, delay_s: f64, atip_mg_kg: f64) {
     let mut s = session();
     let h0 = run(&mut s, 30.0, 10.0).eval.as_ref().unwrap().params.hr;
-    s.apply(bolus("dexmedetomidine", 0.01, AdminRoute::Im))
+    s.apply(bolus("dexmedetomidine", dex_mg_kg, AdminRoute::Im))
         .unwrap();
-    let sn = run(&mut s, 1200.0, 30.0);
+    let sn = run(&mut s, delay_s, 30.0);
     let hd = sn.eval.as_ref().unwrap().params.hr;
-    s.apply(bolus("atipamezole", 0.1, AdminRoute::Im)).unwrap();
+    s.apply(bolus("atipamezole", atip_mg_kg, AdminRoute::Im))
+        .unwrap();
     let t0 = s.time_s();
     let (mut t_sed, mut t_hr) = (None, None);
-    for _ in 0..240 {
+    let mut at = String::new();
+    for i in 1..=720 {
         let sn = s.step(5.0).unwrap();
+        let hr = sn.eval.as_ref().unwrap().params.hr;
         if t_sed.is_none() && sn.depth.sedation < 0.1 {
             t_sed = Some((sn.t_s - t0) / 60.0);
         }
-        if t_hr.is_none() && sn.eval.as_ref().unwrap().params.hr > 0.8 * h0 {
+        if t_hr.is_none() && hr > 0.8 * h0 {
             t_hr = Some((sn.t_s - t0) / 60.0);
+        }
+        if [60, 120, 360, 720].contains(&i) {
+            at += &format!(
+                " ; {} min FC {:.0} sédation {:.2}",
+                i / 12,
+                hr,
+                sn.depth.sedation
+            );
         }
     }
     println!(
-        "atipamezole 100 µg/kg IM après dex 10 µg/kg IM (20 min) : FC {h0:.0} → {hd:.0} ; sédation < 0,1 à {t_sed:.1?} min ; FC > 80 % de base à {t_hr:.1?} min"
+        "atipamezole {:.0} µg/kg IM, {:.0} min après dex {:.0} µg/kg IM : FC {h0:.0} → {hd:.0} ; sédation < 0,1 à {t_sed:.1?} min ; FC > 80 % de base à {t_hr:.1?} min{at}",
+        atip_mg_kg * 1000.0,
+        delay_s / 60.0,
+        dex_mg_kg * 1000.0
     );
+}
+
+/// Acépromazine chez le chien vigile, doses cumulées de 10, 25, 50 et 100 µg/kg IV toutes les 20 min
+/// (Rangel 2020, résumé : PAM −17 %, volume d'éjection −16 %, FC et RVS inchangées, pas d'effet de la dose).
+fn acepromazine() {
+    let mut s = session();
+    let b = run(&mut s, 30.0, 10.0);
+    let (h0, p0, c0) = {
+        let e = b.eval.as_ref().unwrap();
+        (e.params.hr, e.hemo.summary.map, e.hemo.summary.co)
+    };
+    let mut out = vec![];
+    for (cum, d) in [(10.0, 0.01), (25.0, 0.015), (50.0, 0.025), (100.0, 0.05)] {
+        s.apply(Event::Bolus {
+            agent: "acepromazine".into(),
+            mg_per_kg: d,
+            route: AdminRoute::Iv,
+            duration_s: Some(30.0),
+        })
+        .unwrap();
+        let sn = run(&mut s, 1200.0, 10.0);
+        let e = sn.eval.as_ref().unwrap();
+        let (h, p, c) = (e.params.hr, e.hemo.summary.map, e.hemo.summary.co);
+        out.push(format!(
+            "{cum} µg/kg FC {:+.0} % PAM {:+.0} % DC {:+.0} % VES {:+.0} % RVS {:+.0} %",
+            100.0 * (h / h0 - 1.0),
+            100.0 * (p / p0 - 1.0),
+            100.0 * (c / c0 - 1.0),
+            100.0 * ((c / h) / (c0 / h0) - 1.0),
+            100.0 * ((p / c) / (p0 / c0) - 1.0)
+        ));
+    }
+    println!("acépromazine IV cumulée : {}", out.join(" ; "));
 }
 
 fn main() {
@@ -661,6 +711,71 @@ fn main() {
             );
         }
     }
+    if on("reveil3") {
+        // Rastas 2025 rejoué avec son protocole : prémédication IM (acépromazine 0,05 mg/kg ou
+        // dexmédétomidine 5 µg/kg), propofol 15 min après (3,9 ou 2,5 mg/kg), isoflurane FE 1,3 %
+        // (≈ 1,0 MAC) en ventilation contrôlée pendant 2 h, avec ou sans réchauffement
+        for (premed, dose, prop) in [("acepromazine", 0.05, 3.9), ("dexmedetomidine", 0.005, 2.5)] {
+            for warm in [true, false] {
+                let mut s = session();
+                s.apply(bolus(premed, dose, AdminRoute::Im)).unwrap();
+                run(&mut s, 900.0, 10.0);
+                s.apply(Event::Oxygen(true)).unwrap();
+                // propofol à effet, comme dans l'étude : dose publiée, puis 0,5 mg/kg toutes les
+                // 30 s tant que l'intubation est refusée
+                let mut total = prop;
+                s.apply(bolus("propofol", prop, AdminRoute::Iv)).unwrap();
+                run(&mut s, 60.0, 5.0);
+                while s.apply(Event::Intubate).is_err() {
+                    s.apply(bolus("propofol", 0.5, AdminRoute::Iv)).unwrap();
+                    total += 0.5;
+                    run(&mut s, 30.0, 5.0);
+                }
+                s.apply(Event::FreshGas(1.0)).unwrap();
+                s.apply(Event::Vaporizer {
+                    agent: "isoflurane".into(),
+                    pct: 2.0,
+                })
+                .unwrap();
+                s.apply(Event::SetVentilation(Ventilation::Controlled {
+                    rr: 10.0,
+                    vt_ml_kg: 10.0,
+                }))
+                .unwrap();
+                s.apply(Event::Warming(warm)).unwrap();
+                let end = hold_mac(&mut s, "isoflurane", 1.0, 7200.0);
+                s.apply(Event::Vaporizer {
+                    agent: "isoflurane".into(),
+                    pct: 0.0,
+                })
+                .unwrap();
+                s.apply(Event::Warming(false)).unwrap();
+                s.apply(Event::SetVentilation(Ventilation::Spontaneous))
+                    .unwrap();
+                let t0 = s.time_s();
+                let (mut sw, mut head, mut st) = (None, None, None);
+                for _ in 0..1440 {
+                    let sn = s.step(5.0).unwrap();
+                    let tm = (sn.t_s - t0) / 60.0;
+                    if sw.is_none() && sn.reflexes.swallowing {
+                        sw = Some(tm);
+                        s.apply(Event::Extubate).unwrap();
+                    }
+                    if head.is_none() && sn.depth.awareness > 0.5 {
+                        head = Some(tm);
+                    }
+                    if st.is_none() && sn.depth.awareness > 0.8 {
+                        st = Some(tm);
+                        break;
+                    }
+                }
+                println!(
+                    "reveil3 {premed} propofol {total:.1} mg/kg réchauffement {warm} : fin T {:.1} °C, sédation {:.2} ; extubation {sw:.1?}, tête {head:.1?}, sternal {st:.1?} min",
+                    end.temp_c, end.depth.sedation
+                );
+            }
+        }
+    }
     if on("pao2") {
         // Itami 2019 : iso 1,3–1,5 % (≈ 1,1 MAC), ventilation contrôlée, O2 ; Kato 2024 : sévo
         // 1,3 MAC en ventilation spontanée, O2 > 95 %
@@ -734,6 +849,13 @@ fn main() {
         }
     }
     if on("atipamezole") {
-        atipamezole();
+        atipamezole(0.01, 1200.0, 0.1);
+    }
+    if on("acepromazine") {
+        acepromazine();
+    }
+    if on("atipamezole2") {
+        atipamezole(0.01, 1800.0, 0.1);
+        atipamezole(0.015, 3600.0, 0.15);
     }
 }

@@ -734,6 +734,148 @@ Tests :
 
 Sonde de calage reproductible : \vp{cargo run --release -p vetsim-core --example renal_probe} (scénarios Koh, Adin, charge de K, MRC, Lantis, Wong, Giorgi ; surcharges \vp{clé=valeur}).
 
+\section{Rejeu du 12/12/2026}
+
+Les valeurs « après » du tableau de synthèse dataient du 20--21/11/2026. Trois modifications ultérieures les ont déplacées sans qu'elles soient rejouées : la MAC-éveil propre à chaque halogéné et l'atélectasie fonction de l'oxygène alvéolaire (24/11/2026), puis l'ajout d'une veinodilatation aux halogénés avec recalage sur Bernard 1990 (12/12/2026). Le banc \texttt{validation\_hors\_calibrage} a été rejoué sur le moteur du 12/12/2026.
+
+\begin{center}
+\begin{tabular}{@{}p{6.4cm}lll@{}}
+\toprule
+Grandeur & 20--21/11 & 12/12 & Publié\\
+\midrule
+PaO$_2$ sous O$_2$ (mmHg) & 523--550 & 524--550 & 523--579\\
+Asphyxie sous O$_2$ : SaO$_2$ < 90\,\% ; arrêt (min) & 4,8 ; 10,3 & 6,0 ; 12,5 & arrêt $11{,}4 \pm 2{,}4$\\
+Sternal après isoflurane 1 MAC, 2 h (min) & 16 & 9,0 & 14,7--18,0\\
+Extubation après isoflurane 1,54 MAC, 2 h (min) & 39 & 22,4 & relevé à 26\\
+Sternal après sévoflurane 1,45 MAC, 2 h (min) & 12,1 & 11,7 & 9,5 (7,25--11,75)\\
+Hypothermie à 60, 120, 180 min (\degre C) & 2,0 ; 2,6 ; 2,8 & 2,0 ; 2,6 ; 2,8 & 2,0 ; 2,6 ; 2,9\\
+Épargne, dexmédétomidine 2~µg/kg/h (\%) & 50 & 50 & 43,4\\
+Isoflurane 2 MAC spontané : PAM ; FC ; DC (\%) & $-54$ ; $+12$ ; $-9$ & $-38$ ; $+21$ ; $-13$ & $-38$ ; $+54$ ; $-17$\\
+Hémorragie sous isoflurane 1,3 MAC : décès à & 40\,\% & 30\,\% & --\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Le décubitus sternal à 1 MAC arrive maintenant trop tôt, et le sévoflurane trop tard : les deux erreurs sont de sens opposé, donc la pente \texttt{awareness\_hill} n'a pas été retouchée. La fréquence cardiaque sous halogéné reste inférieure à celle de Bernard 1990 ; le recalage complet la portait à 117/min dans le rejeu de Höglund 2016 (90 mesurée) et n'a pas été retenu. La tolérance à l'hémorragie sous anesthésie baisse (décès à 30\,\% du volume sanguin au lieu de 40\,\%), conséquence de la veinodilatation ; aucune valeur publiée ne l'a vérifiée.
+
+\section{Molécules recalées le 12/12/2026}
+
+\begin{center}
+\begin{tabular}{@{}p{7.2cm}lll@{}}
+\toprule
+Cible & Publié & Avant & Après\\
+\midrule
+Kétamine 6,1 + midazolam 0,26 mg/kg IV, FC (Hampton 2019) & $+75$\,\% & $+8$\,\% & $+77$\,\%\\
+Acépromazine 0,1 mg/kg IV, PAM (Rangel 2020) & $-17$\,\% & $-12$\,\% & $-18$\,\%\\
+Acépromazine, FC (Rangel 2020) & inchangée & $+33$\,\% & $+16$\,\%\\
+Acépromazine, débit cardiaque (Rangel 2020) & jusqu'à $-19$\,\% (n.s.) & $-8$\,\% & $-5$\,\%\\
+Dexmédétomidine 10~µg/kg IV, plasma à 10--15 min (Kuusela 2000) & 5,5 ng/mL & 16--19 & 6,4--7,5\\
+Dexmédétomidine 0,5 et 3~µg/kg/h, plasma (Pascoe 2006) & 0,198 ; 1,903 & 1,1 ; 6,7 & 0,45 ; 2,7\\
+Propofol après acépromazine + méthadone, PAM ; FC (Cattai 2018) & $-31$ ; $+62$\,\% & $-32$ ; $+74$ & $-33$ ; $+76$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Kétamine : retrait vagal ajouté ($-0{,}65\,E$). Acépromazine : veinodilatation réduite ($\times(1 + E)$), consigne du baroréflexe abaissée de 13~mmHg, EC50 hémodynamique 0,003~mg/L. Dexmédétomidine : clairance et volumes $\times 2{,}5$, concentrations d'effet $\div 2{,}5$ ; aucun effet ne change. Le rejeu de Höglund 2016, dont la prémédication contient de l'acépromazine, n'a pas été réajusté : pression systolique 78 / 87 / 102 / 101~mmHg (publié 78 / 89 / 106 / 99) et fréquence 90 / 93 / 96 / 95/min (publié 90 / 92 / 90 / 95), contre 81 / 91 / 106 / 106 et 95 / 98 / 100 / 99 avant. 
+\section{Second recalage du 12/12/2026 : acépromazine et halogénés ensemble}
+
+Deux écarts restaient et se compensent dans le rejeu de Höglund 2016 : la fréquence cardiaque montait trop après acépromazine ($+16$\,\% chez le chien vigile, inchangée chez Rangel 2020) et trop peu sous halogéné ($+24$\,\% à 2 MAC, $+54$\,\% chez Bernard 1990). Ils ont été corrigés ensemble.
+
+\begin{center}
+\begin{tabular}{@{}p{7.6cm}lll@{}}
+\toprule
+Cible & Publié & Avant & Après\\
+\midrule
+Acépromazine 10 à 100~µg/kg IV cumulés, PAM (Rangel 2020) & $-17$\,\% & $-18$\,\% & $-18$\,\%\\
+Acépromazine, FC & inchangée & $+16$\,\% & $+3$\,\%\\
+Acépromazine, volume d'éjection & $-16$\,\% & $-18$\,\% & $-14$\,\%\\
+Acépromazine, débit cardiaque & jusqu'à $-19$\,\% (n.s.) & $-5$\,\% & $-11$\,\%\\
+Acépromazine, RVS & inchangée & $-14$\,\% & $-8$\,\%\\
+Isoflurane 1,2 MAC, PAM ; FC ; DC (Bernard 1990) & $-22$ ; $+60$ ; 0 & $-19$ ; $+27$ ; $+2$ & $-20$ ; $+36$ ; $+1$\\
+Isoflurane 2 MAC, PAM ; FC ; DC (Bernard 1990) & $-38$ ; $+54$ ; $-17$ & $-43$ ; $+24$ ; $-20$ & $-41$ ; $+47$ ; $-19$\\
+Sévoflurane 2 MAC, PAM ; FC ; DC & $-38$ ; $+54$ ; $-17$ & $-41$ ; $+23$ ; $-17$ & $-40$ ; $+46$ ; $-16$\\
+Höglund 2016, PAS des quatre phases (mmHg) & 78 / 89 / 106 / 99 & 78 / 87 / 102 / 101 & 78 / 86 / 98 / 98\\
+Höglund 2016, FC des quatre phases (/min) & 90 / 92 / 90 / 95 & 90 / 93 / 96 / 95 & 88 / 90 / 94 / 91\\
+Propofol après acépromazine + méthadone, PAM ; FC (Cattai 2018) & $-31$ ; $+62$\,\% & $-33$ ; $+76$ & $-39$ ; $+82$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Acépromazine : veinodilatation $\times(1 + 1{,}5\,E)$, consigne du baroréflexe abaissée de 8~mmHg, tonus vagal $+0{,}2\,E$. Halogénés : $c = 0{,}27$, $b = 0{,}30$, $v = 0{,}08$. Le tonus vagal de l'acépromazine abaisse la fréquence d'environ 13/min dans le rejeu de Höglund 2016 et le recalage des halogénés la remonte d'autant ; les gains de la nociception n'ont pas été touchés. L'hypotension à l'induction au propofol après prémédication s'aggrave ($-39$\,\% contre $-31$\,\% publié) : écart accepté, signalé.
+
+Scénarios rejoués après ce recalage, valeurs qui changent : isoflurane 2 MAC en ventilation spontanée, FC 117/min, PAM 70~mmHg, DC 3,08~L/min (104, 65 et 2,87 avant) ; hémorragie sous isoflurane 1,3 MAC, décès à 35\,\% de la volémie (30\,\% avant) ; extubation après 2~h d'isoflurane à 1,5 MAC, 22,8 min (22,4). Inchangés : PaO$_2$ sous oxygène (524 à 550~mmHg), décubitus sternal à 1 MAC (9,0 min), apnée sous oxygène (désaturation à 6,0 min, arrêt à 12,5 min), captation, température, épargne de MAC, doses de propofol.
+
+\section{Dexmédétomidine : clairance dépendante de la concentration (12/12/2026)}
+
+Les clairances publiées chez le chien s'ordonnent selon la concentration atteinte : 8~mL/min/kg après 5~µg/kg IV (Dent 2019, résumé), 16 à 21 après 10 et 20~µg/kg IV (Kuusela 2000, résumé), 26 puis 42 déduites des perfusions de 3 et 0,5~µg/kg/h (Pascoe 2006, résumé, en supposant l'équilibre atteint), 35 à 70 déduites de 0,23 à 0,47~ng/mL à 25~µg/m$^2$/h (Lin 2008, résumé). La clairance fait plus que doubler quand un antagoniste périphérique lève la vasoconstriction (Bennett 2016, résumé) et décroît avec l'exposition chez l'homme (Alvarez-Jimenez 2022, résumé). Une clairance unique ne pouvait donc pas reproduire à la fois les bolus et les perfusions.
+
+Moteur : bloc \vp{clearance_saturation} du module, $CL = 45 \times (0{,}2 + 0{,}8/(1 + C_p/2~\text{ng/mL}))$~mL/min/kg ; volume central 0,30~L/kg, périphérique 1,0~L/kg, échange 40~mL/min/kg. Épargne de MAC recalée (EC50 0,68~ng/mL, pente 1,05) ; autres concentrations d'effet inchangées.
+
+\begin{center}
+\begin{tabular}{@{}p{8.2cm}lll@{}}
+\toprule
+Cible & Publié & Avant & Après\\
+\midrule
+Perfusion 0,5~µg/kg/h, plasma à 60 min (Pascoe 2006) & 0,198 ng/mL & 0,45 & 0,21\\
+Perfusion 3~µg/kg/h, plasma à 60 min (Pascoe 2006) & 1,903 ng/mL & 2,69 & 1,85\\
+Épargne de MAC à 0,5 et 3~µg/kg/h (Pascoe 2006) & 18 ; 59\,\% & 18 ; 59 & 18 ; 59\\
+Épargne de MAC à 2~µg/kg/h, hors calage (Acevedo-Arcique 2014) & 43,4\,\% & 50 & 50\\
+10~µg/kg IM à 15 min, FC ; DC & $-55$ ; $-59$\,\% & $-57$ ; $-59$ & $-57$ ; $-59$\\
+Propofol pour la perte de conscience après dexmédétomidine 5~µg/kg + méthadone & 2,5 ; 1,8 mg/kg & 2,2 & 2,2\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Calculé sur la pharmacocinétique seule : 5,6~ng/mL 15 min après 10~µg/kg IV (Kuusela 2000 : 5,5 au pic de sédation), 12,4 après 20~µg/kg (14,0), demi-vie de 36 min après 5~µg/kg IV (Dent 2019 : 36). Écart restant : la clairance apparente après bolus (dose/AUC) est de 21 à 26~mL/min/kg, pour 8 chez Dent 2019. Les effets durent moins longtemps qu'avant : après 1~µg/kg IV, la fréquence est à $-14$\,\% à 60 min ($-27$\,\% avant).
+
+\textbf{Atipamézole.} Le comportement du modèle a été comparé à deux protocoles publiés (scénario \vp{atipamezole2}). L'atipamézole décale aussi la concentration de demi-effet de la clairance, donc la dexmédétomidine s'élimine plus vite après antagonisation. 100~µg/kg IM, 30 min après 10~µg/kg IM de dexmédétomidine : sédation levée en 5,0 min, fréquence de 37 à 74/min, soit 85\,\% de la base (86) ; chez Turunen 2019 (résumé), fréquence et index cardiaque ne sont pas restaurés. 150~µg/kg IM, 60 min après 15~µg/kg : 76/min, soit 88\,\% ; chez Ko 2013 (résumé), retour aux valeurs de base. Avant la clairance dépendante de la concentration, ces deux rejeux donnaient 65 et 72/min.
+
+\section{Écarts restants repris le 13/12/2026}
+
+\textbf{Propofol après prémédication.} Le second recalage de l'acépromazine avait porté la chute de pression à l'induction à $-39$\,\% (Cattai 2018 : $-31$\,\%). La vasodilatation du propofol et l'émoussement du baroréflexe ont été recalés ensemble sur la même cible : \vp{r_sys} $\times(1 - 0{,}68\,E)$ (0,80 avant) et \vp{baro_gain} $\times(1 - 0{,}55\,E)$ (0,50 avant).
+
+\begin{center}
+\begin{tabular}{@{}p{8.2cm}lll@{}}
+\toprule
+Cible & Publié & Avant & Après\\
+\midrule
+Propofol 5~mg/kg après acépromazine + méthadone, PAM au nadir (Cattai 2018) & $-31$\,\% & $-39$ & $-31$\\
+Même protocole, FC au pic & $+62$\,\% & $+82$ & $+63$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Les doses de perte de conscience et l'apnée ne dépendent pas de ces deux coefficients et ne changent pas.
+
+\textbf{Délai de réveil : le rejeu, pas le modèle.} Le scénario \vp{reveil2} rejouait Rastas 2025 sans prémédication, alors que les chiens de l'étude en avaient reçu une. Le scénario \vp{reveil3} reprend le protocole publié : acépromazine 0,05~mg/kg ou dexmédétomidine 5~µg/kg IM, propofol à effet 15 min plus tard, isoflurane à 1,3\,\% télé-expiratoire en ventilation contrôlée pendant 2~h, oxygène à 1~L/min, avec ou sans réchauffement, puis retour en ventilation spontanée.
+
+\begin{center}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Prémédication & Source & Propofol (mg/kg) & Extubation (min) & Sternal (min)\\
+\midrule
+Dexmédétomidine & Rastas 2025 (lu) & 2,5 $\pm$ 0,6 & 11,3 $\pm$ 1,8 & 13,3 $\pm$ 1,7\\
+& modèle, réchauffé (38,4~°C) & 3,0 & 8,4 & 10,5\\
+& modèle, non réchauffé (35,8~°C) & 3,0 & 11,1 & 13,8\\
+Acépromazine & Rastas 2025 (lu) & 3,9 $\pm$ 0,6 & 10,8 $\pm$ 1,8 & 15,6 $\pm$ 1,7\\
+& modèle, réchauffé & 4,9 & 13,4 & 19,1\\
+& modèle, non réchauffé & 4,9 & 21,2 & 28,8\\
+Aucune (ancien rejeu) & modèle & 5,2 & 6,0 & 9,0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Les valeurs publiées sont des moyennes sur les trois modalités de réchauffement ($n$ = 3 chiens en plan croisé). Avec la dexmédétomidine, le modèle encadre les délais publiés. Avec l'acépromazine il est trop lent, de 3 min pour l'extubation et le décubitus sternal chez le chien réchauffé, de 10 à 13 min chez le chien refroidi : la sédation résiduelle de l'acépromazine à 2~h (0,13, placeholder) retarde le réveil, et l'étude ne trouve pas de différence entre les deux prémédications ni d'effet de la température finale. Diminuer cette sédation raccourcirait le réveil mais augmenterait encore la dose de propofol à l'induction, déjà supérieure à la dose publiée (4,9 contre 3,9~mg/kg) ; la pharmacocinétique de l'acépromazine étant un placeholder, la valeur n'a pas été touchée.
+
+\textbf{Écarts non corrigés, et pourquoi.}
+\begin{itemize}
+\item Fréquence cardiaque sous halogéné seul ($+36$\,\% à 1,2 MAC, $+60$\,\% chez Bernard 1990) : monter davantage dégrade le rejeu de Höglund 2016, où la fréquence publiée est de 90 à 95/min. Les deux sources ne peuvent pas être satisfaites ensemble.
+\item Clairance apparente de la dexmédétomidine après bolus (21 à 26~mL/min/kg, 8 chez Dent 2019) : Kuusela 2000 donne 16 à 21 pour des doses plus fortes, où la clairance devrait être plus basse. Les deux études se contredisent.
+\item Débit cardiaque sous acépromazine ($-11$\,\%, jusqu'à $-19$\,\% non significatif chez Rangel 2020) et épargne de MAC à 2~µg/kg/h de dexmédétomidine (50\,\%, 43,4\,\% chez Acevedo-Arcique 2014, point hors calage dont la concentration plasmatique n'est pas publiée) : dans la dispersion entre études.
+\item Pression systolique à la traction des pédicules dans le rejeu de Höglund 2016 (98 contre 106~mmHg) : elle dépend de l'intensité attribuée au stimulus (niveau D), pas d'un coefficient pharmacologique.
+\item Sévoflurane 1,45 MAC, décubitus sternal à 11,8 min (Lozano 2009, résumé : 9,5, intervalle 7,3 à 11,8) : dans l'intervalle publié à la borne près, protocole non lu.
+\end{itemize}
+
 \section{Effet sur les références du projet}
 \begin{itemize}
 \item \textbf{Golden} (\vp{tests/golden/cases.json}), régénéré depuis le Python corrigé (\vp{make_golden.py}). 121 valeurs sur 1782 sortent de la tolérance de l'ancien golden : pneumonie (62), Addison (28), BAV 0,8 (21), MRC 0,8 (2, PaCO$_2$), et 8 cas où seule \vp{lv_edp} ou \vp{la_mean} bouge (MMVD 0,5 et 0,8, pimobendane, bêtabloquant, furosémide, chiens de 5 et 40 kg), sensibles au régime périodique. Rust contre nouveau golden : 1862/1862 valeurs conformes.

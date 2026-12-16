@@ -116,3 +116,58 @@ Recherche du 19/11/2026. Les bases de RCP (ircp.anmv.anses.fr, med-vet.fr, medic
 - Oxygénation apnéique par cathéter : PaCO2 +1,3 à +2,0 mmHg/min (Yokota 2019, Eur J Cardiothorac Surg, résumé).
 
 Comparaison du modèle : apnée totale sous O2 pur (PAO2 660) : SpO2 < 90 % à 5,8 min, arrêt à 11,6 min, PaCO2 96 ; flow-by (FiO2 0,40 du modèle) : 105 s ; air ambiant en apnée stricte : environ 25 s (réserve de la CRF ≈ 1 min de VO2 ; pas de mesure publiée d'apnée stricte à l'air trouvée).
+
+## Réponse hémodynamique à la stimulation chirurgicale (recherche du 12/12/2026)
+
+- Ovariohystérectomie, huit chiennes saines de 17,5 ± 7 kg, acépromazine 0,03 mg/kg IM + méthadone 0,2 mg/kg SC, propofol 4,1 ± 1 mg/kg, isoflurane télé-expiratoire 1,9 à 2,2 %, ventilation spontanée : PAS 77,6 ± 12 / 88,5 ± 18 / 105,6 ± 20 / 98,8 ± 21 mmHg et FC 89,5 ± 22 / 91,5 ± 22 / 89,6 ± 20 / 95,2 ± 19 /min avant incision, de l'incision à l'ouverture, au retrait des ovaires, puis jusqu'à la fin (Höglund 2016, Acta Vet Scand 58:80, doi:10.1186/s13028-016-0263-y, PMC5112883, lu).
+- Même protocole, dix chiennes : la pression monte au retrait de chaque ovaire, la FC au premier seulement ; l'isoflurane télé-expiratoire ne change pas (Höglund 2014, Vet Surg 43:852, doi:10.1111/j.1532-950X.2014.12264.x, résumé).
+- Sévoflurane, cinq beagles, stimulation électrique à 0,7, 1,0 et 1,3 MAC-BAR : la PAM monte à la stimulation, pas la FC ; MAC-BAR 2,26 % ; ni le fentanyl ni le maropitant ne l'abaissent (Thomas 2025, Am J Vet Res 86(3), doi:10.2460/ajvr.24.08.0232, résumé).
+- La kétamine abaisse la MAC-BAR du sévoflurane de 22 % au plus (Love 2011, Vet Anaesth Analg 38:292, doi:10.1111/j.1467-2995.2011.00616.x, résumé).
+
+- Acépromazine 0,02 mg/kg + morphine 0,5 mg/kg IM, propofol, isoflurane, groupe témoin de dix chiennes : à la ligature du premier pédicule, FC 89 ± 21 → 112 ± 18 /min et PAS 100 ± 10 → 110 ± 12 mmHg (Gomes 2024, Vet Anaesth Analg 51:64, doi:10.1016/j.vaa.2023.07.002, résumé). Non rejouable : la morphine n'est pas dans le modèle.
+
+Usage dans le modèle (anesthesia_model 1.9.0) : le blocage de la réponse autonome est calculé sur la profondeur hypnotique sans l'épargne de MAC ; les effets hémodynamiques portent sur la réponse saturée S = 0,4·(1 − exp(−NU/0,4)) ; les gains `r_sys` (1,6·S), `map_set` (110·S), `s0` (0,4·S) et `vagal_add` (−0,16·S) sont ajustés sur Höglund 2016. Modèle rejoué sur ce protocole : PAS 77 / 88 / 104 / 104 mmHg, FC 92 / 96 / 99 / 99 /min. Avant la correction : 77 / 82 / 87 / 91 mmHg. La série a servi à l'ajustement : elle n'est plus une validation indépendante. Sans analgésie à 1 MAC (test de propriété) : PAM +46 mmHg au pédicule ovarien, sans mesure publiée pour comparer.
+
+## Épargne de MAC de la prémédication (vérification du 12/12/2026)
+
+- Acépromazine seule, IM, halothane, cinq chiens : MAC −34 à −46 % de 0,02 à 0,2 mg/kg, moyenne −40 %, maximum à 0,04 mg/kg (Heard 1986, Am J Vet Res 47:2113, résumé). Modèle avant correction : −24 % à 0,02 mg/kg, −29 % à 0,04, −37 % à 0,2. EC50 de l'épargne passée de 0,005 à 0,0012 mg/L : −34 %, −37 %, −39 %.
+- Méthadone seule, IV, isoflurane, six chiens : −35 % à 2,5 h et −15 % à 5 h pour 0,5 mg/kg ; −48 % et −30 % pour 1 mg/kg (Credie 2010, doi:10.1111/j.1467-2995.2010.00528.x, résumé). Modèle pour 0,5 mg/kg : −31 % et −18 %. Inchangé.
+- Acépromazine 0,02 + méthadone 0,5 mg/kg IM, douze chiennes, ovariohystérectomie : MAC de l'isoflurane 1,20 ± 0,11 % sans prémédication, −68,3 % avec (stimulation environ 50 min après la prémédication ; Monteiro 2016, Vet Anaesth Analg 43:27, doi:10.1111/vaa.12265, résumé). Modèle : −60 % avant la correction de l'acépromazine, −65 % après. Cette association n'a servi à aucun calage.
+- Conséquence : l'épargne du modèle n'est pas surestimée. Dans le rejeu de Höglund 2016 (acépromazine 0,03 IM + méthadone 0,2 SC), l'épargne vaut 0,51 à l'incision et l'indice de profondeur 3,7 à 2,1 % d'isoflurane expiré : anesthésie profonde selon le critère de la MAC, ce que la PAS de 78 mmHg des chiennes avant l'incision ne contredit pas.
+
+## Recalage des halogénés (12/12/2026)
+
+- Cibles : Bernard 1990 (sévoflurane, chiens instrumentés, résumé), en % du vigile à 1,2 puis 2 MAC : PAM −22 / −38 ; FC +60 / +54 ; DC 0 / −17.
+- Avant : isoflurane PAM −20 / −48, FC +27 / +17, DC +26 / +4. Le débit cardiaque montait parce que la vasodilatation artérielle n'était compensée par aucune baisse du retour veineux.
+- Modification : veinodilatation `bvf × max(0,5 ; 1 − v·M)` ajoutée aux deux agents ; c (vasodilatation), b (baroréflexe) et v recalés ensemble : c = 0,25, b = 0,40, v = 0,06. Après : isoflurane PAM −19 / −43, FC +27 / +24, DC +2 / −20 ; sévoflurane PAM −18 / −41, FC +26 / +23, DC +3 / −17.
+- Variante écartée : c = 0,28, b = 0,20, v = 0,09 donne FC +42 / +67 et survit à 2,5 MAC, mais porte la fréquence à 117/min dans le rejeu de Höglund 2016 (90 ± 22 mesurée, prémédication acépromazine + méthadone).
+- Rejeu de Höglund 2016 après recalage, gains de la nociception inchangés : PAS 81 / 91 / 106 / 106 mmHg (publié 78 / 89 / 106 / 99), FC 95 / 98 / 100 / 99 (publié 90 / 92 / 90 / 95).
+- La valeur de la veinodilatation n'est mesurée dans aucune source lue : mécanisme admis, valeur calée.
+
+## Molécules recalées (12/12/2026)
+
+- Dexmédétomidine, PK : clairance 0,97 à 1,24 L/h/kg après 10 et 20 µg/kg IV ; pic de sédation à 5,5 ± 1,3 ng/mL après 10 µg/kg (Kuusela 2000, J Vet Pharmacol Ther 23:15, résumé). Après 5 µg/kg IV : concentration extrapolée à l'origine 18,6 ± 3,3 ng/mL, clairance 8,0 ± 1,6 mL/min/kg, Vss 371 ± 72 mL/kg, demi-vie 36 ± 6 min (Dent 2019, résumé). En perfusion sous isoflurane : 0,198 ± 0,081 et 1,903 ± 0,621 ng/mL à 0,5 et 3 µg/kg/h (Pascoe 2006, résumé). Ces trois sources ne s'accordent pas sur la clairance (8, 16 à 21, puis 26 à 42 mL/min/kg déduits de Pascoe). Modèle : 20 mL/min/kg, Vc 0,30 L/kg, demi-vie 36 min ; concentrations d'effet divisées par 2,5.
+- Kétamine-diazépam (6,1 et 0,26 mg/kg IV) : FC +74,7 % après l'induction (Hampton 2019, Am J Vet Res 80:33, résumé). Modèle : +77 % avec un retrait vagal ajouté.
+- Acépromazine, doses cumulées de 10 à 100 µg/kg IV chez le chien vigile : PAM −17 %, volume d'éjection −16 %, index cardiaque jusqu'à −19 % (non significatif), CaO2 −21 %, FC et RVS inchangées, pas d'effet de la dose (Rangel 2020, Vet Anaesth Analg 47:447, résumé). Modèle : PAM −18 %, FC +16 %, DC −5 %.
+- Conséquence sur le rejeu de Höglund 2016, sans réajustement : PAS 78 / 87 / 102 / 101 mmHg, FC 90 / 93 / 96 / 95/min.
+
+## Second recalage : acépromazine et halogénés ensemble (12/12/2026)
+
+- Acépromazine : veinodilatation × (1 + 1,5·E), consigne du baroréflexe −8 mmHg, tonus vagal +0,2·E. Doses cumulées de 10 à 100 µg/kg IV (scénario `acepromazine` du banc) : PAM −18 %, FC +3 %, volume d'éjection −14 %, DC −11 %, RVS −8 % (Rangel 2020 : −17 %, inchangée, −16 %, jusqu'à −19 %, inchangée).
+- Halogénés : c = 0,27, b = 0,30, v = 0,08. Isoflurane à 1,2 puis 2 MAC : PAM −20 / −41, FC +36 / +47, DC +1 / −19 (Bernard 1990 : −22 / −38 ; +60 / +54 ; 0 / −17).
+- Les deux corrections se compensent dans le rejeu de Höglund 2016 (gains de la nociception inchangés) : PAS 78 / 86 / 98 / 98 mmHg, FC 88 / 90 / 94 / 91/min.
+- Écart aggravé : propofol après acépromazine + méthadone, PAM −39 % et FC +82 % (Cattai 2018 : −31 %, +62 %).
+- Atipamézole : Turunen 2019 (Am J Vet Res 80:912, résumé), 100 µg/kg IM 30 min après médétomidine 20 µg/kg IM : fréquence et index cardiaque non restaurés, rechutes de sédation. Ko 2013 (J Am Vet Med Assoc 242:339, résumé), 150 µg/kg IM 1 h après dexmédétomidine 15 µg/kg + buprénorphine : retour de la FC et du DC aux valeurs de base. Modèle : 65/min (base 86) dans le premier protocole, 72/min dans le second.
+
+## Dexmédétomidine : clairance dépendante de la concentration (12/12/2026)
+
+- Lin 2008 (Vet Anaesth Analg 35:141, résumé) : charge 25 µg/m² puis 25 µg/m²/h pendant 24 h chez dix beagles ; concentration plasmatique moyenne 0,23 à 0,47 ng/mL, demi-vie d'élimination d'environ 0,46 h.
+- Bennett 2016 (J Vet Pharmacol Ther 39:336, résumé) : médétomidine 10 µg/kg IV avec ou sans MK-467 250 µg/kg ; clairance apparente de la dexmédétomidine plus que doublée avec MK-467, attribuée à la levée de la vasoconstriction.
+- Alvarez-Jimenez 2022 (Anesthesiology 136:279, résumé, homme) : la clairance décroît quand l'exposition augmente ; modèle à élimination non linéaire supérieur au modèle linéaire ; le débit cardiaque n'explique pas la variabilité de la clairance.
+- Modèle : CL = 45 mL/min/kg × (0,2 + 0,8 / (1 + Cp / 2 ng/mL)) ; Vc 0,30, Vp 1,0 L/kg, Q 40 mL/min/kg. Perfusions de Pascoe 2006 : 0,21 et 1,85 ng/mL à 60 min (0,198 et 1,903 mesurées). Épargne de MAC : EC50 0,68 ng/mL, pente 1,05.
+- L'atipamézole décale la concentration de demi-effet de la clairance. Rejeux : 74/min (Turunen 2019) et 76/min (Ko 2013) pour une base de 86.
+
+## Écarts restants repris le 13/12/2026
+
+- Propofol 5 mg/kg après acépromazine + méthadone (Cattai 2018, lu : PAM −31 %, FC +62 %) : vasodilatation × (1 − 0,68·E) et baroréflexe × (1 − 0,55·E), recalés ensemble après le second recalage de l'acépromazine. Modèle : −31 % et +63 % (−39 % et +82 % avant).
+- Rastas 2025 (PLoS One 20:e0317997, PMC11781748, lu), protocole complet : acépromazine 0,05 mg/kg ou dexmédétomidine 5 µg/kg IM, propofol 15 min plus tard (3,9 ± 0,6 et 2,5 ± 0,6 mg/kg), isoflurane FE 1,3 % en ventilation contrôlée environ 2 h, oxygène 1 L/min ; extubation 10,75 ± 1,77 et 11,25 ± 1,77 min, décubitus sternal 15,59 ± 1,65 et 13,30 ± 1,65 min, debout 18,88 ± 1,91 et 15,90 ± 1,91 min (moyennes des moindres carrés ± erreur type, n = 3 en plan croisé), sans effet de la prémédication, du réchauffement ni de la température finale. Rejeu `reveil3` : dexmédétomidine 8,4 à 11,1 et 10,5 à 13,8 min ; acépromazine 13,4 à 21,2 et 19,1 à 28,8 min (chien réchauffé à non réchauffé). L'ancien rejeu sans prémédication (`reveil2`, 6,0 et 9,0 min) ne correspondait pas au protocole.
