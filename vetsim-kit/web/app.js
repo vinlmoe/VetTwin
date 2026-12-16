@@ -6,6 +6,7 @@ import { COLORS, timeChart, spectrogram, computeSpectrogram, dayLabel } from './
 import { mountHeart } from './heart.js';
 import { mountEcho } from './echo.js';
 import { renderAnesthesia } from './anesthesia.js';
+import { LANG, trDom } from './i18n.js';
 
 const $ = (sel) => document.querySelector(sel);
 const fmt = (v, d) => (v === undefined || v === null || Number.isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ','));
@@ -51,6 +52,7 @@ const INDICATORS = [...HEMO, ['sv', "Volume d'éjection", 'mL', 1], ['lv_edp', '
 
 // ------------------------------------------------------------------ démarrage
 async function main() {
+  if (LANG === 'en') { await import('./lang-en.js'); document.documentElement.lang = 'en'; trDom(document.body); }
   try {
     S.ctl = await Controller.create();
   } catch (e) {
@@ -235,6 +237,7 @@ function render() {
   const v = $('#view');
   ({ patient: renderPatient, respiration: renderRespiration, model: renderModel, auscultation: renderAuscultation, heart: renderHeart, echo: renderEcho, treatment: renderTreatment,
     anesthesia: (el) => renderAnesthesia(el, { ctl: S.ctl, inputs: S.inputs }) })[S.tab](v);
+  trDom(document.body);
 }
 
 // ------------------------------------------------------------------ Issue (décompensation, décès)

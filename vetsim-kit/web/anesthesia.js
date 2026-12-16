@@ -2,9 +2,12 @@
 // Le moteur (WebAssembly) porte toute la physiologie ; ce fichier n'affiche que ses sorties et
 // lui transmet les actions. Usage pédagogique uniquement.
 import { COLORS, timeChart, setup } from './charts.js';
+import { LANG, trDom } from './i18n.js';
 import { decodeWav as decodeWavFile } from './engine.js';
 
-const fmt = (v, d = 0) => (v === undefined || v === null || Number.isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ','));
+// Séparateur décimal : virgule en français, point en anglais (`?lang=en`).
+const dec = (t) => (LANG === 'en' ? t : t.replace('.', ','));
+const fmt = (v, d = 0) => (v === undefined || v === null || Number.isNaN(v) ? '—' : dec(Number(v).toFixed(d)));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clock = (t) => { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`; };
 
@@ -455,6 +458,7 @@ function paint(v) {
   }
   startMonitor();
   drawTrends();
+  trDom(v);
 }
 
 function drawTrends() {
@@ -487,6 +491,7 @@ function paintRecord() {
       <div><h4>Jalons</h4><ul>${ms || '<li>—</li>'}</ul></div>
       <div><h4>Journal</h4><ul class="log">${r.log.map((x) => `<li>${clock(x.t_s)} ${esc(x.event)}</li>`).join('')}</ul></div>
     </div>`;
+  trDom(el);
 }
 
 /** Barre d'état fixe : temps, lecture, constantes clés, plan, dernière action. */
@@ -503,6 +508,7 @@ function paintStatus() {
     <span>SpO₂ <b>${fmt(vi.spo2)}</b></span><span>EtCO₂ <b>${fmt(s.etco2)}</b></span>
     <span>plan <b>${PLANE_FR[s.depth.plane]}</b></span>${s.alarms.length ? `<span class="warn">${s.alarms.map((a) => ALARM_FR[a] || a).join(', ')}</span>` : ''}
     <span class="last">${last}</span>`;
+  trDom(el);
 }
 
 // ------------------------------------------------------------------ moniteur défilant et son
