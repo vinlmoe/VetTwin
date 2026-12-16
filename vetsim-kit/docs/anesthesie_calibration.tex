@@ -22,19 +22,47 @@ Le mode \vp{--global} du banc confronte le modèle livré à l'ensemble des cibl
 (28 cibles : Bernard 1990, Steffey 1993, Galloway 2004, Congdon 2011, Rangel 2020, Cattai 2018, Hampton 2019,
 Credie 2010) avec une tolérance unique : 10\,\% de la grandeur mesurée elle-même (même convention que la PaCO$_2$,
 $\pm 4{,}6$ mmHg pour 46,2 mmHg), soit $\pm 0{,}10\,(100+\Delta)$ points pour une variation $\Delta$ exprimée en pourcentage.
-Les 28 cibles sont atteintes. La seule fonction que le baroréflexe seul ne reproduisait pas était la
-fréquence cardiaque des halogénés à 1,2 MAC chez Bernard 1990 ($+60$\,\%, modèle $+36$\,\%) : accroître le gain
-baroréflexe pour la relever faisait déborder la FC à 2 MAC ($+70$\,\% pour une cible de $+54$). Un retrait vagal
-dose-dépendant propre aux halogénés a donc été ajouté ($\vp{vagal\_add} \mathrel{+}= -g\sqrt{M}$, $g = 0{,}07$ ;
-chronotropie directe des halogénés, mécanisme admis mais non chiffré dans les sources lues, forme D). Il relève la FC
-surtout à basse MAC ($\sqrt{1{,}2}$ déjà égal à 1,1) : FC $+46$\,\% (iso) et $+45$\,\% (sévo) à 1,2 MAC, $+62$ et $+60$\,\% à 2 MAC,
-sans toucher ni la PAM, ni le débit, ni la PaCO$_2$, ni les temps de réveil (l'effet ne porte que sur la fréquence).
-La série clinique prémédiquée de Höglund 2016 reste dans l'écart type publié (FC rejouée 98 à 104/min pour $90 \pm 20$).
+Vingt-six des 28 cibles sont atteintes. La seule fonction que le baroréflexe seul ne reproduit pas est la
+fréquence cardiaque des halogénés à 1,2 MAC chez Bernard 1990 ($+60$\,\%, modèle $+36$\,\% pour l'isoflurane et
+$+35$\,\% pour le sévoflurane) : accroître le gain baroréflexe pour la relever fait déborder la FC à 2 MAC
+($+70$\,\% pour une cible de $+54$). Un retrait vagal dose-dépendant propre aux halogénés
+($\vp{vagal\_add} \mathrel{+}= -0{,}07\sqrt{M}$) avait été ajouté le 13/12/2026 pour les atteindre, portant le banc à 28/28.
+Il a été retiré le 16/12/2026 : rejoué sur la série clinique indépendante de Höglund 2014, qui n'avait servi à aucun
+ajustement, il plaçait la fréquence cardiaque dans l'écart type publié dans 6 phases sur 9, contre 9 sur 9 sans lui
+(§\,\ref{sec:hoglund2014}). Deux cibles de banc ont donc été échangées contre neuf phases d'une série clinique.
 
-\paragraph{Écarts résiduels.} Toutes les cibles du banc global sont dans la marge de 10\,\%. Les écarts les plus proches de la borne :
+\paragraph{Report nociceptif et série indépendante de Höglund 2014 (16/12/2026).}\label{sec:hoglund2014}
+Les dix chiennes de Höglund 2014 (\emph{Vet Surg} 43:852, doi:10.1111/j.1532-950X.2014.12264.x) fournissent, pour neuf
+événements d'une ovariohystérectomie, la pression systolique, la fréquence cardiaque et l'isoflurane télé-expiratoire
+avec leur écart type et la durée moyenne de chaque phase. Aucune de ces valeurs n'avait servi à ajuster le modèle.
+Le rejeu (\vp{docs/article/figures/anesthesia\_hoglund2014.rs}) a montré deux défauts. La fréquence cardiaque ne
+répondait presque pas à la chirurgie ($+4$/min au premier pédicule contre $+17$ publiés) et la pression retombait à sa
+ligne de base entre deux temps opératoires ($+3$ mmHg pendant la pause de 15 minutes contre $+15$ publiés), de sorte que
+le modèle manquait l'asymétrie entre les deux ovaires, qui est le résultat central de cet article : la montée mesurée
+est de $+21$ mmHg au premier et de $+10$ au second, parce que la ligne de base a monté entre les deux.
+
+L'activation sympathique a donc été rendue asymétrique : l'état \vp{STRESS} suit la nociception avec une montée rapide
+($\vp{tau\_stress\_up\_min} = 1$ min, forme D) et une décroissance lente ($\vp{tau\_stress\_min} = 16$ min), cette
+dernière lue sur la décroissance publiée entre l'ovaire 1 ($+22$ mmHg), la pause 2 ($+15$) et les prélèvements 4 ($+7$).
+Les effets hémodynamiques sont désormais portés pour 40\,\% par la réponse immédiate (gains rapides multipliés par 0,4)
+et pour le reste par cette réponse lente, saturée de la même façon : $\vp{map\_set} + 60\,S_{\mathrm{lent}}$,
+$\vp{r\_sys} \times (1 + 0{,}8\,S_{\mathrm{lent}})$ et $\vp{vagal\_add} - 0{,}6\,S_{\mathrm{lent}}$. Les trois gains ont
+été ajustés sur les écarts par rapport à la phase zéro des neuf phases, et non sur les valeurs absolues, parce que le
+décalage de pression décrit ci-dessous est un problème distinct. L'erreur sur les variations passe de 8,8 à 3,7.
+
+Après ajustement, la fréquence cardiaque est dans l'écart type publié dans les 9 phases sur 9, avec $+10{,}8$/min au
+premier pédicule (publié $+17$) et $+8{,}9$ au second (publié $+9$). La pression n'y est que dans 3 phases sur 9 : le
+modèle se tient environ 12 mmHg au-dessus de cette série dans les phases calmes, et le report s'ajoute à ce décalage.
+Trois essais écartent les explications de protocole : le poids ne joue pas (88,2 mmHg à 17,5 kg contre 88,5 à 23 kg),
+le délai entre prémédication et induction non plus (87,7 mmHg à 30 min contre 88,5 à 65 min), mais porter la
+concentration de 1,93 à 2,25\,\% ramène le modèle à 81,0 mmHg. Le décalage vient donc pour l'essentiel de la pente
+pression-concentration de l'isoflurane, calibrée par ailleurs sur Bernard 1990, et il n'a pas été corrigé ici.
+La série d'ajustement de Höglund 2016 reste dans l'écart type publié sur ses 8 valeurs.
+
+\paragraph{Écarts résiduels.} Deux cibles du banc global sont hors de la marge de 10\,\%. Elles et les écarts les plus proches de la borne :
 \begin{itemize}
-\item Halogénés : la montée de fréquence avec la MAC reste plus raide que chez Bernard 1990 (modèle $+46 \to +62$\,\% de 1,2 à 2 MAC, Bernard $+60 \to +54$) ;
-le baroréflexe et le retrait vagal croissent tous deux avec la MAC, alors que la fréquence mesurée est à peu près plate. L'écart reste sous 10\,\% de la valeur à chaque MAC.
+\item Halogénés, fréquence cardiaque à 1,2 MAC : $+36$\,\% (iso) et $+35$\,\% (sévo) pour une cible de $+60$\,\%. Ce sont les deux cibles hors marge du banc, assumées depuis le retrait du terme vagal.
+\item Höglund 2014 : la pression systolique du modèle est environ 12 mmHg au-dessus des dix chiennes dans les phases calmes (3 phases sur 9 dans l'écart type publié).
 \item Acépromazine : volume d'éjection $-14$\,\% contre $-16$\,\% ; PAM $-18$\,\% contre $-17$\,\%.
 \item Méthadone 0,5 mg/kg : épargne de MAC de 30\,\% à 2,5 h contre 35\,\%.
 \item Dexmédétomidine : le bloc AV du 2\textsuperscript{e} degré décrit par Karna (2022) n'émerge pas dans le scénario de calage (comportement du moteur, non calé).

@@ -140,7 +140,7 @@ V_{CRF}\,\dot P_A &= \dot V_A(P_I - P_A) - \lambda_{s/g}\,\mathrm{DC}\,(P_A - P_
 \end{align*}
 En circuit sans réinhalation, $P_I$ suit $P_{vap}$ (constante \SI{0,1}{min}). Non intubé, $P_I = 0$ (élimination à l'air).
 Les effets de l'agent sont des effets JSON des variables $M = P_A/\mathrm{MAC}$ et $MB = P_{cerveau}/\mathrm{MAC}$ (contractilité, vasodilatation,
-émoussement du baroréflexe, veinodilatation, commande ventilatoire). Depuis le 12/12/2026, chaque halogéné réduit le volume contraint ($\vp{bvf} \times \max(0{,}5 ;\ 1 - 0{,}08\,M)$) : sans cette veinodilatation, la vasodilatation artérielle élevait le débit cardiaque de 26\,\% à 1,2 MAC, alors qu'il est inchangé chez Bernard 1990. Vasodilatation ($1 - 0{,}27\sqrt{M}$), émoussement du baroréflexe ($1 - 0{,}30\,M$) et veinodilatation ont été recalés ensemble : isoflurane à 1,2 MAC, PAM $-20$\,\%, DC $+1$\,\% (Bernard : $-22$, 0) ; à 2 MAC, $-41$, $-19$ (Bernard : $-38$, $-17$). Le baroréflexe seul sous-estimait la fréquence cardiaque des halogénés à 1,2 MAC ($+36$\,\% pour $+60$ chez Bernard) et la relever par le gain baroréflexe faisait déborder la fréquence à 2 MAC ; un retrait vagal dose-dépendant propre aux halogénés a donc été ajouté le 13/12/2026 ($\vp{vagal\_add} \mathrel{+}= -0{,}07\sqrt{M}$, chronotropie directe, forme D), qui porte la FC à $+46$\,\% à 1,2 MAC et $+62$\,\% à 2 MAC (Bernard : $+60$, $+54$) sans toucher la PAM ni le débit. Ce calage a été fait avec celui de l'acépromazine (tonus vagal accru, Rangel 2020). Le couplage avec
+émoussement du baroréflexe, veinodilatation, commande ventilatoire). Depuis le 12/12/2026, chaque halogéné réduit le volume contraint ($\vp{bvf} \times \max(0{,}5 ;\ 1 - 0{,}08\,M)$) : sans cette veinodilatation, la vasodilatation artérielle élevait le débit cardiaque de 26\,\% à 1,2 MAC, alors qu'il est inchangé chez Bernard 1990. Vasodilatation ($1 - 0{,}27\sqrt{M}$), émoussement du baroréflexe ($1 - 0{,}30\,M$) et veinodilatation ont été recalés ensemble : isoflurane à 1,2 MAC, PAM $-20$\,\%, DC $+1$\,\% (Bernard : $-22$, 0) ; à 2 MAC, $-41$, $-19$ (Bernard : $-38$, $-17$). Le baroréflexe seul sous-estime la fréquence cardiaque des halogénés à 1,2 MAC ($+36$\,\% pour $+60$ chez Bernard) et la relever par le gain baroréflexe fait déborder la fréquence à 2 MAC ; un retrait vagal dose-dépendant propre aux halogénés avait été ajouté le 13/12/2026 ($\vp{vagal\_add} \mathrel{+}= -0{,}07\sqrt{M}$, chronotropie directe, forme D), puis retiré le 16/12/2026 parce qu'il dégradait la série clinique indépendante de Höglund 2014 (fréquence cardiaque dans l'écart type publié dans 6 phases sur 9 avec ce terme, 9 sur 9 sans lui). La fréquence des halogénés à 1,2 MAC est donc l'un des deux écarts résiduels assumés du banc. Ce calage a été fait avec celui de l'acépromazine (tonus vagal accru, Rangel 2020). Le couplage avec
 DC et $\dot V_A$ fait émerger la spirale du surdosage, le réveil retardé par l'hypoventilation et l'approfondissement lent en bas débit.
 
 \subsection{Profondeur et conscience}
@@ -172,12 +172,24 @@ $s = 0{,}4\,(1 - e^{-\nu/0{,}4})$, plafonnée à 0,4 : sans ce plafond, un anima
 (placeholder D). La réponse est d'abord pressive :
 $r_{sys}\times(1 + 1{,}6\,s)$ et réinitialisation du baroréflexe vers le haut (\vp{map_set} $+\ 110\,s$ mmHg, réaction de défense),
 sans laquelle le baroréflexe opposerait une bradycardie à l'hypertension de la stimulation. Le tonus sympathique de base
-(\vp{s0} $+\ 0{,}4\,s$) et le retrait vagal (\vp{vagal_add} $-\ 0{,}16\,s$) sont faibles : la FC varie peu à la stimulation dans la série d'ajustement
-et sous sévoflurane (Höglund 2016 ; Thomas 2025). L'inotropisme ($ees \times (1 + 0{,}16\,s)$) et le recrutement veineux
-(\vp{vol_shift} $+\ 0{,}2\cdot 85\cdot bw\cdot 0{,}4\,s$) gardent les coefficients du baroréflexe du moteur.
-Ces quatre gains sont ajustés sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane ;
+(\vp{s0} $+\ 0{,}16\,s$) et le retrait vagal (\vp{vagal_add} $-\ 0{,}064\,s$) sont faibles.
+L'inotropisme ($ees \times (1 + 0{,}064\,s)$) et le recrutement veineux
+(\vp{vol_shift} $+\ 0{,}08\cdot 85\cdot bw\cdot 0{,}4\,s$) gardent les coefficients du baroréflexe du moteur.
+
+Depuis le 16/12/2026, cette réponse immédiate ne porte que 40\,\% de l'effet hémodynamique ; le reste passe par une
+réponse lente. L'activation sympathique \vp{STRESS} suit la nociception avec une montée rapide
+($\vp{tau_stress_up_min} = 1$ min) et une décroissance lente ($\vp{tau_stress_min} = 16$ min), de sorte qu'un temps
+opératoire laisse une ligne de base élevée pour le suivant. Sur la même saturation $s_{\mathrm{lent}}$, elle donne
+\vp{map_set} $+\ 60\,s_{\mathrm{lent}}$, $r_{sys}\times(1 + 0{,}8\,s_{\mathrm{lent}})$ et
+\vp{vagal_add} $-\ 0{,}6\,s_{\mathrm{lent}}$. Sans elle, la pression retombait à sa ligne de base entre deux temps
+opératoires et la fréquence cardiaque ne répondait presque pas à la chirurgie.
+
+Les gains rapides sont ajustés sur les huit chiennes saines de Höglund 2016 (acépromazine, méthadone, propofol, isoflurane ;
 PAS 78 / 89 / 106 / 99 mmHg et FC 90 / 92 / 90 / 95 /min avant incision, à l'incision, au retrait des ovaires et à la fermeture ;
-modèle 77 / 88 / 104 / 104 mmHg et 92 / 96 / 99 / 99 /min) : niveau C, une seule série, qui ne peut donc plus servir de validation indépendante.
+modèle 78 / 83 / 96 / 100 mmHg et 87 / 90 / 102 / 102 /min, les huit valeurs dans l'écart type publié) : niveau C, une seule
+série, qui ne peut donc plus servir de validation indépendante. Les gains lents et la constante de décroissance sont ajustés
+sur les neuf phases de Höglund 2014 (dix chiennes, série indépendante) : fréquence cardiaque dans l'écart type publié dans les
+9 phases sur 9, pression systolique dans 3 sur 9, le modèle s'y tenant environ 12 mmHg au-dessus dans les phases calmes.
 Série discordante, non rejouable (morphine absente du modèle) : FC 89 $\to$ 112 /min et PAS 100 $\to$ 110 mmHg à la ligature du premier pédicule (Gomes 2024).
 $\nu$ relève aussi la commande ventilatoire ; l'état de stress $\sigma$ augmente VO$_2$, VCO$_2$ et la glycémie. La sensibilisation $S$ amplifie les stimuli ultérieurs et la douleur postopératoire.
 Indice de douleur du modèle $10\,\nu$ (échelle 0--10 non validée) quand le patient est conscient ; agitation au réveil si la
@@ -283,7 +295,8 @@ des agents, de la profondeur, de la volémie et de la maladie du patient tels qu
 \item Le couplage d'ischémie coronaire du moteur peut basculer en « spirale de décompensation » (décès \vp{vicious_circle}) quand une
 vasodilatation forte et un baroréflexe émoussé se cumulent (surdosage de propofol injecté très vite, par exemple) ; comportement du moteur,
 non modifié ici, à garder en tête en enseignement.
-\item Veinodilatation des halogénés : mécanisme admis, valeur calée sur Bernard 1990 et non mesurée dans les sources lues. De même, le retrait vagal dose-dépendant ajouté le 13/12/2026 pour atteindre la fréquence cardiaque de Bernard 1990 (chronotropie directe des halogénés) est un mécanisme admis dont la valeur ($g = 0{,}07$) est calée et non mesurée dans les sources lues. La montée de fréquence avec la MAC reste plus raide que chez Bernard (model $+46 \to +62$\,\% de 1,2 à 2 MAC, Bernard $+60 \to +54$), sans sortir de la marge de 10\,\%.
+\item Veinodilatation des halogénés : mécanisme admis, valeur calée sur Bernard 1990 et non mesurée dans les sources lues. La fréquence cardiaque des halogénés à 1,2 MAC reste à $+36$\,\% (iso) et $+35$\,\% (sévo) pour une cible de $+60$\,\% : ce sont les deux cibles hors marge du banc, assumées depuis le retrait du terme vagal.
+\item Réponse nociceptive lente : la montée de l'activation sympathique ($\vp{tau\_stress\_up\_min} = 1$ min) est un placeholder D ; sa décroissance (16 min) et les trois gains lents sont calés sur une seule série (Höglund 2014), donc de niveau C. La pression systolique du modèle y reste environ 12 mmHg au-dessus des dix chiennes dans les phases calmes.
 \item Délai de réveil : rejoué avec le protocole publié de Rastas 2025 (prémédication, ventilation contrôlée, scénario \vp{reveil3}, 13/12/2026), le décubitus sternal après 2 h d'isoflurane à 1 MAC arrive à 10,5--13,8 min après dexmédétomidine (publié : 13,3 $\pm$ 1,7) et à 19,1--28,8 min après acépromazine (publié : 15,6 $\pm$ 1,7), selon la température. Le modèle est trop lent après acépromazine (sédation résiduelle placeholder) et prolonge le réveil du chien refroidi, ce que cette étude ($n$ = 3) ne retrouve pas. Sans prémédication : 9 min. Sévoflurane à 1,45 MAC : 11,8 min (Lozano 2009 : 9,5).
 \item Émoussement du baroréflexe par les halogénés et le propofol : mécanisme retenu pour reproduire les cibles publiées, sans valeur canine
 mesurée de la sensibilité baroréflexe (forme \evD).

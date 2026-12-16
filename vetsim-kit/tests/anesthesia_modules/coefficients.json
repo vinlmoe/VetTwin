@@ -24,8 +24,6 @@
  "alf_apnea": 0.92,
  "iso_veno": 0.08,
  "sevo_veno": 0.08,
- "iso_vagw": 0.07,
- "sevo_vagw": 0.07,
  "ace_mapset": 8.0,
  "ace_ec50": 0.003,
  "ket_vagal": 0.65,

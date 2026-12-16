@@ -165,8 +165,10 @@ pub struct AnesthesiaModel {
     pub move_hill: f64,
     /// Constante de temps de la nociception nette (s).
     pub tau_nu_s: f64,
-    /// Constante de temps de l'état de stress (min).
+    /// Constante de temps de la décroissance de l'état de stress (min).
     pub tau_stress_min: f64,
+    /// Constante de temps de la montée de l'état de stress (min).
+    pub tau_stress_up_min: f64,
     /// Vitesse de sensibilisation centrale (1/min par unité de nociception).
     pub sens_rate_per_min: f64,
     /// Constante de retour de la sensibilisation (h).
@@ -271,6 +273,7 @@ impl AnesthesiaModel {
         let mh = num(&mut c, "move_hill");
         let tnu = num(&mut c, "tau_nu_s");
         let tst = num(&mut c, "tau_stress_min");
+        let tsu = num(&mut c, "tau_stress_up_min");
         let sr = num(&mut c, "sens_rate_per_min");
         let st = num(&mut c, "sens_tau_h");
         let sg = num(&mut c, "sens_gain");
@@ -383,6 +386,7 @@ impl AnesthesiaModel {
             move_hill: g(mh),
             tau_nu_s: g(tnu),
             tau_stress_min: g(tst),
+            tau_stress_up_min: g(tsu),
             sens_rate_per_min: g(sr),
             sens_tau_h: g(st),
             sens_gain: g(sg),
