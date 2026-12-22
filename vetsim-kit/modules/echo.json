@@ -84,7 +84,7 @@
  },
  "doppler": {
   "model": "Vitesses tirées du modèle. Flux antérogrades par continuité : v = Q / A, avec A l'aire anatomique (anneau aortique et pulmonaire ; orifice mitral et tricuspide à l'extrémité des feuillets, d'après l'angle d'ouverture). Jets régurgitants par l'équation de Bernoulli simplifiée sur les pressions du modèle : v (m/s) = √(ΔP / 4), ΔP en mmHg ; orifice régurgitant effectif EROA = |Q| / v. Jets libres turbulents (rendu) : vitesse axiale Uc/U0 = B·d0/x au-delà du cône potentiel, demi-largeur r½ = S·x.",
-  "mitral_open_deg": 68.0,
+  "mitral_open_deg": 63.0,
   "tricuspid_open_deg": 70.0,
   "area_floor_fraction": 0.25,
   "pulmonic_to_aortic_ratio": 1.0,
@@ -92,7 +92,7 @@
   "mitral_orifice_ratio": 0.78,
   "jet_spread_rate": 0.094,
   "jet_decay_b": 5.8,
-  "source": "Bernoulli simplifiée ΔP = 4v² (usage échocardiographique standard). Jet rond turbulent : taux d'expansion S ≈ 0,094 et constante de décroissance B ≈ 5,8 (Pope SB, Turbulent Flows, Cambridge University Press, 2000, chap. 5). Angle d'ouverture maximale des feuillets mitraux (68°) calé pour que l'onde E du chien sain de 20 kg tombe vers les médianes publiées (Bagardi et al. 2025, J Vet Med Sci 87:356-363, PMC11964857 : E 0,72 m/s, IR 0,43–1,05 ; Favier et al. 2025, Animals 15:1524, PMC12153602 : 0,82 ; Wiegel et al. 2022, BMC Vet Res 18:282 : 0,80) ; mitral_orifice_ratio : diamètre d'anneau qui sert à l'orifice mitral du Doppler, rapporté au diamètre de référence du VG (0,78, ancien placeholder de l'anneau, conservé parce que mitral_open_deg a été calé avec lui ; l'anneau anatomique publié, valves.mitral_annulus, plus petit de 8 % à 30 kg et de 15 % à 5 kg, porterait l'onde E de 76 à 99 cm/s à 30 kg et de 71 à 117 cm/s à 5 kg avec le même angle) ; angle tricuspide, plancher de l'aire mitrale (25 % de l'aire ouverte, quand les feuillets se referment) et rapports des anneaux pulmonaire/aortique et tricuspide/mitral : placeholders.",
+  "source": "Bernoulli simplifiée ΔP = 4v² (usage échocardiographique standard). Jet rond turbulent : taux d'expansion S ≈ 0,094 et constante de décroissance B ≈ 5,8 (Pope SB, Turbulent Flows, Cambridge University Press, 2000, chap. 5). Angle d'ouverture maximale des feuillets mitraux (63° depuis le 22/12/2026, 68° auparavant : l'activation de l'inertance du remplissage, qui retarde le pic de l'onde E de 10 à 88 ms, en abaisse l'amplitude, et l'angle a été recalé sur les mêmes médianes) calé pour que l'onde E du chien sain de 20 kg tombe vers les médianes publiées (Bagardi et al. 2025, J Vet Med Sci 87:356-363, PMC11964857 : E 0,72 m/s, IR 0,43–1,05 ; Favier et al. 2025, Animals 15:1524, PMC12153602 : 0,82 ; Wiegel et al. 2022, BMC Vet Res 18:282 : 0,80) ; mitral_orifice_ratio : diamètre d'anneau qui sert à l'orifice mitral du Doppler, rapporté au diamètre de référence du VG (0,78, ancien placeholder de l'anneau, conservé parce que mitral_open_deg a été calé avec lui ; l'anneau anatomique publié, valves.mitral_annulus, plus petit de 8 % à 30 kg et de 15 % à 5 kg, porterait l'onde E de 76 à 99 cm/s à 30 kg et de 71 à 117 cm/s à 5 kg avec le même angle) ; angle tricuspide, plancher de l'aire mitrale (25 % de l'aire ouverte, quand les feuillets se referment) et rapports des anneaux pulmonaire/aortique et tricuspide/mitral : placeholders.",
   "evidence": "C",
   "calibre_sur": "mitral_open_deg sur l'onde E du chien sain ; autres vitesses non calées, comparées aux références publiées (test echo_doppler_matches_published_values)"
  },

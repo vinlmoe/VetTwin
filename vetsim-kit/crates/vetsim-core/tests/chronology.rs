@@ -42,14 +42,16 @@ fn peps(p: &Params, h: &HemoResult) -> (f64, f64) {
 
 #[test]
 fn rv_delay_postpones_pulmonary_ejection_only() {
+    // avec le retard calé du module (12 ms depuis le 22/12/2026) et sans lui
     let p = healthy();
-    let (ao0, pu0) = peps(&p, &simulate_hemo(&p, 22).unwrap());
+    assert!(p.rv_delay > 0.0, "le module ne porte plus de retard du VD");
     let mut q = p.clone();
-    q.rv_delay = 0.016;
-    let (ao1, pu1) = peps(&q, &simulate_hemo(&q, 22).unwrap());
+    q.rv_delay = 0.0;
+    let (ao0, pu0) = peps(&q, &simulate_hemo(&q, 22).unwrap());
+    let (ao1, pu1) = peps(&p, &simulate_hemo(&p, 22).unwrap());
     // sans retard : la pulmonaire s'ouvre bien avant l'aortique (défaut corrigé)
     assert!(ao0 - pu0 > 15.0, "{ao0} {pu0}");
-    // avec 16 ms : PEP pulmonaire 52,8 ± 4 ms, aortique 58,8 ± 5 ms, écart de 2 à 10 ms
+    // avec le retard : PEP pulmonaire 52,8 ± 4 ms, aortique 58,8 ± 5 ms, écart de 2 à 10 ms
     assert!((pu1 - 52.8).abs() <= 4.0, "PEP pulmonaire {pu1}");
     assert!((ao1 - 58.8).abs() <= 5.0, "PEP aortique {ao1}");
     assert!((2.0..=10.0).contains(&(ao1 - pu1)), "{ao1} − {pu1}");

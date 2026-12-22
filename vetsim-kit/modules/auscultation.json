@@ -1,9 +1,9 @@
 {
  "schema_version": "1.0.0",
  "id": "auscultation",
- "version": "1.2.0",
+ "version": "1.3.0",
  "description": {
-  "fr": "Synthèse des bruits du cœur du chien (B1, B2 dédoublé, B3, souffle, bruit de fond) à partir de l'hémodynamique simulée et des instants de battement du module autonome. Valeurs reprises de reference/python/signals_pcg_v5.py (référence normative). Calage sur la bibliothèque TiHo (Heartsound Library, Hanovre) : version 1.0.0 sur deux enregistrements ; version 1.1.0 (17/11/2026) recalée sur les mesures de docs/VERIFICATION_PCG.md (durée de B1, bruit de fond, souffle mitral par grade, site apex). Licence CC BY-NC-ND 4.0 : aucun enregistrement n'est copié ni embarqué, seuls les chiffres mesurés sont utilisés."
+  "fr": "Synthèse des bruits du cœur du chien (B1, B2 dédoublé, B3, souffle, bruit de fond) à partir de l'hémodynamique simulée et des instants de battement du module autonome. Valeurs reprises de reference/python/signals_pcg_v5.py (référence normative). Calage sur la bibliothèque TiHo (Heartsound Library, Hanovre) : version 1.0.0 sur deux enregistrements ; version 1.1.0 (17/11/2026) recalée sur les mesures de docs/VERIFICATION_PCG.md (durée de B1, bruit de fond, souffle mitral par grade, site apex) ; version 1.3.0 (22/12/2026), gain de B2 des sites refait sur le rapport B2/B1 de ces mêmes enregistrements après le recalage du VG. Licence CC BY-NC-ND 4.0 : aucun enregistrement n'est copié ni embarqué, seuls les chiffres mesurés sont utilisés."
  },
  "defaults": {
   "fs": 4000,
@@ -141,19 +141,19 @@
  "sites": {
   "base": {
    "s1_gain": 0.7,
-   "s2_gain": 3.1,
+   "s2_gain": 6.8,
    "murmur_gain": 0.7,
-   "source": "signals_pcg_v5.py : gains de site calés pour B2 médian = 1,9 × B1 (B2 > B1 dans 97 % des paires)",
+   "source": "signals_pcg_v5.py : gains de site calés pour B2 médian = 1,9 × B1 (B2 > B1 dans 97 % des paires). s2_gain recalé de 3,1 à 6,8 le 22/12/2026 : le recalage du VG (VTD 2,9 mL/kg, commit « VG sain recalé sur les volumes échographiques et IRM ») avait divisé par deux dp_close = 2 P_ao − P_VG à la fermeture aortique, donc l'amplitude de B2, sans que les gains de site soient refaits ; le rapport B2/B1 mesuré était tombé à 0,92",
    "evidence": "C",
-   "calibre_sur": "UN enregistrement normal de la bibliothèque TiHo (B2/B1 = 1,93, le plus élevé des 23 enregistrements mesurés ; la bibliothèque le décrit comme pris à l'apex gauche : attribution au site « base » à revoir, docs/VERIFICATION_PCG.md). Gain du souffle à la base : aucun enregistrement"
+   "calibre_sur": "UN enregistrement normal de la bibliothèque TiHo (B2/B1 = 1,93, le plus élevé des 23 enregistrements mesurés ; la bibliothèque le décrit comme pris à l'apex gauche : attribution au site « base » à revoir, docs/VERIFICATION_PCG.md). Gain du souffle à la base : aucun enregistrement. Refit du 22/12/2026 sur la même valeur : B2/B1 mesuré 1,91 à FC 72 et 1,92 à FC 90 (100 graines, pcg_metrics)"
   },
   "apex": {
    "s1_gain": 1.5,
-   "s2_gain": 3.1,
+   "s2_gain": 6.8,
    "murmur_gain": 0.7,
    "source": "gains ajustés pour un rapport B2/B1 d'environ 0,8 chez le chien atteint de MMVD (B2 comme à la base, B1 renforcé)",
    "evidence": "C",
-   "calibre_sur": "5 enregistrements TiHo de régurgitation mitrale à l'apex gauche (grades 1 à 5/6) : rapport B2/B1 médian 0,82 (0,53 à 0,92) ; docs/VERIFICATION_PCG.md. Le souffle (murmur.amp) est calé à ce site"
+   "calibre_sur": "5 enregistrements TiHo de régurgitation mitrale à l'apex gauche (grades 1 à 5/6) : rapport B2/B1 médian 0,82 (0,53 à 0,92) ; docs/VERIFICATION_PCG.md. Le souffle (murmur.amp) est calé à ce site. Vérifié après le refit de s2_gain du 22/12/2026, s1_gain inchangé : B2/B1 mesuré 0,85 en MMVD 0,3 et 0,82 en MMVD 0,5 (100 graines)"
   }
  }
 }

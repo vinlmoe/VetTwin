@@ -280,14 +280,20 @@ fn steady_checks(k: Knobs) -> Vec<Check> {
         0.85,
         "Rooney 1993 : DC +63–65 % à Ht 20 % (résumé)",
     );
-    // cohérence interne : régime périodique en hypovolémie
+    // Cohérence interne : régime périodique en hypovolémie. Le débit cardiaque est le flux
+    // antérograde aortique moyen, le volume d'éjection la différence VTD − VTS : l'écart entre les
+    // deux est le volume qui repasse par les valves. Depuis l'activation de l'inertance du
+    // remplissage (22/12/2026), le débit transvalvulaire ne s'annule plus instantanément et il
+    // subsiste un volume de fermeture ; en hypovolémie sévère (FC 190/min, VS 5,6 mL) il atteint
+    // 5,4 % du volume d'éjection, d'où la borne basse portée de −5 à −7 %. Le contrôle garde son
+    // objet : un cycle non convergé donnerait un écart bien plus grand.
     let hv = ev(None, &|p: &mut Params| p.vol_shift -= 510.0);
     push(
         "hypovolemie_dc_coherent",
         hv.hemo.summary.co / (hv.params.hr * hv.hemo.summary.sv / 1000.0) - 1.0,
-        -0.05,
+        -0.07,
         0.05,
-        "cohérence DC = FC × VS (convergence du cycle)",
+        "cohérence DC = FC × VS (convergence du cycle ; écart = volume de fermeture)",
     );
     v
 }

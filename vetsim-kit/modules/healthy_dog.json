@@ -178,7 +178,7 @@
   },
   "l_mi": {
    "mul": [
-    0.0,
+    0.0015,
     {
      "pow": [
       "s",
@@ -189,7 +189,7 @@
   },
   "l_tr": {
    "mul": [
-    0.0,
+    0.0015,
     {
      "pow": [
       "s",
@@ -322,8 +322,8 @@
   "hr_arrest": 20.0,
   "co_arrest_frac": 0.15,
   "map_arrest": 40.0,
-  "k_la": 1.45,
-  "k_ra": 0.29,
+  "k_la": 1.2,
+  "k_ra": 0.24,
   "ta_atr": 0.09,
   "tra_atr": 0.06,
   "ts_restitution": 0.1,
@@ -336,7 +336,7 @@
   "emd_v": 0.022,
   "emd_a": 0.0,
   "act_spread": 0.0,
-  "rv_delay": 0.0,
+  "rv_delay": 0.012,
   "pa_ia": 0.041,
   "sa_block": 0.0,
   "af": 0.0,
