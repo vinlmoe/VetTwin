@@ -73,18 +73,18 @@ def _leak(dp, area, eps=0.3):
 def _valve_flows(P, qa, qp, qm, qt, p):
     """Débits pour des pressions données (P['ao'] et P['pa'] proximales = compliance + z·q) et les
     débits inertiels qa et qp (miroir de hemo::valve_flows)."""
-    rf = p['r_valve']
+    rf_av = p['r_valve_av']
     gs = (p['bw'] / 20.0) ** 0.75   # orifices normalisés à 20 kg, à l'échelle des débits (miroir de hemo::leak_scale)
     dp_ao = P['lv'] - P['ao']
-    qf, dqa = _aortic_forward(dp_ao, qa, rf, p['l_ao'])
+    qf, dqa = _aortic_forward(dp_ao, qa, p['r_valve_ao'], p['l_ao'])
     p_c = P['ao'] - p['z_ao'] * qa
     p_cp = P['pa'] - p['z_pa'] * qp
     dp_pu = P['rv'] - P['pa']
-    qpf, dqp = _aortic_forward(dp_pu, qp, rf, p['l_pa'])
+    qpf, dqp = _aortic_forward(dp_pu, qp, p['r_valve_pu'], p['l_pa'])
     # remplissage inertiel (miroir de hemo::valve_flows) : l_mi = 0 ou l_tr = 0 → débit algébrique
     dp_mi, dp_tr = P['pv'] - P['lv'], P['sv'] - P['rv']
-    qmf, dqm = _aortic_forward(dp_mi, qm, rf, p['l_mi'])
-    qtf, dqt = _aortic_forward(dp_tr, qt, rf, p['l_tr'])
+    qmf, dqm = _aortic_forward(dp_mi, qm, rf_av, p['l_mi'])
+    qtf, dqt = _aortic_forward(dp_tr, qt, rf_av, p['l_tr'])
     Q = dict(
         mi=qmf + _leak(dp_mi, p['a_mr'] * gs),
         ao=qf + _leak(dp_ao, p['a_ar'] * gs),

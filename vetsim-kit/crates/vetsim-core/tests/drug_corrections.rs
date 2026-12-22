@@ -187,12 +187,19 @@ fn beta_blocker_slows_ventricular_rate_in_atrial_fibrillation() {
     // franche mais modeste, entre 0 et 15 % (révisé le 24/11/2026 ; −8 % au moins auparavant).
     // Contrôle d'échec : sans av_symp, aucun ralentissement.
     //
-    // ÉCART CONNU depuis le 22/12/2026 (remplissage inertiel activé) : la baisse atteint 21 %
-    // (217,2 → 171,8/min), au-delà des 15 %. À FC élevée, l'inertance du remplissage abaisse le
+    // ÉCART CONNU depuis le 22/12/2026 (remplissage inertiel activé) : la baisse atteint 20 %
+    // (218,4 → 174,7/min), au-delà des 15 %. À FC élevée, l'inertance du remplissage abaisse le
     // volume d'éjection ; le baroréflexe monte alors le tonus sympathique (0,45 contre 0,34), et
     // le blocage bêta a d'autant plus de prise sur le nœud AV. Même à concentration clinique
-    // (0,15 mg/L) la baisse est de 14 %. Borne élargie à 30 % tant que l'écart dure ; le test
-    // signale s'il redevient conforme. Voir docs/PROVENANCE.md.
+    // (0,15 mg/L) la baisse est de 14 %.
+    //
+    // Repris le 22/12/2026 : la concentration interrogée ici (10 mg/L) est supra-thérapeutique et
+    // annule s_eff en entier, soit plus qu'une dénervation sympathique, puisque les catécholamines
+    // circulantes disparaissent aussi. Or av_symp est calé précisément sur une dénervation, qui
+    // donne −16 %. Les 4 points d'écart viennent du baroréflexe, qui ne peut plus compenser par la
+    // FC quand la voie chronotrope est bloquée. Corriger demanderait d'affaiblir av_symp, mieux
+    // étayé que l'écart : non fait. Borne élargie à 30 % tant que l'écart dure ; le test signale
+    // s'il redevient conforme. Voir docs/PROVENANCE.md.
     let c = catalog();
     let af = patient(&c, Some(("atrial_fibrillation", 0.8)));
     let hr = |p: &Params| evaluate(p).unwrap().params.hr;

@@ -888,17 +888,33 @@ plage, et jet d'IM un peu rapide (\SIrange{5,9}{6,3}{m/s} contre des médianes d
 régurgité devant repasser par l'orifice mitral en diastole, le débit mitral de la MMVD devrait monter d'un facteur
 2,4 à $s = 0{,}6$ et ne monte que de 1,35 : c'est l'hémodynamique de la régurgitation, pas l'observateur écho.
 
+\section{Résistances valvulaires séparées (22/12/2026)}
+\label{sec:valves-sep}
+
+Le gradient pic à pic ventricule -- artère du chien sain valait \SI{11,5}{mmHg} à gauche et \SI{10,6}{mmHg} à droite,
+alors que la clinique en publie quelques-uns : un chien sain se lisait à la limite d'une sténose sous-aortique.
+\texttt{r\_valve} servant aux quatre valves, le baisser abaissait aussi la résistance mitrale et tricuspide, qui
+gouverne le remplissage. Elle est donc séparée en trois : \texttt{r\_valve\_ao} $= 0{,}008/s^{0{,}75}$, calée sur le
+gradient publié ; \texttt{r\_valve\_pu} et \texttt{r\_valve\_av} inchangées à $0{,}03/s^{0{,}75}$. Les cinq
+paramètres du calage global ont été refaits (PAM 103, VTD 58, PAP 14, POG 5,5, FE 0,58 atteintes exactement).
+
+À l'image et au Doppler : gradient VG--Ao 2,56 / 2,78 / \SI{2,92}{mmHg} à 5, 20 et \SI{40}{kg} ; vitesse aortique
+\SIrange{1,03}{1,38}{m/s} (publié \SIrange{1,0}{1,7}{}), pulmonaire \SIrange{0,81}{1,06}{} ; TA \SI{70}{ms} et
+TA/TE 0,417 inchangés ; onde E 71,2 et A \SI{51,3}{cm/s}, E/A 1,39 ; FR 27,3~\%, LVIDdN 1,58, OG/Ao 1,42, PAP
+systolique vraie \SI{22,4}{mmHg}. Le jet d'IM de la MMVD est passé de \SIrange{5,9}{6,3}{} à
+\SIrange{5,82}{6,21}{m/s} : l'écart avec les médianes publiées s'est réduit sans disparaître. Le côté droit n'a pas
+bougé, pour les raisons mesurées dans \texttt{docs/PROVENANCE.md}.
+
 \section{Suite}
 \begin{itemize}
 \item \textbf{Hypertension pulmonaire} : indice RPAD (branche droite dans sa coupe propre), encoche mésosystolique (ligne de transmission pulmonaire avec réflexion), probabilité d'HTP selon le
 consensus ACVIM 2020.
-\item \textbf{Valves} : résistance propre des valves sigmoïdes, pour que le gradient VD--AP du chien sain tombe vers
-les quelques mmHg publiés. Mesure du 22/12/2026 : \texttt{r\_valve} $0{,}03/s^{0{,}75}$, identique aux quatre valves,
-laisse un gradient VD--AP d'environ \SI{12}{mmHg} chez le sain ; la PAP systolique estimée par le jet d'IT, qui vaut la
-pression systolique du VD, dépasse donc la PAP systolique vraie d'environ \SI{10}{mmHg} (92,5 contre
-\SI{82,4}{mmHg} en HTP $s = 0{,}85$ à \SI{30}{kg} ; 94,3 contre 85,2 en HTP $s = 0{,}9$ à \SI{20}{kg}). Correction
-reportée : elle demande de refaire le calage conjoint du windkessel artériel (\texttt{c\_ao}, \texttt{z\_ao},
-\texttt{l\_ao}) et de régénérer le golden.
+\item \textbf{Valves, côté droit} : la résistance propre des valves a été séparée en trois le 22/12/2026
+(\texttt{r\_valve\_ao}, \texttt{r\_valve\_pu}, \texttt{r\_valve\_av}) et le gradient VG--aorte du chien sain est
+revenu dans sa plage (voir \S\ref{sec:valves-sep}). Le côté droit reste ouvert : \texttt{r\_valve\_pu} tient encore
+lieu d'impédance pulmonaire distribuée, d'où un gradient VD--AP d'environ \SI{10}{mmHg} chez le sain et une PAP
+systolique estimée par le jet d'IT qui dépasse la vraie d'environ \SI{10}{mmHg}. Le lever demande la ligne de
+transmission pulmonaire avec réflexion d'onde citée à l'item précédent, pas un nouveau coefficient.
 \item \textbf{Anatomie} : aligner racine aortique et valves sur le maillage ; thorax segmenté (côtes, poumons) au lieu
 de l'ellipse ; cœur à cavités segmentées si une source ouverte apparaît.
 \item \textbf{Plus tard} : sonde imprimée en 3D (centrale inertielle et suivi par marqueur).

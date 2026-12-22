@@ -30,78 +30,78 @@ Généré par `tests/pcg_acceptance.py` ; mesures par `reference/python/pcg_metr
 
 | Cas | Métrique | Cible | Obtenu (médiane de 300 graines) | Référence Python | Statut |
 |---|---|---|---|---|---|
-| sain FC 72 | Centroïde spectral (Hz) | 90 ± 15 | 88.727 | 88.728 | OK |
+| sain FC 72 | Centroïde spectral (Hz) | 90 ± 15 | 88.841 | 88.850 | OK |
 | sain FC 72 | Énergie 20–50 Hz | ≤ 8 % | 4.7 % | 4.7 % | OK |
-| sain FC 72 | Énergie 50–100 Hz | 60–75 % | 66.2 % | 66.3 % | OK |
-| sain FC 72 | Énergie 100–200 Hz | 20–35 % | 28.7 % | 28.4 % | OK |
+| sain FC 72 | Énergie 50–100 Hz | 60–75 % | 65.9 % | 66.4 % | OK |
+| sain FC 72 | Énergie 100–200 Hz | 20–35 % | 28.7 % | 28.6 % | OK |
 | sain FC 72 | Énergie 200–400 Hz | ≤ 5 % (> 200 Hz) | 0.4 % | 0.4 % | OK |
 | sain FC 72 | B2 > B1 (part des paires) | ≥ 80 % | 90.0 % | 90.0 % | OK |
-| sain FC 72 | Rapport B2/B1 médian | 1,5–2,3 | 1.896 | 1.888 | OK |
-| sain FC 72 | Diastole / systole | > 1,8 | 2.488 | 2.480 | OK |
-| sain FC 72 | Informations |  | paires B1/B2 par graine : médiane 8, graines sans paire 0 ; FC 76.2/min, SD RR 109 ms, grade [0], souffle ['aucun'], B3 [False], écrêtage 302, finis True, échantillons [32000] |  |  |
-| sain FC 90 | Centroïde spectral (Hz) | 90 ± 15 | 88.993 | 88.757 | OK |
-| sain FC 90 | Énergie 20–50 Hz | ≤ 8 % | 4.7 % | 4.6 % | OK |
-| sain FC 90 | Énergie 50–100 Hz | 60–75 % | 66.0 % | 66.5 % | OK |
-| sain FC 90 | Énergie 100–200 Hz | 20–35 % | 28.7 % | 28.2 % | OK |
+| sain FC 72 | Rapport B2/B1 médian | 1,5–2,3 | 1.931 | 1.895 | OK |
+| sain FC 72 | Diastole / systole | > 1,8 | 2.498 | 2.492 | OK |
+| sain FC 72 | Informations |  | paires B1/B2 par graine : médiane 8, graines sans paire 0 ; FC 76.2/min, SD RR 109 ms, grade [0], souffle ['aucun'], B3 [False], écrêtage 301, finis True, échantillons [32000] |  |  |
+| sain FC 90 | Centroïde spectral (Hz) | 90 ± 15 | 89.058 | 88.885 | OK |
+| sain FC 90 | Énergie 20–50 Hz | ≤ 8 % | 4.6 % | 4.6 % | OK |
+| sain FC 90 | Énergie 50–100 Hz | 60–75 % | 66.2 % | 66.2 % | OK |
+| sain FC 90 | Énergie 100–200 Hz | 20–35 % | 28.7 % | 28.4 % | OK |
 | sain FC 90 | Énergie 200–400 Hz | ≤ 5 % (> 200 Hz) | 0.4 % | 0.4 % | OK |
 | sain FC 90 | B2 > B1 (part des paires) | ≥ 80 % | 90.9 % | 90.0 % | OK |
-| sain FC 90 | Rapport B2/B1 médian | 1,5–2,3 | 1.876 | 1.895 | OK |
-| sain FC 90 | B1→B2 médian (s), FC 90 | 0,15–0,25 | 0.206 | 0.206 | OK |
-| sain FC 90 | Diastole / systole | > 1,8 | 2.132 | 2.148 | OK |
-| sain FC 90 | Informations |  | paires B1/B2 par graine : médiane 10, graines sans paire 0 ; FC 89.1/min, SD RR 110 ms, grade [0], souffle ['aucun'], B3 [False], écrêtage 301, finis True, échantillons [32000] |  |  |
-| MMVD 0,3 (léger) | Centroïde spectral (Hz) | 90 ± 15 | 89.384 | 89.417 | (dans la cible) |
-| MMVD 0,3 (léger) | Énergie 20–50 Hz | ≤ 8 % | 5.0 % | 4.9 % | (dans la cible) |
-| MMVD 0,3 (léger) | Énergie 50–100 Hz | 60–75 % | 66.1 % | 65.9 % | (dans la cible) |
-| MMVD 0,3 (léger) | Énergie 100–200 Hz | 20–35 % | 28.0 % | 28.1 % | (dans la cible) |
-| MMVD 0,3 (léger) | Énergie 200–400 Hz | ≤ 5 % (> 200 Hz) | 0.8 % | 0.9 % | (dans la cible) |
-| MMVD 0,3 (léger) | B2 > B1 (part des paires) | ≥ 80 % | 88.9 % | 88.9 % | (dans la cible) |
-| MMVD 0,3 (léger) | Rapport B2/B1 médian | 1,5–2,3 | 1.696 | 1.684 | (dans la cible) |
-| MMVD 0,3 (léger) | Diastole / systole | > 1,8 | 2.640 | 2.672 | (dans la cible) |
-| MMVD 0,3 (léger) | Informations |  | paires B1/B2 par graine : médiane 10, graines sans paire 0 ; FC 85.9/min, SD RR 114 ms, grade [3], souffle ['holosystolique apexien gauche'], B3 [False], écrêtage 300, finis True, échantillons [32000] |  |  |
-| MMVD 0,5 (modéré) | Centroïde spectral (Hz) | 90 ± 15 | 91.703 | 91.497 | (dans la cible) |
+| sain FC 90 | Rapport B2/B1 médian | 1,5–2,3 | 1.889 | 1.907 | OK |
+| sain FC 90 | B1→B2 médian (s), FC 90 | 0,15–0,25 | 0.205 | 0.205 | OK |
+| sain FC 90 | Diastole / systole | > 1,8 | 2.161 | 2.142 | OK |
+| sain FC 90 | Informations |  | paires B1/B2 par graine : médiane 10, graines sans paire 0 ; FC 89.2/min, SD RR 110 ms, grade [0], souffle ['aucun'], B3 [False], écrêtage 301, finis True, échantillons [32000] |  |  |
+| MMVD 0,3 (léger) | Centroïde spectral (Hz) | 90 ± 15 | 89.481 | 89.472 | (dans la cible) |
+| MMVD 0,3 (léger) | Énergie 20–50 Hz | ≤ 8 % | 4.9 % | 5.0 % | (dans la cible) |
+| MMVD 0,3 (léger) | Énergie 50–100 Hz | 60–75 % | 66.2 % | 65.7 % | (dans la cible) |
+| MMVD 0,3 (léger) | Énergie 100–200 Hz | 20–35 % | 28.1 % | 28.3 % | (dans la cible) |
+| MMVD 0,3 (léger) | Énergie 200–400 Hz | ≤ 5 % (> 200 Hz) | 0.8 % | 0.8 % | (dans la cible) |
+| MMVD 0,3 (léger) | B2 > B1 (part des paires) | ≥ 80 % | 90.0 % | 90.0 % | (dans la cible) |
+| MMVD 0,3 (léger) | Rapport B2/B1 médian | 1,5–2,3 | 1.737 | 1.690 | (dans la cible) |
+| MMVD 0,3 (léger) | Diastole / systole | > 1,8 | 2.748 | 2.789 | (dans la cible) |
+| MMVD 0,3 (léger) | Informations |  | paires B1/B2 par graine : médiane 10, graines sans paire 0 ; FC 85.8/min, SD RR 113 ms, grade [3], souffle ['holosystolique apexien gauche'], B3 [False], écrêtage 300, finis True, échantillons [32000] |  |  |
+| MMVD 0,5 (modéré) | Centroïde spectral (Hz) | 90 ± 15 | 91.389 | 91.245 | (dans la cible) |
 | MMVD 0,5 (modéré) | Énergie 20–50 Hz | ≤ 8 % | 4.9 % | 4.9 % | (dans la cible) |
-| MMVD 0,5 (modéré) | Énergie 50–100 Hz | 60–75 % | 64.7 % | 64.6 % | (dans la cible) |
-| MMVD 0,5 (modéré) | Énergie 100–200 Hz | 20–35 % | 28.8 % | 28.7 % | (dans la cible) |
-| MMVD 0,5 (modéré) | Énergie 200–400 Hz | ≤ 5 % (> 200 Hz) | 1.5 % | 1.5 % | (dans la cible) |
-| MMVD 0,5 (modéré) | B2 > B1 (part des paires) | ≥ 80 % | 87.5 % | 84.6 % | (dans la cible) |
-| MMVD 0,5 (modéré) | Rapport B2/B1 médian | 1,5–2,3 | 1.621 | 1.607 | (dans la cible) |
-| MMVD 0,5 (modéré) | Diastole / systole | > 1,8 | 2.733 | 2.762 | (dans la cible) |
-| MMVD 0,5 (modéré) | Informations |  | paires B1/B2 par graine : médiane 11, graines sans paire 0 ; FC 97.1/min, SD RR 82 ms, grade [5], souffle ['holosystolique apexien gauche'], B3 [False], écrêtage 301, finis True, échantillons [32000] |  |  |
+| MMVD 0,5 (modéré) | Énergie 50–100 Hz | 60–75 % | 64.7 % | 64.8 % | (dans la cible) |
+| MMVD 0,5 (modéré) | Énergie 100–200 Hz | 20–35 % | 28.9 % | 28.7 % | (dans la cible) |
+| MMVD 0,5 (modéré) | Énergie 200–400 Hz | ≤ 5 % (> 200 Hz) | 1.4 % | 1.5 % | (dans la cible) |
+| MMVD 0,5 (modéré) | B2 > B1 (part des paires) | ≥ 80 % | 90.0 % | 88.9 % | (dans la cible) |
+| MMVD 0,5 (modéré) | Rapport B2/B1 médian | 1,5–2,3 | 1.655 | 1.640 | (dans la cible) |
+| MMVD 0,5 (modéré) | Diastole / systole | > 1,8 | 2.880 | 2.917 | (dans la cible) |
+| MMVD 0,5 (modéré) | Informations |  | paires B1/B2 par graine : médiane 11, graines sans paire 0 ; FC 96.9/min, SD RR 82 ms, grade [4], souffle ['holosystolique apexien gauche'], B3 [False], écrêtage 301, finis True, échantillons [32000] |  |  |
 
 ## Équivalence statistique avec la référence Python
 
 ```
-OK  sain FC 72         Centroïde spectral (Hz)      Rust   88.7265  référence   88.7282  écart   0.0 %  z  0.0
-OK  sain FC 72         Énergie 20–50 Hz             Rust    0.0472  référence    0.0471  écart   0.3 %  z  0.2
-OK  sain FC 72         Énergie 50–100 Hz            Rust    0.6616  référence    0.6627  écart   0.2 %  z  0.3
-OK  sain FC 72         Énergie 100–200 Hz           Rust    0.2865  référence    0.2843  écart   0.8 %  z  0.7
-OK  sain FC 72         Énergie 200–400 Hz           Rust    0.0042  référence    0.0041  écart   3.7 %  z  1.4
+OK  sain FC 72         Centroïde spectral (Hz)      Rust   88.8413  référence   88.8501  écart   0.0 %  z  0.0
+OK  sain FC 72         Énergie 20–50 Hz             Rust    0.0469  référence    0.0468  écart   0.3 %  z  0.1
+OK  sain FC 72         Énergie 50–100 Hz            Rust    0.6592  référence    0.6637  écart   0.7 %  z  1.3
+OK  sain FC 72         Énergie 100–200 Hz           Rust    0.2873  référence    0.2864  écart   0.3 %  z  0.3
+OK  sain FC 72         Énergie 200–400 Hz           Rust    0.0042  référence    0.0041  écart   3.1 %  z  1.2
 OK  sain FC 72         B2 > B1 (part des paires)    Rust    0.9000  référence    0.9000  écart   0.0 %  z  0.0
-OK  sain FC 72         Rapport B2/B1 médian         Rust    1.8961  référence    1.8878  écart   0.4 %  z  0.3
-OK  sain FC 72         Diastole / systole           Rust    2.4876  référence    2.4800  écart   0.3 %  z  0.2
-OK  sain FC 90         Centroïde spectral (Hz)      Rust   88.9930  référence   88.7567  écart   0.3 %  z  1.4
-OK  sain FC 90         Énergie 20–50 Hz             Rust    0.0466  référence    0.0459  écart   1.5 %  z  0.8
-OK  sain FC 90         Énergie 50–100 Hz            Rust    0.6602  référence    0.6651  écart   0.7 %  z  1.5
-OK  sain FC 90         Énergie 100–200 Hz           Rust    0.2867  référence    0.2824  écart   1.5 %  z  1.4
-OK  sain FC 90         Énergie 200–400 Hz           Rust    0.0043  référence    0.0040  écart   5.5 %  z  2.3
+OK  sain FC 72         Rapport B2/B1 médian         Rust    1.9310  référence    1.8949  écart   1.9 %  z  1.1
+OK  sain FC 72         Diastole / systole           Rust    2.4979  référence    2.4917  écart   0.2 %  z  0.2
+OK  sain FC 90         Centroïde spectral (Hz)      Rust   89.0585  référence   88.8852  écart   0.2 %  z  1.0
+OK  sain FC 90         Énergie 20–50 Hz             Rust    0.0460  référence    0.0460  écart   0.0 %  z  0.0
+OK  sain FC 90         Énergie 50–100 Hz            Rust    0.6617  référence    0.6621  écart   0.1 %  z  0.1
+OK  sain FC 90         Énergie 100–200 Hz           Rust    0.2866  référence    0.2844  écart   0.8 %  z  0.7
+OK  sain FC 90         Énergie 200–400 Hz           Rust    0.0042  référence    0.0040  écart   4.1 %  z  1.7
 OK  sain FC 90         B2 > B1 (part des paires)    Rust    0.9091  référence    0.9000  écart   1.0 %  z  0.9
-OK  sain FC 90         Rapport B2/B1 médian         Rust    1.8756  référence    1.8955  écart   1.1 %  z  0.6
-OK  sain FC 90         B1→B2 médian (s), FC 90      Rust    0.2059  référence    0.2060  écart   0.1 %  z  0.2
-OK  sain FC 90         Diastole / systole           Rust    2.1322  référence    2.1479  écart   0.7 %  z  0.5
-OK  MMVD 0,3 (léger)   Centroïde spectral (Hz)      Rust   89.3842  référence   89.4167  écart   0.0 %  z  0.2
-OK  MMVD 0,3 (léger)   Énergie 20–50 Hz             Rust    0.0498  référence    0.0493  écart   0.9 %  z  0.5
-OK  MMVD 0,3 (léger)   Énergie 50–100 Hz            Rust    0.6609  référence    0.6594  écart   0.2 %  z  0.5
-OK  MMVD 0,3 (léger)   Énergie 100–200 Hz           Rust    0.2800  référence    0.2806  écart   0.2 %  z  0.2
-OK  MMVD 0,3 (léger)   Énergie 200–400 Hz           Rust    0.0084  référence    0.0087  écart   3.6 %  z  2.2
-OK  MMVD 0,3 (léger)   B2 > B1 (part des paires)    Rust    0.8889  référence    0.8889  écart   0.0 %  z  0.0
-OK  MMVD 0,3 (léger)   Rapport B2/B1 médian         Rust    1.6964  référence    1.6836  écart   0.8 %  z  0.4
-OK  MMVD 0,3 (léger)   Diastole / systole           Rust    2.6402  référence    2.6720  écart   1.2 %  z  0.8
-OK  MMVD 0,5 (modéré)  Centroïde spectral (Hz)      Rust   91.7029  référence   91.4969  écart   0.2 %  z  1.2
-OK  MMVD 0,5 (modéré)  Énergie 20–50 Hz             Rust    0.0493  référence    0.0492  écart   0.2 %  z  0.1
-OK  MMVD 0,5 (modéré)  Énergie 50–100 Hz            Rust    0.6474  référence    0.6459  écart   0.2 %  z  0.6
-OK  MMVD 0,5 (modéré)  Énergie 100–200 Hz           Rust    0.2878  référence    0.2874  écart   0.1 %  z  0.2
-OK  MMVD 0,5 (modéré)  Énergie 200–400 Hz           Rust    0.0152  référence    0.0155  écart   1.7 %  z  1.1
-OK  MMVD 0,5 (modéré)  B2 > B1 (part des paires)    Rust    0.8750  référence    0.8462  écart   3.4 %  z  2.7
-OK  MMVD 0,5 (modéré)  Rapport B2/B1 médian         Rust    1.6214  référence    1.6067  écart   0.9 %  z  0.6
-OK  MMVD 0,5 (modéré)  Diastole / systole           Rust    2.7333  référence    2.7622  écart   1.0 %  z  0.8
+OK  sain FC 90         Rapport B2/B1 médian         Rust    1.8889  référence    1.9072  écart   1.0 %  z  0.5
+OK  sain FC 90         B1→B2 médian (s), FC 90      Rust    0.2045  référence    0.2053  écart   0.4 %  z  1.3
+OK  sain FC 90         Diastole / systole           Rust    2.1610  référence    2.1423  écart   0.9 %  z  0.6
+OK  MMVD 0,3 (léger)   Centroïde spectral (Hz)      Rust   89.4815  référence   89.4721  écart   0.0 %  z  0.1
+OK  MMVD 0,3 (léger)   Énergie 20–50 Hz             Rust    0.0489  référence    0.0496  écart   1.3 %  z  0.7
+OK  MMVD 0,3 (léger)   Énergie 50–100 Hz            Rust    0.6617  référence    0.6566  écart   0.8 %  z  1.6
+OK  MMVD 0,3 (léger)   Énergie 100–200 Hz           Rust    0.2815  référence    0.2834  écart   0.7 %  z  0.6
+OK  MMVD 0,3 (léger)   Énergie 200–400 Hz           Rust    0.0081  référence    0.0082  écart   1.1 %  z  0.6
+OK  MMVD 0,3 (léger)   B2 > B1 (part des paires)    Rust    0.9000  référence    0.9000  écart   0.0 %  z  0.0
+OK  MMVD 0,3 (léger)   Rapport B2/B1 médian         Rust    1.7375  référence    1.6904  écart   2.8 %  z  1.5
+OK  MMVD 0,3 (léger)   Diastole / systole           Rust    2.7478  référence    2.7886  écart   1.5 %  z  1.0
+OK  MMVD 0,5 (modéré)  Centroïde spectral (Hz)      Rust   91.3894  référence   91.2445  écart   0.2 %  z  0.9
+OK  MMVD 0,5 (modéré)  Énergie 20–50 Hz             Rust    0.0485  référence    0.0489  écart   0.8 %  z  0.5
+OK  MMVD 0,5 (modéré)  Énergie 50–100 Hz            Rust    0.6469  référence    0.6483  écart   0.2 %  z  0.5
+OK  MMVD 0,5 (modéré)  Énergie 100–200 Hz           Rust    0.2885  référence    0.2866  écart   0.7 %  z  0.7
+OK  MMVD 0,5 (modéré)  Énergie 200–400 Hz           Rust    0.0142  référence    0.0145  écart   2.4 %  z  1.5
+OK  MMVD 0,5 (modéré)  B2 > B1 (part des paires)    Rust    0.9000  référence    0.8889  écart   1.3 %  z  1.1
+OK  MMVD 0,5 (modéré)  Rapport B2/B1 médian         Rust    1.6547  référence    1.6400  écart   0.9 %  z  0.6
+OK  MMVD 0,5 (modéré)  Diastole / systole           Rust    2.8801  référence    2.9167  écart   1.3 %  z  1.0
 ```

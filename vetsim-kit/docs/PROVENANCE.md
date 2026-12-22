@@ -296,9 +296,75 @@ Lecture :
 - **Les 33 lignes du rapport sont dans leur cible**, sans écart connu ni critère « à la limite du seuil », pour la première fois. Les lignes MMVD, indicatives et hors cible jusque-là (à s = 0,5 : centroïde 106,4 Hz, énergie 50–100 Hz 54,0 %, 100–200 Hz 36,0 %, B2 > B1 70 %), sont rentrées sans que le souffle soit touché : son niveau rapporté à B1 est inchangé, c'est son poids dans le mélange qui a baissé, B2 étant plus fort.
 - **Deux écarts connus du module disparaissent**, non par ce refit mais par le recalage du VG du 08/12/2026, qui a raccourci la systole : l'intervalle B1→B2 à FC 90 vaut **0,204 s** (cible 0,15 à 0,25 ; 0,258 s auparavant, écart le plus audible du module) et le rapport diastole/systole 2,17 à FC 90 et 2,56 à FC 72 (cible > 1,8 ; 1,32 et 1,78 auparavant). L'appariement de `pcg_metrics` (intervalle B1→B2 < 0,3 s) n'est plus limitant : 8 à 12 paires par graine, aucune graine sans paire, contre environ 5 et jusqu'à 40 % de graines sans paire.
 
-## Deux écarts mesurés et non corrigés (22/12/2026)
+## Deux écarts mesurés (22/12/2026), puis traités le même jour
 
-Signalés plutôt que corrigés : chacun demande une troisième modification du moteur et un recalage conjoint, hors de la décision prise.
+Mesurés d'abord, puis repris : voir la section suivante. Énoncé initial conservé ci-dessous.
 
 - **Dédoublement de B2 négatif** (`examples/sti.rs`). La valve pulmonaire se ferme avant l'aortique au-delà de 20 kg : B2 split −16 ms à 20 kg et −10 ms à 40 kg (−28 et −22 avant l'activation de `rv_delay`, donc amélioré mais toujours inversé) ; +20 ms à 5 kg. L'ordre physiologique est A2 puis P2. Conséquence : le dédoublement de B2 du module auscultation reste une valeur fixe (`s2.split_base_s` 0,008 s + `s2.split_insp_s` 0,030 s × inspiration), indépendante du modèle, au lieu d'être tiré de la chronologie simulée. Cause probable : la durée d'éjection du VD (RVET 172, 168 et 194 ms à 5, 20 et 40 kg) est trop courte par rapport à celle du VG au-delà de 20 kg, l'impédance pulmonaire du windkessel à 4 éléments terminant l'éjection droite trop tôt.
 - **Résistance propre des valves sigmoïdes** (`healthy_dog.json`, `r_valve` 0,03/s^0,75, identique aux quatre valves, non documenté, calé seulement par le calage global). Elle laisse un gradient VD–AP d'environ 12 mmHg chez le chien sain, alors que le gradient publié est de quelques mmHg. La PAP systolique estimée par le jet d'IT, qui vaut la pression systolique du VD, dépasse donc la PAP systolique vraie d'environ 10 mmHg : 92,5 contre 82,4 mmHg en HTP 0,85 à 30 kg, 94,3 contre 85,2 en HTP 0,9 à 20 kg. C'est l'item « Valves » de `docs/ECHO.tex` §Suite. Le corriger demande de refaire le calage conjoint du windkessel artériel (`c_ao`, `z_ao`, `l_ao`) et de régénérer le golden une seconde fois.
+
+## Résistances valvulaires séparées ; gradient VG–aorte corrigé (22/12/2026)
+
+Reprise des deux écarts ci-dessus. Outil de mesure : `examples/fit_valves.rs` (gradient pic à pic ventricule − artère, gradient instantané maximal, 4·v² de la vitesse Doppler du modèle, temps d'accélération et d'éjection, PAP systolique, diastolique et moyenne, à 5, 20 et 40 kg).
+
+### Ce que le gradient pic à pic vaut, et pourquoi il comptait
+
+Le gradient mesuré en clinique est l'écart des **maxima** de pression de part et d'autre de la valve : c'est lui qui sert à exclure une sténose, et c'est lui que porte l'estimation de la PAP systolique par le jet d'insuffisance tricuspide. Chez le chien sain il vaut quelques mmHg des deux côtés. Mesure au 22/12/2026, avant correction : **11,5 mmHg à gauche et 10,6 mmHg à droite** à 20 kg. Un chien sain se lisait donc à la limite d'une sténose sous-aortique — la cardiopathie congénitale la plus fréquente du chien, donc le faux positif le plus coûteux pour un simulateur pédagogique — et d'une sténose pulmonaire.
+
+Le gradient **instantané** maximal (13,7 et 15,9 mmHg) est, lui, dominé par l'inertance (`l_ao`, `l_pa`) et non par la résistance : il tombe seulement de 13,7 à 9,8 et de 15,9 à 14,8 quand on annule `r_valve`. Il n'est pas la quantité publiée et n'a pas été pris pour cible.
+
+### Trois résistances au lieu d'une
+
+`r_valve` servait aux quatre valves. Le baisser pour les sigmoïdes baissait donc aussi la résistance mitrale et tricuspide, **qui gouverne le remplissage** : le VTD passait de 58,3 à 77,3 mL à résistance nulle, et le calage global compensait en portant `vol_shift` de −69,2 à −190,7 mL et la PTDVG à 9,32 mmHg. La résistance est donc séparée en trois, chacune avec sa justification :
+
+| paramètre | valeur (20 kg) | base |
+|---|---|---|
+| `r_valve_ao` | **0,008**/s^0,75 | calée sur le gradient pic à pic VG − aorte publié du chien sain (quelques mmHg) : le modèle donne 2,56 / 2,78 / 2,93 mmHg à 5 / 20 / 40 kg, contre 11,0 / 11,5 / 11,9 avant |
+| `r_valve_pu` | 0,03/s^0,75 (inchangée) | tient lieu d'impédance pulmonaire distribuée, que le windkessel à 4 éléments ne reproduit pas : elle fixe le temps d'accélération (70 ms) et le rapport TA/TE (0,417) publiés |
+| `r_valve_av` | 0,03/s^0,75 (inchangée) | calage global seulement, comme avant ; gouverne le remplissage |
+
+Cela lève la limite « une seule résistance pour les quatre valves » de `docs/GUIDE_MODELE.tex`. Balayage de `r_valve_ao` (gradient pic à pic gauche à 20 kg, globaux recalés à chaque pas) : 0,030 → 11,5 ; 0,020 → 7,5 ; 0,012 → 4,4 ; **0,008 → 2,8** ; 0,005 → 1,4. 0,008 place le gradient au milieu de la plage normale publiée tout en gardant une résistance valvulaire non nulle.
+
+**Recalage global** (mêmes cibles que `reference/python/fit_hemo.py`, sur le moteur Rust, cinq cibles atteintes exactement) : `r_sys` 2,0788 → 2,0948, `vol_shift` −69,22 → −75,289, `ees_lv` 5,3418 → 5,2993, `r_pul` 0,17826 → 0,17949, `b_lv` 0,036388 → 0,035639. PAM 103,0, VTD 58,0, PAP moyenne 14,0, POG 5,5, FE 0,580 ; PTDVG 6,25 (6,60 avant). Rien d'autre n'a été touché.
+
+**Ce qui est vérifié après coup** (20 kg) : vitesse aortique 1,25 m/s (publié 1,0–1,7), pulmonaire 0,98 (0,9–1,2) ; TA 70 ms et TA/TE 0,417 inchangés ; PEP aortique 58 et pulmonaire 52 ms, écart −6 (Trikhun 2020) ; LVET 176 (170,6 ± 18,4) ; IVRT 62 (61,4 ± 9,7) ; Tei 0,500 (0,41–0,54) ; PAP systolique 22,6 (15–25) ; onde E 71,2 et A 51,3 cm/s, E/A 1,39 (Bagardi 2025 : 1,43) ; B2/B1 du phonocardiogramme 1,96 à FC 72 et 1,94 à FC 90 sur 100 graines, apex 0,87 et 0,83 — les gains de site n'ont pas eu à bouger.
+
+### Pourquoi la valve pulmonaire n'est pas touchée : mesure du compromis
+
+Baisser `r_valve_pu` à 0,008 fait tomber le gradient pic à pic droit de 10,5 à 5,1 mmHg, mais **casse deux mesures publiées** : TA/TE passe de 0,417 à 0,507 (publié 0,40–0,43) et RVET de 168 à 134 ms. Compenser par l'impédance caractéristique `z_pa`, qui n'entre pas dans le gradient (elle est comprise dans la pression pulmonaire proximale), rétablit TA/TE mais porte la PAP systolique hors de sa plage :
+
+| `r_valve_pu` | `z_pa` | Δpic droit | TA/TE | PAPs 20 kg | PAPs 40 kg |
+|---|---|---|---|---|---|
+| 0,030 | 0,020 | 10,5 | 0,417 | 22,6 | 23,4 |
+| 0,020 | 0,030 | 7,2 | 0,422 | 24,5 | — |
+| 0,014 | 0,040 | 5,0 | 0,404 | 26,8 | — |
+| 0,008 | 0,030 | 10,0 | 0,364 | 24,1 | — |
+| 0,008 | 0,040 | 3,5 | 0,427 | 27,8 | 28,4 |
+
+Au-delà de 25 mmHg un chien sain se lit en hypertension pulmonaire : l'échange est perdant. Et il ne gagne rien sur la lecture écho elle-même, puisque la PAP systolique estimée par le jet d'IT vaut la pression systolique du VD, soit PAPs + Δpic : **32,0 mmHg avant, 33,1 après**. Les deux dépassent le seuil d'HTP. La cause de fond est celle que `docs/ECHO.tex` §Suite nomme déjà : il manque une ligne de transmission pulmonaire avec réflexion d'onde, qu'un windkessel à 4 éléments ne remplace pas. 95 points de grille (`c_pa` 2,0–16, `z_pa` 0,020–0,065, `l_pa` 0,0010–0,0022), scorés sur les trois poids, ne trouvent aucun réglage conforme partout.
+
+**Reste donc, inchangé** : le gradient VD–AP d'environ 10 mmHg et, avec lui, la PAP systolique estimée par le jet d'IT qui dépasse la vraie d'environ 10 mmHg (91,9 contre 81,9 mmHg en HTP 0,85 à 30 kg ; 93,2 contre 84,3 en HTP 0,9 à 20 kg).
+
+### Dédoublement de B2 : cause mesurée, non corrigible par calage
+
+`examples/sti.rs` après correction : B2 split **+24 / −14 / −8 ms** à 5 / 20 / 40 kg (+20 / −16 / −10 avant). À 20 kg la valve pulmonaire se ferme encore 14 ms avant l'aortique, parce que RVET (168 ms) est plus court que LVET (176) et que la PEP pulmonaire précède l'aortique de 6 ms (valeur publiée, Trikhun 2020). L'ordre physiologique demande RVET ≥ LVET.
+
+Le réglage qui l'obtient à 20 kg existe — `z_pa` 0,030 et `l_pa` 0,0016 donnent TA 78 ms, TA/TE 0,415 et un split de **+8 ms**, tout conforme à 20 kg — mais il ne tient pas aux autres poids : à 40 kg TA monte à 100 ms, RVET à 238 et la PAP systolique à 28,4 mmHg ; à 5 kg TA/TE tombe à 0,256. Les constantes de temps de la charge pulmonaire varient comme s^(1/3) (√(l·c) avec `l` ∝ s^(−1/3) et `c` ∝ s, allométries tirées de ρℓ/A et non ajustées) alors que la systole varie comme s^(1/8) (`ts` ∝ √T) : le rapport RVET/LVET dérive donc nécessairement avec le poids. Aucun coefficient ne corrige cela ; il y faudrait une autre structure de charge.
+
+**Conséquence conservée** : le dédoublement de B2 du module auscultation reste une valeur fixe (`s2.split_base_s` 0,008 s + `s2.split_insp_s` 0,030 s × inspiration), calée sur les enregistrements réels, au lieu d'être tirée de la chronologie simulée. C'est le choix sûr tant que la chronologie droite n'est pas correcte à tous les poids.
+
+## Les deux écarts d'amplification autonome : cause mesurée, pas de recalage possible (22/12/2026)
+
+Les deux écarts déclarés dans les tests (`drug_corrections.rs`, `periph_drugs.rs`) ont été repris pour voir s'ils venaient d'un paramètre mal calé. Ils ne viennent pas de là.
+
+- **Atropine, +58 % pour +50 % publiés** (39,5 µg/kg IV, Hendrix 1997). Le frein vagal du nœud sinusal vaut `a_v` = 0,75 avec `v0` = 0,60, tous deux **placeholders niveau D**, donc a priori recalables. Mais le test porte deux points publiés et ils tirent en sens inverse : à 39,5 µg/kg la FC doit monter de 50 % (Hendrix 1997), et au blocage quasi complet (0,06 mg/kg cumulés) elle doit être multipliée par 1,9 (Little 1999) alors que le modèle sature à 1,74. Baisser `a_v` à 0,696 rend le premier point exact **et porte la saturation de 1,74 à 1,64**, éloignant le second de 0,16 à 0,26. Atteindre les deux à la fois demanderait un coefficient de Hill de l'ordre de 6 sur le blocage muscarinique (il vaut 1,5), ce qu'aucune donnée ne soutient pour un antagoniste de récepteur. Le modèle reste donc entre les deux bornes publiées, à 8 points de l'une et 16 de l'autre, et `a_v` n'est pas touché.
+- **Bêtabloquant en fibrillation atriale sévère, −20 % pour 0 à 15 % publiés** (10 mg/L, Choi 2014, Jung 2016). Le test interroge une concentration supra-thérapeutique, qui bloque la voie chronotrope en entier : `s_eff` tombe à 0, soit davantage qu'une dénervation sympathique, puisque les catécholamines circulantes disparaissent aussi. Or `av_symp` = 0,5 est calé (évidence C) précisément sur une dénervation sympathique en FA : 144,5 → 121,5/min, soit −16 % (PMC7872775, Rigel 1990). Le modèle donne −20 % là où sa propre référence donne −16 % : les 4 points d'écart viennent du baroréflexe, qui ne peut plus compenser par la FC quand la voie chronotrope est bloquée et n'agit plus que sur `r_sys` et le volume. À la concentration clinique (0,15 mg/L) la baisse est de 14 %, dans la plage publiée. Corriger l'écart demanderait d'affaiblir `av_symp`, mieux étayé que l'écart lui-même : non fait.
+
+Les deux restent déclarés comme écarts connus dans les tests, avec leur borne élargie et le message qui signale un retour à la conformité.
+
+## Onde E de la MMVD et jet d'insuffisance mitrale (22/12/2026)
+
+Repris aussi, sans correction. Mesures après la séparation des résistances valvulaires :
+
+- **Onde E de la MMVD** : 0,84 / 0,88 / 0,96 / 1,28 m/s à s = 0,3 / 0,5 / 0,6 / 0,9, contre 1,47 publié au stade B2 et 1,51 au stade C (Koch 2024). L'écart n'est pas sur la valeur absolue mais sur le **rapport au chien sain** : le modèle donne 0,96/0,71 = 1,35 là où les médianes publiées donnent 1,47/0,72 = 2,04. L'aire d'orifice du Doppler mitral est fixe (angle `doppler.mitral_open_deg`, calé sur l'onde E du chien sain) ; la relever avec la sévérité demanderait une loi orifice–sévérité qu'aucune donnée lue ne fournit. L'EROA, elle, est conforme (0,26 cm² à s = 0,6, contre 0,27 publié au stade C).
+- **Jet d'insuffisance mitrale** : 5,82 à 6,21 m/s selon la sévérité, contre 5,3 à 5,9 publiés. La baisse de `r_valve_ao` a abaissé la pression systolique du VG de 141,9 à 135,7 mmHg et le jet de 5,9–6,3 à 5,82–6,21 : l'écart s'est réduit sans disparaître. Il correspond à un gradient VG–OG de 135 à 154 mmHg, cohérent avec une pression systémique normale et une POG basse.
