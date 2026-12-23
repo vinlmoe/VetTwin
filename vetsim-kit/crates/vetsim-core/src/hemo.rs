@@ -242,7 +242,7 @@ pub fn atrial_activation(t: f64, p: &Params, tm: &Timing) -> f64 {
 }
 
 /// Échelle allométrique des orifices régurgitants : aires `a_*` normalisées au chien de
-/// référence de 20 kg, à l'échelle des débits `(bw/20)^0,75` (comme `1/r_valve`) : à pressions
+/// référence de 20 kg, à l'échelle des débits `(bw/20)^0,75` (comme `1/r_valve_ao`) : à pressions
 /// égales, même fraction régurgitée et mêmes vitesses de jet à tout poids (la vitesse aortique
 /// ne dépend pas du poids, Brown 1991).
 pub fn leak_scale(p: &Params) -> f64 {
@@ -292,18 +292,18 @@ fn flows_gs(v: &[f64; 10], t: f64, p: &Params, tm: &Timing, gs: f64) -> (Pressur
 fn valve_flows(pr: &Pressures, qa: f64, qp: f64, qm: f64, qt: f64, p: &Params, gs: f64) -> Flows {
     let p_c = pr.ao - p.z_ao * qa;
     let p_cp = pr.pa - p.z_pa * qp;
-    let rf = p.r_valve;
+    let rf_av = p.r_valve_av;
     let dp_ao = pr.lv - pr.ao;
     let dp_pu = pr.rv - pr.pa;
     let (dp_mi, dp_tr) = (pr.pv - pr.lv, pr.sv - pr.rv);
     // ouverture de chaque valve : sert au débit antérograde et à la fuite
     let (s_ao, s_pu, s_mi, s_tr) = (diode(dp_ao), diode(dp_pu), diode(dp_mi), diode(dp_tr));
-    let (qf, dqa) = aortic_forward_s(dp_ao, qa, rf, p.l_ao, s_ao);
-    let (qpf, dqp) = aortic_forward_s(dp_pu, qp, rf, p.l_pa, s_pu);
+    let (qf, dqa) = aortic_forward_s(dp_ao, qa, p.r_valve_ao, p.l_ao, s_ao);
+    let (qpf, dqp) = aortic_forward_s(dp_pu, qp, p.r_valve_pu, p.l_pa, s_pu);
     // Remplissage inertiel (colonne de sang traversant l'anneau) : même loi que l'éjection ;
     // `l_mi = 0` ou `l_tr = 0` restitue le débit algébrique de la diode.
-    let (qmf, dqm) = aortic_forward_s(dp_mi, qm, rf, p.l_mi, s_mi);
-    let (qtf, dqt) = aortic_forward_s(dp_tr, qt, rf, p.l_tr, s_tr);
+    let (qmf, dqm) = aortic_forward_s(dp_mi, qm, rf_av, p.l_mi, s_mi);
+    let (qtf, dqt) = aortic_forward_s(dp_tr, qt, rf_av, p.l_tr, s_tr);
     Flows {
         mi: qmf + orifice_leak_s(dp_mi, p.a_mr * gs, s_mi),
         ao: qf + orifice_leak_s(dp_ao, p.a_ar * gs, s_ao),

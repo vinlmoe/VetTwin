@@ -16,19 +16,22 @@ def healthy_params(bw=20.0):
         bw=bw,
         # --- cardiovasculaire (unités : mmHg, mL, s) ---
         hr=87.0 * s ** -0.25,          # Haskins 2005 : 87/min (97 chiens éveillés)
-        ees_lv=5.3418 / s, v0_lv=4.0 * s, a_lv=1.0, b_lv=0.036388 / s,   # VTD 2,9 mL/kg, FE 0,58 (Wess 2021, Eskofier 2015 ; recalé le 08/12/2026, docs/PROVENANCE.md)
+        ees_lv=5.2993 / s, v0_lv=4.0 * s, a_lv=1.0, b_lv=0.035639 / s,   # VTD 2,9 mL/kg, FE 0,58 (Wess 2021, Eskofier 2015 ; recalé le 08/12/2026, puis le 22/12/2026 après la séparation des résistances valvulaires, docs/PROVENANCE.md)
         ees_rv=1.6 / s, v0_rv=30.0 * s, a_rv=0.4, b_rv=0.05 / s,
         c_ao=1.4 * s, c_sv=55.0 * s, ven_cap=1.0, c_pa=2.5 * s, c_pv=5.0 * s,   # ven_cap : capacitance veineuse relative (pression seulement)
         v0_ao=150.0 * s, v0_sv=900.0 * s, v0_pa=60.0 * s, v0_pv=120.0 * s,
-        r_sys=2.0788 / fq, r_pul=0.17826 / fq, r_valve=0.03 / fq,
+        r_sys=2.0948 / fq, r_pul=0.17949 / fq,
+        # résistance propre des valves (séparées le 22/12/2026) : aortique calée sur le gradient pic à pic VG−Ao publié du chien sain ;
+        # pulmonaire laissée à 0,03, elle tient lieu d'impédance pulmonaire distribuée (fixe TA et TA/TE publiés) ; AV laissée au calage global
+        r_valve_ao=0.008 / fq, r_valve_pu=0.03 / fq, r_valve_av=0.03 / fq,
         l_ao=0.00035 * s ** (-1 / 3),   # inertance de la colonne éjectée ρ·ℓ/A (ℓ ≈ 0,75 diamètre aortique, calée ; mmHg·s²/mL)
         z_ao=0.08 * s ** (-2 / 3),       # impédance caractéristique ρ·c/A (c ≈ 3,7 m/s, calée), comprise dans r_sys
         l_pa=0.0013 * s ** (-1 / 3),    # inertance de la colonne éjectée par le VD (chambre de chasse + tronc, ℓ ≈ 6 cm ; calée sur TA/TE, 24/11/2026)
-        l_mi=0.0 * s ** (-1 / 3), l_tr=0.0 * s ** (-1 / 3),   # inertance du remplissage (colonne traversant l'anneau), calée sur le délai du pic de l'onde E (01/12/2026)
+        l_mi=0.0015 * s ** (-1 / 3), l_tr=0.0015 * s ** (-1 / 3),   # inertance du remplissage (colonne traversant l'anneau), calée sur le délai du pic de l'onde E (01/12/2026 ; activée le 22/12/2026)
         z_pa=0.02 * s ** (-2 / 3),      # impédance caractéristique du tronc pulmonaire (c ≈ 0,9 m/s), comprise dans r_pul
         a_mr=1e-4, a_ar=4e-5, a_tr=4e-5, a_pr=4e-5,   # orifices régurgitants effectifs à 20 kg (cm²), loi d'orifice Q = 50·A·√Δp
         mr_k=4.0, mr_vref=58.0 * s, mr_amax=1.0,   # orifice mitral dynamique a_mr·(VTD/mr_vref)^mr_k, fixé par battement (Yoran 1979 ; calé sur Suzuki 2013) ; mr_vref = VTD du chien sain
-        bvf=1.0, vol_shift=-69.22 * s,          # facteur de volémie, déficit/excès de volume (mL)
+        bvf=1.0, vol_shift=-75.289 * s,         # facteur de volémie, déficit/excès de volume (mL)
         map_set=103.0, baro_gain=1.0,
         # --- respiration / gaz ---
         vo2=5.5 * s ** -0.25, vco2=4.6 * s ** -0.25, va0=0.0748, vent_drive=1.0,   # mL/min/kg, mL/min/kg, L/min/kg
@@ -80,7 +83,7 @@ def healthy_params(bw=20.0):
         map_arrest=40.0,             # PAM (mmHg) : maintenue vers 40 mmHg, le choc devient irréversible en 1–3 h (Morales 1999, Granot 1985)
         # --- oreillettes contractiles : élastance active sur pv (OG + veines pulmonaires) et sv (OD + veines)
         #     P = (1 + k·e_a(t))·P_passive, activation PR avant le ventricule ; k = 0 : oreillettes passives
-        k_la=1.45, k_ra=0.29,        # gains d'activation atriale : k_la calé sur E/A ≈ 1,39 (E 0,82, A 0,59 m/s, n = 53) ; k_ra = 0,2·k_la (placeholder D)
+        k_la=1.2, k_ra=0.24,         # gains d'activation atriale : k_la recalé sur la même cible E/A ≈ 1,39 (E 0,82, A 0,59 m/s, n = 53) après l'activation du remplissage inertiel (22/12/2026 ; 1,45 avec le remplissage algébrique) ; k_ra = 0,2·k_la (placeholder D)
         ta_atr=0.09, tra_atr=0.06,   # durées de contraction et de relaxation atriales (s ; placeholders D)
         ts_restitution=0.1,          # restitution de la systole au RR précédent (battement par battement ; placeholder D)
         # relation force-intervalle (battement par battement, physio.beat_schedule ; placeholders D)
@@ -88,8 +91,8 @@ def healthy_params(bw=20.0):
         ca_recirc=0.6,               # fraction du Ca²⁺ libéré recaptée par le réticulum (le reste est extrudé)
         ees_wide=0.8,                # amplitude d'élastance d'un battement à QRS large (activation hors Purkinje, dyssynchronie)
         act_gamma=0.55, tr_frac=0.35, emd_v=0.022, emd_a=0.0, pa_ia=0.041,   # chronologie : montée de l'activation, relaxation, délais électromécaniques, conduction intra-atriale
-        act_spread=0.0, rv_delay=0.0,   # propagation de l'activation ventriculaire : fenêtre de dépolarisation (fraction du QRS), retard du VD (s) ; inactive (02/12/2026)
-        ts_coef=0.25,               # durée de systole ts = ts_coef·√T : B1→B2 ≈ 244 ms à RR 0,57 s (beagles 236–251 ms, n = 14)
+        act_spread=0.0, rv_delay=0.012,   # propagation de l'activation ventriculaire : fenêtre de dépolarisation (fraction du QRS ; inactive), retard du VD (s ; calé sur l'écart des PEP de Trikhun 2020, activé le 22/12/2026)
+        ts_coef=0.25,               # durée de systole ts = ts_coef·√T, calée le 18/11/2026 sur PEP, LVET, IVRT et Tei du chien vigile (docs/PROVENANCE.md) ; 0,325 auparavant, calé sur le B1→B2 du beagle
         # --- conduction (rhythm.py) ; placeholders D sauf mention (docs/PROVENANCE.md)
         sa_block=0.0,                # probabilité de bloc de sortie sino-atrial (maladie du sinus)
         af=0.0, af_cycle=0.12, af_cv=0.3,   # fibrillation atriale : drapeau, cycle atrial moyen (s), CV

@@ -104,7 +104,7 @@ Ventricule gauche / droit & \vp{ees_lv}, \vp{v0_lv}, \vp{a_lv}, \vp{b_lv} ; \vp{
 Circulation systémique & \vp{c_ao}, \vp{z_ao}, \vp{l_ao}, \vp{c_sv}, \vp{ven_cap}, \vp{v0_ao}, \vp{v0_sv}, \vp{r_sys}, \vp{k_ra} ; \vp{anemia_visc}, \vp{hb_ref} & \ref{sec:circ}, \ref{sec:decomp}\\
 Circulation pulmonaire et OG & \vp{c_pa}, \vp{z_pa}, \vp{l_pa}, \vp{c_pv}, \vp{v0_pa}, \vp{v0_pv}, \vp{r_pul}, \vp{k_la}, \vp{edema_k} & \ref{sec:circ}, \ref{sec:oreillettes}\\
 Volémie & \vp{bvf}, \vp{vol_shift} & \ref{sec:circ}\\
-Valves & \vp{r_valve}, \vp{a_mr}, \vp{a_ar}, \vp{a_tr}, \vp{a_pr}, \vp{mr_k}, \vp{mr_vref}, \vp{mr_amax} & \ref{sec:valves}\\
+Valves & \vp{r_valve_ao}, \vp{r_valve_pu}, \vp{r_valve_av}, \vp{a_mr}, \vp{a_ar}, \vp{a_tr}, \vp{a_pr}, \vp{mr_k}, \vp{mr_vref}, \vp{mr_amax} & \ref{sec:valves}\\
 Système autonome, baroréflexe et conduction & \vp{hr}, \vp{map_set}, \vp{baro_gain}, \vp{s0}, \vp{v0}, \vp{a_s}, \vp{a_v}, \vp{vagal_add}, \vp{vagal_block}, \vp{beta_block}, \vp{rsa_depth}, \vp{vag_noise}, \vp{sym_noise}, \vp{baro_sens} ; conduction : \vp{sa_block}, \vp{af}, \vp{av_erp}, \vp{av_symp}\ldots & \ref{sec:auto}, \ref{sec:rythme}\\
 Ventilation et échanges gazeux & \vp{vco2}, \vp{va0}, \vp{vent_drive}, \vp{rr_mult}, \vp{aagrad}, \vp{fio2}, \vp{pb}, \vp{rq}, \vp{k_weak}, \vp{k_weak_vent} & \ref{sec:gaz}\\
 Transport de l'O$_2$ & \vp{hb}, \vp{p50}, \vp{hill_n} & \ref{sec:gaz}\\
@@ -219,7 +219,9 @@ Paramètre & Expression & Unité & Source (accès) & Év.\\
 \vp{r_sys}, \vp{r_pul} & $1{,}7925/s^{0{,}75}$ ;\newline $0{,}15626/s^{0{,}75}$ & mmHg·s/mL & calés (\cmd{fit\_hemo.py}) sur Haskins 2005 ; \vp{r_sys} comprend \vp{z_ao} & A\\
 \vp{bvf}, \vp{vol_shift} & 1,0 ; $-22{,}43\,s$ & -- ; mL & \vp{vol_shift} calé (\cmd{fit\_hemo.py}) & C\\
 \multicolumn{5}{@{}l}{\emph{Valves et oreillettes}}\\
-\vp{r_valve} & $0{,}03/s^{0{,}75}$ & mmHg·s/mL & non documenté & --\\
+\vp{r_valve_ao} & $0{,}008/s^{0{,}75}$ & mmHg·s/mL & calé (gradient pic à pic VG--Ao) & \evC\\
+\vp{r_valve_pu} & $0{,}03/s^{0{,}75}$ & mmHg·s/mL & calage global ; tient lieu d'impédance pulmonaire distribuée & --\\
+\vp{r_valve_av} & $0{,}03/s^{0{,}75}$ & mmHg·s/mL & calage global seulement & --\\
 \vp{a_mr}, \vp{a_ar},\newline \vp{a_tr}, \vp{a_pr} & $10^{-4}$ ; $4\cdot 10^{-5}$ (les trois autres) & cm$^2$ & orifices régurgitants effectifs du sain : fuites du même ordre que les anciennes conductances à 100~mmHg (placeholders) & D\\
 \vp{mr_k}, \vp{mr_vref} & 4 ; $68{,}5\,s$ & -- ; mL & Yoran 1979 (forme) ; calé avec la MMVD 2.0.0 (section~\ref{sec:valves}) & C\\
 \vp{mr_amax} & 1,5 & cm$^2$ & borne anatomique de l'orifice mitral dynamique (environ un cinquième de l'anneau à 20~kg) & D\\
@@ -308,7 +310,7 @@ PEP et éjection pulmonaires & 33 ; 204 ms & $52{,}8 \pm 2{,}0$ (SE) ; $147 \pm 
 \begin{equation}
 e_k(t) = \frac{1}{w}\int_{d_k}^{d_k + w} e(t - \tau)\,\mathrm{d}\tau,\qquad w = \vp{act_spread}\cdot\text{QRS},\quad d_\text{VG} = 0,\quad d_\text{VD} = \vp{rv_delay},
 \end{equation}
-calculée par la règle du point milieu à 8 points ($w = 0$ : $e_k(t) = e(t - d_k)$ ; QRS $\times$ 2,2 pour un battement à QRS large). Un retard du VD de 16~ms donne PEP aortique 58~ms, PEP pulmonaire 52~ms et un délai fermeture mitrale $\to$ tricuspide de 22~ms, égal au dédoublement de B1 calé indépendamment sur les phonocardiogrammes (\cmd{s1.split\_s}). L'étalement \vp{act_spread} retarde les deux valves de la même quantité et ne corrige pas l'écart ; une viscosité myocardique n'agirait qu'en phase d'éjection ($\mathrm{d}V/\mathrm{d}t \neq 0$) et ne déplacerait pas l'ouverture. Les deux paramètres valent 0 dans le module tant que le golden n'est pas régénéré (15 valeurs de \vp{lv_edp} touchées, voir \cmd{PROVENANCE.md}).
+calculée par la règle du point milieu à 8 points ($w = 0$ : $e_k(t) = e(t - d_k)$ ; QRS $\times$ 2,2 pour un battement à QRS large). Le retard du VD retenu, 12~ms (activé le 22/12/2026), donne PEP aortique 58~ms, PEP pulmonaire 52~ms et un délai fermeture mitrale $\to$ tricuspide de 22~ms, égal au dédoublement de B1 calé indépendamment sur les phonocardiogrammes (\cmd{s1.split\_s}). L'étalement \vp{act_spread} retarde les deux valves de la même quantité et ne corrige pas l'écart ; une viscosité myocardique n'agirait qu'en phase d'éjection ($\mathrm{d}V/\mathrm{d}t \neq 0$) et ne déplacerait pas l'ouverture. \vp{act_spread} reste à 0 dans le module ; \vp{rv_delay} y vaut 0,012~s depuis le 22/12/2026, le golden ayant été régénéré (\cmd{PROVENANCE.md}).
 
 \subsection{Pression ventriculaire}
 \begin{equation}
@@ -357,7 +359,7 @@ $P_c$ est la pression du compartiment élastique (compliance aortique), $P_{ao}$
 \subsection{Éjection inertielle et windkessel à quatre éléments (24/11/2026)}
 Le débit aortique antérograde obéit à
 \begin{equation}
-\vp{l_ao}\,\frac{\dd q_a}{\dd t} = (P_{lv} - P_{ao}) - \vp{r_valve}\,q_a
+\vp{l_ao}\,\frac{\dd q_a}{\dd t} = (P_{lv} - P_{ao}) - \vp{r_valve_ao}\,q_a
 \end{equation}
 tant que la valve est ouverte (débit antérograde ou gradient positif) ; sinon $q_a$ revient à zéro en $\tau = 2$~ms (\cmd{hemo::aortic\_forward}). $\vp{l_ao} = \rho\ell/A$ est l'inertance de la colonne éjectée et $\vp{z_ao} = \rho c/A$ l'impédance caractéristique de l'aorte proximale : avec la compliance \vp{c_ao} et la résistance périphérique, c'est un windkessel à quatre éléments. $\vp{z_ao}$ est retranchée de la résistance totale, qui reste $\vp{r_sys}$ (PAM et débit conservés). $\vp{l_ao} = \vp{z_ao} = 0$ restitue exactement l'ancien modèle.
 
@@ -401,9 +403,9 @@ Régime périodique : 22 battements (11 avant le 20/11/2026 : le dernier cycle n
 \subsection{Diode lisse et loi d'orifice (24/11/2026)}
 \begin{equation}
 \sigma = \tfrac12\bigl(1 + \tanh(\Delta p/0{,}3)\bigr), \qquad
-Q = \sigma\,\frac{\Delta p}{\vp{r_valve}} + (1 - \sigma)\,\frac{K\,A\,\Delta p}{(\Delta p^2 + \delta^2)^{1/4}},
+Q = \sigma\,\frac{\Delta p}{r_v} + (1 - \sigma)\,\frac{K\,A\,\Delta p}{(\Delta p^2 + \delta^2)^{1/4}},
 \end{equation}
-avec $K = 50$ et $\delta = 0{,}5$~mmHg,
+avec $K = 50$, $\delta = 0{,}5$~mmHg et $r_v$ la résistance propre de la valve considérée (\vp{r_valve_ao}, \vp{r_valve_pu} ou \vp{r_valve_av} ; séparées le 22/12/2026, \cmd{PROVENANCE.md}),
 $\Delta p = P_{pv} - P_{lv}$ (mitrale), $P_{lv} - P_{ao}$ (aortique), $P_{sv} - P_{rv}$ (tricuspide), $P_{rv} - P_{pa}$ (pulmonaire). Dès que $|\Delta p| \gg \delta$, la fuite vaut $-K A\sqrt{|\Delta p|}$ : c'est l'équation de Bernoulli simplifiée ($v$ en cm/s $= 50\sqrt{\Delta p}$, soit $\Delta p = 4v^2$ avec $v$ en m/s), $A$ étant l'orifice régurgitant effectif (cm$^2$). Le terme $\delta$ lisse la loi autour de $\Delta p = 0$ (\cmd{hemo::orifice\_leak}). Les orifices $A = \vp{a_mr}$ (effectif, ci-dessous), \vp{a_ar}, \vp{a_tr}, \vp{a_pr} sont donnés pour le chien de 20~kg et multipliés par $(\vp{bw}/20)^{0{,}75}$, l'échelle des débits : même fraction régurgitée à tout poids (\cmd{hemo::leak\_scale}). Le débit antérograde aortique est l'état inertiel $q_a$ (section~\ref{sec:circ}), auquel s'ajoute la fuite aortique. La largeur 0,3~mmHg du \emph{tanh} est fixée dans le code.
 
 \textbf{Pourquoi.} Jusqu'au 24/11/2026, la fuite était une conductance linéaire $g\,\Delta p$ (\vp{g_mr}, \vp{g_ar}, \vp{g_tr}, \vp{g_pr}). Le Doppler (section~\ref{sec:echo}) calcule l'orifice régurgitant effectif par $\text{EROA} = |Q|/v$ avec $v = \sqrt{\Delta p/4}$ : avec une conductance linéaire, l'EROA d'une MMVD très sévère atteignait 1,4~cm$^2$, au-delà des valeurs publiées. Avec la loi d'orifice, l'EROA du Doppler \emph{est} l'aire d'orifice du moteur.
@@ -428,7 +430,7 @@ sur le dernier battement (ou la somme des battements en rythme irrégulier). Le 
 
 \textbf{Statut.} Fuites de base (\vp{a_mr} $10^{-4}$, autres $4\cdot 10^{-5}$~cm$^2$) : \evD{}. Orifice dynamique : \evC{} pour la forme ; exposant 4 et borne 1,5~cm$^2$ : \evD{}.
 
-\limite{Une seule fuite par valve, sans sténose (\vp{r_valve} identique pour les quatre valves). Pas d'insuffisance tricuspide dans le module MMVD : la PAP systolique ne peut pas être estimée par l'IT. La borne et l'exposant limitent la réponse au furosémide ($-19{,}5$~\% contre $-27$~\% publié).}
+\limite{Une seule fuite par valve, sans sténose. Depuis le 22/12/2026 la résistance propre est séparée en trois (\vp{r_valve_ao}, \vp{r_valve_pu}, \vp{r_valve_av}) : la pulmonaire tient encore lieu d'impédance distribuée, d'où un gradient VD--AP d'environ \SI{10}{mmHg} chez le sain (\cmd{PROVENANCE.md}). Pas d'insuffisance tricuspide dans le module MMVD : la PAP systolique ne peut pas être estimée par l'IT. La borne et l'exposant limitent la réponse au furosémide ($-19{,}5$~\% contre $-27$~\% publié).}
 
 %=====================================================================
 \section{Oreillettes}\label{sec:oreillettes}
@@ -1327,7 +1329,7 @@ Bloc & Valeurs & Remarque\\
 Bloc & Valeurs & Remarque\\
 \midrule\endhead
 Cœur & \vp{ts_restitution}, \vp{ca_tau}, \vp{ca_recirc}, \vp{ees_wide} ; \vp{ees_rv}, \vp{v0_*}, \vp{a_*}, \vp{b_rv} sans source & à caler sur d$P$/d$t$ vs couplage\\
-Vaisseaux, volémie & compliances veineuses et pulmonaires, volumes non contraints, \vp{r_valve}, volémie 85~mL/kg & calage global seulement\\
+Vaisseaux, volémie & compliances veineuses et pulmonaires, volumes non contraints, \vp{r_valve_pu}, \vp{r_valve_av}, volémie 85~mL/kg & calage global seulement\\
 Valves & \vp{a_mr}, \vp{a_ar}, \vp{a_tr}, \vp{a_pr} du sain ; exposant \vp{mr_k} = 4 et borne \vp{mr_amax} = 1,5~cm$^2$ ; $\delta$ de la loi d'orifice & calage de grille MMVD 2.0.0\\
 Oreillettes & \vp{k_ra}, \vp{ta_atr}, \vp{tra_atr} & \\
 Baroréflexe & gains 0,8 / 0,6 / 0,4 / 0,5 / 0,20 / 45, \vp{a_s}, \vp{a_v}, \vp{s0}, \vp{v0}, \vp{baro_gain} & \\

@@ -129,8 +129,9 @@ def make_pcg(h, fs=4000, n_beats=None, seed=1, beat_times=None, resp_hz=0.35, du
     # garde-fou : en RM sévère le modèle raccourcit trop l'éjection aortique ; S2 pas avant 0,7 x durée de contraction
     t_ac = max(t_ac, t_mc + 0.7 * h['ts'])
     # gains de site d'enregistrement calés sur le rythme normal TiHo : B2 médian = 1,9 x B1 (B2 > B1 dans 97 % des paires)
+    # à garder égaux à modules/auscultation.json, sites.base (s2_gain 3,1 -> 6,8 le 22/12/2026)
     s1_amp = 0.7 * 0.5 * min(2.0, ev['dpdt_max'] / 1800.0)
-    s2_amp = 3.1 * 0.4 * min(2.0, ev['dp_close'] / 190.0)
+    s2_amp = 6.8 * 0.4 * min(2.0, ev['dp_close'] / 190.0)
     s3_amp = 0.35 * max(0.0, (ev['q_early'] - 160.0) / 160.0) if h['la_mean'] > 15 else 0.0
     m_amp = 0.7 * cm['amp'] * peak_reg ** cm['flow_exp'] if peak_reg > 3.0 else 0.0
     rr_prev = T

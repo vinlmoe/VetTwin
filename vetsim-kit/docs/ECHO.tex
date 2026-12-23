@@ -229,7 +229,8 @@ valeurs « vraies » (E, A, E/A, Vmax aortique et pulmonaire, IM, IT et PAPs est
 
 \paragraph{Calage et validation} (test \vp{echo_doppler_matches_published_values}). L'angle maximal d'ouverture des
 feuillets mitraux (68°) est calé sur l'onde E du chien sain (médianes publiées \SIrange{0,72}{0,82}{m/s}). Les autres
-vitesses ne sont pas calées.
+vitesses ne sont pas calées. \emph{Angle porté à 63° le 22/12/2026 avec l'activation du remplissage inertiel, voir la
+section « Remplissage inertiel ».}
 
 \begin{tabularx}{\linewidth}{@{}Xcc@{}}
 \toprule
@@ -845,12 +846,75 @@ identiques.
 profondeur (le moteur ne dilate pas le VD en HTP, voir plus haut). La coupe du tronc pulmonaire en MMVD sévère à
 \SI{10}{kg} reste mal cadrée : c'est la pose, pas la profondeur.
 
+\section{Remplissage inertiel, chronologie droite et onde E recalée (22/12/2026)}
+\paragraph{Constat.} Le débit mitral du modèle atteignait son maximum \SI{10}{ms} après l'ouverture de la valve,
+alors que la valve mitrale du chien atteint sa pleine excursion 46 $\pm$ \SI{7}{ms} après l'ouverture (Yellin et al.\
+1981) et que le pic du débit suit de 44 $\pm$ \SI{2}{ms} (Laniado et al.\ 1975), soit un pic vers \SI{90}{ms}. L'onde E
+du Doppler simulé tombait donc sur la bonne amplitude avec une chronologie fausse. En parallèle, les deux ventricules
+recevaient la même activation, et la valve pulmonaire s'ouvrait avant l'aortique au lieu de l'inverse. Les deux
+mécanismes correctifs existaient dans le moteur depuis le 01/12 et le 02/12/2026, calés mais laissés à zéro pour ne
+pas déplacer le golden.
+\paragraph{Décision.} Les deux sont activés, avec régénération du golden et de la référence Python
+(\texttt{docs/PROVENANCE.md}, section du 22/12/2026) :
+\begin{itemize}
+\item \texttt{l\_mi} = \texttt{l\_tr} = $0{,}0015\,s^{-1/3}$ mmHg$\cdot$s²/mL. Le pic de l'onde E passe de 8, 10 et
+\SI{10}{ms} après l'ouverture à \textbf{52, 88 et \SI{114}{ms}} à 5, 20 et \SI{40}{kg}. L'allométrie n'est pas ajustée :
+avec $L = \rho\ell/A$, $A \propto \mathrm{BW}^{2/3}$ et $\ell \propto \mathrm{BW}^{1/3}$, le temps de montée
+$\sqrt{LC}$ varie comme $\mathrm{BW}^{1/3}$, comme la durée de la diastole.
+\item \texttt{rv\_delay} = \SI{12}{ms}. PEP aortique 50, 58 et \SI{60}{ms}, pulmonaire 46, 52 et \SI{52}{ms} à 5, 20 et
+\SI{40}{kg} ; à \SI{20}{kg} l'écart vaut \SI{-6}{ms}, la valeur publiée chez le chien vigile (PEP pulmonaire
+52,8 $\pm$ \SI{2,0}{ms}, aortique 58,8 $\pm$ \SI{4,8}{ms} ; Trikhun et al.\ 2020, PMC7750241).
+\end{itemize}
+\paragraph{Recalage du Doppler mitral.} L'inertance abaisse le pic du débit E : le rapport E/A tombait de 1,35 à 1,18.
+Deux paramètres sont refaits sur leurs cibles de calage d'origine, dans cet ordre (E/A ne dépend pas de l'aire
+d'orifice, l'amplitude en dépend) :
+\begin{itemize}
+\item \texttt{healthy\_dog.json}, \texttt{k\_la} $1{,}45 \to \mathbf{1{,}2}$ (et \texttt{k\_ra} = 0{,}2\,\texttt{k\_la},
+placeholder) : rétablit E/A $\approx 1{,}39$ (Favier et al.\ 2025, Animals 15:1524 : E \SI{0,82}{m/s}, A
+\SI{0,59}{m/s}, $n = 53$). Balayage : 1,45 $\to$ 1,18 ; 1,2 $\to$ 1,38 ; 1,0 $\to$ 1,61 ; 0,8 $\to$ 1,64.
+\item \texttt{echo.json}, \texttt{doppler.mitral\_open\_deg} 68° $\to$ \textbf{63°} : rétablit l'amplitude de l'onde E.
+Balayage à \texttt{k\_la} 1,2 : 68° $\to$ \SI{53,7}{cm/s} ; 63° $\to$ 72,5 ; 60° $\to$ 88,3 ; 57° $\to$ 109,1 ;
+54° $\to$ 137,2. C'est exactement la valeur annoncée par le calage exploratoire du 01/12.
+\end{itemize}
+\paragraph{Résultat.} Chien sain de \SI{20}{kg} : E \SI{72,6}{cm/s}, A \SI{51,8}{cm/s}, E/A 1,40, contre les médianes de
+Bagardi et al.\ 2025 (\SI{0,72}{m/s}, \SI{0,50}{m/s}, 1,43), avec un pic d'onde E à \SI{88}{ms} de l'ouverture. Le
+rapport E/A ne dérive plus avec le poids : 1,23, 1,41, 1,40, 1,43 et 1,44 à 5, 15, 20, 30 et \SI{40}{kg} (1,52 à 1,27
+auparavant, en décroissance). Vitesses aortique et pulmonaire, dimensions du VG, de l'OG et du VD et signes d'HTP
+inchangés à moins de 2~\% près. Les cibles du chien sain et les calages par stade de la MMVD tiennent sans autre
+recalage.
+\paragraph{Reste.} Les écarts signalés plus haut avec les valeurs publiées de Koch et al.\ 2024 en MMVD persistent :
+onde E de la MMVD basse (\SI{0,98}{m/s} à $s = 0{,}6$ contre 1,47 publié au stade B2) alors que l'EROA est dans la
+plage, et jet d'IM un peu rapide (\SIrange{5,9}{6,3}{m/s} contre des médianes de \SIrange{5,3}{5,9}{m/s}). Le volume
+régurgité devant repasser par l'orifice mitral en diastole, le débit mitral de la MMVD devrait monter d'un facteur
+2,4 à $s = 0{,}6$ et ne monte que de 1,35 : c'est l'hémodynamique de la régurgitation, pas l'observateur écho.
+
+\section{Résistances valvulaires séparées (22/12/2026)}
+\label{sec:valves-sep}
+
+Le gradient pic à pic ventricule -- artère du chien sain valait \SI{11,5}{mmHg} à gauche et \SI{10,6}{mmHg} à droite,
+alors que la clinique en publie quelques-uns : un chien sain se lisait à la limite d'une sténose sous-aortique.
+\texttt{r\_valve} servant aux quatre valves, le baisser abaissait aussi la résistance mitrale et tricuspide, qui
+gouverne le remplissage. Elle est donc séparée en trois : \texttt{r\_valve\_ao} $= 0{,}008/s^{0{,}75}$, calée sur le
+gradient publié ; \texttt{r\_valve\_pu} et \texttt{r\_valve\_av} inchangées à $0{,}03/s^{0{,}75}$. Les cinq
+paramètres du calage global ont été refaits (PAM 103, VTD 58, PAP 14, POG 5,5, FE 0,58 atteintes exactement).
+
+À l'image et au Doppler : gradient VG--Ao 2,56 / 2,78 / \SI{2,92}{mmHg} à 5, 20 et \SI{40}{kg} ; vitesse aortique
+\SIrange{1,03}{1,38}{m/s} (publié \SIrange{1,0}{1,7}{}), pulmonaire \SIrange{0,81}{1,06}{} ; TA \SI{70}{ms} et
+TA/TE 0,417 inchangés ; onde E 71,2 et A \SI{51,3}{cm/s}, E/A 1,39 ; FR 27,3~\%, LVIDdN 1,58, OG/Ao 1,42, PAP
+systolique vraie \SI{22,4}{mmHg}. Le jet d'IM de la MMVD est passé de \SIrange{5,9}{6,3}{} à
+\SIrange{5,82}{6,21}{m/s} : l'écart avec les médianes publiées s'est réduit sans disparaître. Le côté droit n'a pas
+bougé, pour les raisons mesurées dans \texttt{docs/PROVENANCE.md}.
+
 \section{Suite}
 \begin{itemize}
 \item \textbf{Hypertension pulmonaire} : indice RPAD (branche droite dans sa coupe propre), encoche mésosystolique (ligne de transmission pulmonaire avec réflexion), probabilité d'HTP selon le
 consensus ACVIM 2020.
-\item \textbf{Valves} : résistance propre des valves sigmoïdes, pour que le gradient VD--AP du chien sain tombe vers
-les quelques mmHg publiés.
+\item \textbf{Valves, côté droit} : la résistance propre des valves a été séparée en trois le 22/12/2026
+(\texttt{r\_valve\_ao}, \texttt{r\_valve\_pu}, \texttt{r\_valve\_av}) et le gradient VG--aorte du chien sain est
+revenu dans sa plage (voir \S\ref{sec:valves-sep}). Le côté droit reste ouvert : \texttt{r\_valve\_pu} tient encore
+lieu d'impédance pulmonaire distribuée, d'où un gradient VD--AP d'environ \SI{10}{mmHg} chez le sain et une PAP
+systolique estimée par le jet d'IT qui dépasse la vraie d'environ \SI{10}{mmHg}. Le lever demande la ligne de
+transmission pulmonaire avec réflexion d'onde citée à l'item précédent, pas un nouveau coefficient.
 \item \textbf{Anatomie} : aligner racine aortique et valves sur le maillage ; thorax segmenté (côtes, poumons) au lieu
 de l'ellipse ; cœur à cavités segmentées si une source ouverte apparaît.
 \item \textbf{Plus tard} : sonde imprimée en 3D (centrale inertielle et suivi par marqueur).
